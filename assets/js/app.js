@@ -1566,7 +1566,7 @@ const App = {
           </form>
 
           <div class="login-terms-note">
-            Dengan melanjutkan, Anda menyetujui <a href="#catalog" onclick="return false;">Ketentuan Layanan</a> dan <a href="#catalog" onclick="return false;">Kebijakan Privasi</a> Prelovedia.
+            Dengan melanjutkan, Anda menyetujui <a href="legal.html#ketentuan">Ketentuan Layanan</a> dan <a href="legal.html#privasi">Kebijakan Privasi</a> Prelovedia.
           </div>
         </div>
       </div>

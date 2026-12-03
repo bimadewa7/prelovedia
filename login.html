@@ -503,16 +503,11 @@
           Atau <a id="login-register-link" href="register.html">buat akun baru</a>
         </div>
 
-        <div class="login-role-switcher" role="tablist" aria-label="Pilih mode masuk">
-          <button type="button" id="login-mode-buyer" class="login-role-btn active" role="tab" aria-selected="true" onclick="setLoginMode('buyer')">Pembeli</button>
-          <button type="button" id="login-mode-vendor" class="login-role-btn" role="tab" aria-selected="false" onclick="setLoginMode('vendor')">Penjual / Toko</button>
-        </div>
-
         <div id="login-error-box" class="login-error-box" role="alert"></div>
 
         <form style="width:100%;" onsubmit="handleLoginPageSubmit(event)">
-          <label id="login-identifier-label" class="login-field-label" for="login-email-input">Email atau Nomor WhatsApp</label>
-          <input type="text" id="login-email-input" class="login-input-pill" placeholder="Email atau nomor WhatsApp" required autocomplete="username" autofocus>
+          <label id="login-identifier-label" class="login-field-label" for="login-email-input">Email, Nomor HP, atau Nama Toko</label>
+          <input type="text" id="login-email-input" class="login-input-pill" placeholder="Email, nomor HP, atau nama toko..." required autocomplete="username" autofocus>
 
           <label class="login-field-label" for="login-password-input">Kata Sandi</label>
           <div class="login-password-wrap">
@@ -522,19 +517,11 @@
             </button>
           </div>
 
-          <div id="vendor-dest-wrap" class="vendor-dest-wrap" style="display:none;">
-            <div class="vendor-dest-label">Masuk Langsung ke Ruang Kerja:</div>
-            <div class="vendor-dest-options">
-              <button type="button" id="dest-chip-cms" class="vendor-dest-chip active" onclick="setVendorDest('vendor.html')">CMS Toko</button>
-              <button type="button" id="dest-chip-erp" class="vendor-dest-chip" onclick="setVendorDest('erp.html')">Akuntansi ME</button>
-            </div>
-          </div>
-
           <button type="submit" class="login-btn-continue">Lanjutkan</button>
         </form>
 
         <div class="login-legal-copy">
-          Dengan melanjutkan, Anda menyetujui <a href="index.html">Ketentuan Layanan</a> dan <a href="index.html">Kebijakan Privasi</a> Prelovedia.
+          Dengan melanjutkan, Anda menyetujui <a href="legal.html#ketentuan">Ketentuan Layanan</a> dan <a href="legal.html#privasi">Kebijakan Privasi</a> Prelovedia.
         </div>
         </section>
       </div>
@@ -557,13 +544,6 @@
     const urlParams = new URLSearchParams(window.location.search);
     const returnTarget = urlParams.get('returnTo') || 'index.html';
     const urlRole = urlParams.get('role');
-    const isVendorReturn = returnTarget.toLowerCase().includes('vendor.html')
-      || returnTarget.toLowerCase().includes('cms.html')
-      || returnTarget.toLowerCase().includes('erp.html')
-      || returnTarget.toLowerCase().includes('mini-erp.html');
-
-    let activeLoginMode = (urlRole === 'vendor' || isVendorReturn) ? 'vendor' : 'buyer';
-    let selectedVendorDest = returnTarget.toLowerCase().includes('erp.html') ? 'erp.html' : 'vendor.html';
 
     // Customize Title based on target
     if (returnTarget.includes('checkout')) {
@@ -572,6 +552,17 @@
       document.getElementById('login-header-title').textContent = 'Masuk ke Mode CMS Penjual';
     } else if (returnTarget.includes('erp.html')) {
       document.getElementById('login-header-title').textContent = 'Masuk ke Akuntansi ME';
+    }
+
+    const regLinkEl = document.getElementById('login-register-link');
+    if (regLinkEl) {
+      const regParams = new URLSearchParams();
+      if (urlRole === 'vendor' || returnTarget.toLowerCase().includes('vendor.html') || returnTarget.toLowerCase().includes('erp.html')) {
+        regParams.set('role', 'vendor');
+      }
+      if (returnTarget && returnTarget !== 'index.html') regParams.set('returnTo', returnTarget);
+      const qStr = regParams.toString();
+      regLinkEl.href = qStr ? `register.html?${qStr}` : 'register.html';
     }
 
     function showLoginError(msg) {
@@ -594,58 +585,12 @@
       btn.setAttribute('aria-label', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
     }
 
-    function setVendorDest(dest) {
-      selectedVendorDest = dest === 'erp.html' ? 'erp.html' : 'vendor.html';
-      const cmsChip = document.getElementById('dest-chip-cms');
-      const erpChip = document.getElementById('dest-chip-erp');
-      if (cmsChip) cmsChip.classList.toggle('active', selectedVendorDest === 'vendor.html');
-      if (erpChip) erpChip.classList.toggle('active', selectedVendorDest === 'erp.html');
-    }
-
-    function setLoginMode(mode) {
-      activeLoginMode = mode === 'vendor' ? 'vendor' : 'buyer';
-      showLoginError('');
-
-      const isVendor = activeLoginMode === 'vendor';
-      const buyerBtn = document.getElementById('login-mode-buyer');
-      const vendorBtn = document.getElementById('login-mode-vendor');
-      const labelEl = document.getElementById('login-identifier-label');
-      const inputEl = document.getElementById('login-email-input');
-      const destWrap = document.getElementById('vendor-dest-wrap');
-      const regLink = document.getElementById('login-register-link');
-
-      if (buyerBtn) {
-        buyerBtn.classList.toggle('active', !isVendor);
-        buyerBtn.setAttribute('aria-selected', String(!isVendor));
-      }
-      if (vendorBtn) {
-        vendorBtn.classList.toggle('active', isVendor);
-        vendorBtn.setAttribute('aria-selected', String(isVendor));
-      }
-      if (labelEl) {
-        labelEl.textContent = isVendor ? 'Email Bisnis, Nama Toko, atau WhatsApp Toko' : 'Email atau Nomor WhatsApp';
-      }
-      if (inputEl) {
-        inputEl.placeholder = isVendor ? 'Email bisnis, nama toko, atau WhatsApp...' : 'Email atau nomor WhatsApp...';
-      }
-      if (destWrap) {
-        destWrap.style.display = isVendor ? 'block' : 'none';
-      }
-      if (regLink) {
-        const regParams = new URLSearchParams();
-        regParams.set('role', activeLoginMode);
-        if (returnTarget && returnTarget !== 'index.html') regParams.set('returnTo', returnTarget);
-        regLink.href = 'register.html?' + regParams.toString();
-      }
-    }
-
     function resolvePostLoginTarget(user, rawTarget) {
       const target = rawTarget || 'index.html';
       const lower = target.toLowerCase();
       const isVendorWorkspace = lower.includes('vendor.html') || lower.includes('cms.html') || lower.includes('erp.html') || lower.includes('mini-erp.html');
       if (user && user.role === 'vendor') {
         if (isVendorWorkspace) return target;
-        if (activeLoginMode === 'vendor') return selectedVendorDest;
         return 'vendor.html';
       }
       if (isVendorWorkspace && user && user.role !== 'vendor') {
@@ -664,7 +609,7 @@
       const pwd = document.getElementById('login-password-input').value;
       try {
         const user = await App.login(identifier, pwd, {
-          expectedRole: activeLoginMode,
+          expectedRole: '',
           silentRedirect: true,
           rethrow: true
         });
@@ -698,8 +643,6 @@
 
     document.addEventListener('DOMContentLoaded', async () => {
       await App.init();
-      setVendorDest(selectedVendorDest);
-      setLoginMode(activeLoginMode);
       loadLoginShowcase();
       if (App.currentUser) {
         window.location.href = resolvePostLoginTarget(App.currentUser, returnTarget);

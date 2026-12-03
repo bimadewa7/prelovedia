@@ -37,13 +37,11 @@ password123
 
 ## 3. Aturan Login & Pendaftaran Akun Baru
 
-1. **Multi-Identifier Login:**
-   - **Pembeli** dapat masuk di [login.html](login.html) menggunakan **Email** atau **No. HP / WhatsApp** (format `08...`, `628...`, atau `+628...`).
-   - **Penjual** dapat masuk menggunakan **Email**, **No. WhatsApp**, atau **Nama Toko** (misal: `Dina Vintage Wardrobe`).
-2. **Pemisahan Portal Role:**
-   - Tab **Pembeli** di `login.html` hanya menerima akun `buyer` / `admin`.
-   - Tab **Penjual** di `login.html` (serta `vendor.html` dan `erp.html`) hanya menerima akun `vendor` / `admin`.
-3. **Daftar Akun Baru Tanpa Verifikasi Email:**
+1. **Satu Formulir Login Multi-Identifier:**
+   - Di [login.html](login.html), Pembeli, Penjual, maupun Admin masuk lewat satu formulir yang sama tanpa perlu memilih tab role terlebih dahulu.
+   - Identitas yang dapat dimasukkan: **Email**, **No. HP / WhatsApp** (`08...`, `628...`, atau `+628...`), atau **Nama Toko** (khusus Penjual, misal: `Dina Vintage Wardrobe`).
+   - Setelah berhasil masuk, sistem otomatis mengarahkan ke halaman sesuai role (`index.html` untuk Pembeli, `vendor.html` untuk Penjual, atau `index.html#admin` untuk Admin).
+2. **Daftar Akun Baru Tanpa Verifikasi Email:**
    - Pembeli dan Penjual baru dapat mendaftar langsung di [register.html](register.html).
    - Akun langsung aktif dan tersimpan ke database PostgreSQL Supabase tanpa kode verifikasi OTP email.
    - Akun Penjual baru otomatis memperoleh 13 akun pembukuan standar SAK EMKM dan jurnal modal awal (jika diisi saat mendaftar).

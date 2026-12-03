@@ -720,9 +720,15 @@ const Vendor = {
         document.getElementById('vprod-category').value = p.category;
         document.getElementById('vprod-condition').value = p.condition_desc;
         document.getElementById('vprod-price').value = p.price;
+        const costEl = document.getElementById('vprod-cost-price');
+        if (costEl) costEl.value = p.cost_price || 0;
         document.getElementById('vprod-stock').value = p.stock_quantity;
         document.getElementById('vprod-status').value = p.status;
         document.getElementById('vprod-desc').value = p.description;
+        const fundEl = document.getElementById('vprod-funding-source');
+        if (fundEl) fundEl.value = 'kas';
+        const autoJrnEl = document.getElementById('vprod-auto-journal');
+        if (autoJrnEl) autoJrnEl.checked = true;
 
         const hasVar = !!p.has_variants;
         if (hasVarCheckbox) hasVarCheckbox.checked = hasVar;
@@ -744,6 +750,12 @@ const Vendor = {
       }
     } else {
       // Default initial state for fast 1-page adding
+      const costEl = document.getElementById('vprod-cost-price');
+      if (costEl) costEl.value = 0;
+      const fundEl = document.getElementById('vprod-funding-source');
+      if (fundEl) fundEl.value = 'kas';
+      const autoJrnEl = document.getElementById('vprod-auto-journal');
+      if (autoJrnEl) autoJrnEl.checked = true;
       document.getElementById('vprod-stock').value = 1;
       document.getElementById('vprod-status').value = 'aktif';
       if (hasVarCheckbox) hasVarCheckbox.checked = false;
@@ -829,6 +841,9 @@ const Vendor = {
     const category = document.getElementById('vprod-category').value.trim();
     const condition = document.getElementById('vprod-condition').value.trim();
     const price = parseFloat(document.getElementById('vprod-price').value);
+    const costPrice = parseFloat(document.getElementById('vprod-cost-price')?.value) || 0;
+    const fundingSource = document.getElementById('vprod-funding-source')?.value || 'kas';
+    const autoJournal = document.getElementById('vprod-auto-journal') ? !!document.getElementById('vprod-auto-journal').checked : true;
     let stock = parseInt(document.getElementById('vprod-stock').value) || 0;
     const status = document.getElementById('vprod-status').value;
     const desc = document.getElementById('vprod-desc').value.trim();
@@ -874,6 +889,9 @@ const Vendor = {
       category,
       condition_desc: condition,
       price,
+      cost_price: costPrice,
+      funding_source: fundingSource,
+      auto_journal: autoJournal,
       stock_quantity: stock,
       status,
       description: desc,
@@ -1650,7 +1668,8 @@ const Vendor = {
                     <tr>
                       <th>Produk</th>
                       <th>Kategori</th>
-                      <th class="number-cell">Harga Satuan</th>
+                      <th class="number-cell">Harga Jual</th>
+                      <th class="number-cell">Harga Modal (HPP)</th>
                       <th class="number-cell">Terjual</th>
                       <th class="number-cell">Sisa Stok</th>
                       <th style="text-align:right; width:130px;">Aksi</th>
@@ -1670,6 +1689,7 @@ const Vendor = {
                         </td>
                         <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(s.category || '-')}</span></td>
                         <td class="number-cell">${App.formatRupiah(s.price || 0)}</td>
+                        <td class="number-cell" style="color:var(--color-muted);">${App.formatRupiah(s.cost_price || 0)}</td>
                         <td class="number-cell">${s.total_sold ? Math.abs(s.total_sold) : 0} unit</td>
                         <td class="number-cell">
                           <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
@@ -1689,11 +1709,15 @@ const Vendor = {
                     <div class="mobile-data-card-header">
                       <div style="min-width:0;">
                         <div class="mobile-data-card-title">${App.escapeHtml(s.name)}</div>
-                        <div class="mobile-data-card-meta">${App.escapeHtml(s.category || '')} &bull; ${App.formatRupiah(s.price || 0)}</div>
+                        <div class="mobile-data-card-meta">${App.escapeHtml(s.category || '')} &bull; Jual: ${App.formatRupiah(s.price || 0)}</div>
                       </div>
                       <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
                     </div>
                     <div class="mobile-data-card-body">
+                      <div class="mobile-data-card-row">
+                        <span>Harga Modal (HPP):</span>
+                        <span>${App.formatRupiah(s.cost_price || 0)}</span>
+                      </div>
                       <div class="mobile-data-card-row">
                         <span>Terjual:</span>
                         <span>${s.total_sold ? Math.abs(s.total_sold) : 0} unit</span>
@@ -1768,6 +1792,10 @@ const Vendor = {
 
   openStockAdjustmentModal(preselectPid = null) {
     App.showModal('modal-stock-adjustment');
+    const fundEl = document.getElementById('adj-funding-source');
+    if (fundEl) fundEl.value = 'kas';
+    const autoJrnEl = document.getElementById('adj-auto-journal');
+    if (autoJrnEl) autoJrnEl.checked = true;
     App.api('api/inventory.php?action=stocks').then(res => {
       const select = document.getElementById('adj-product-id');
       if (select) {
@@ -1783,12 +1811,16 @@ const Vendor = {
     const pid = document.getElementById('adj-product-id').value;
     const qty = parseInt(document.getElementById('adj-quantity').value);
     const reason = document.getElementById('adj-reason').value.trim();
+    const fundingSource = document.getElementById('adj-funding-source')?.value || 'kas';
+    const autoJournal = document.getElementById('adj-auto-journal') ? !!document.getElementById('adj-auto-journal').checked : true;
 
     try {
       const res = await App.api('api/inventory.php?action=adjust_stock', 'POST', {
         product_id: pid,
         quantity: qty,
-        reason: reason
+        reason: reason,
+        funding_source: fundingSource,
+        auto_journal: autoJournal
       });
       App.toast(res.message, 'success');
       App.closeModal('modal-stock-adjustment');

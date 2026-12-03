@@ -780,6 +780,11 @@ const Accounting = {
         creditId: this.findAccountId(['4101'], ['pendapatan']),
         desc: 'Penerimaan penjualan barang preloved'
       },
+      hpp: {
+        debitId: this.findAccountId(['5101'], ['hpp']),
+        creditId: this.findAccountId(['1103'], ['aset']),
+        desc: 'Pengakuan HPP penjualan barang preloved'
+      },
       shipping: {
         debitId: this.findAccountId(['6102'], ['beban']),
         creditId: this.findAccountId(['1101'], ['aset']),
@@ -1726,6 +1731,7 @@ const Accounting = {
     const totalUnits = stocks.reduce((s, x) => s + (parseInt(x.stock_quantity) || 0), 0);
     const totalSold = stocks.reduce((s, x) => s + Math.abs(parseInt(x.total_sold) || 0), 0);
     const totalRetailValue = stocks.reduce((s, x) => s + ((parseFloat(x.price) || 0) * (parseInt(x.stock_quantity) || 0)), 0);
+    const totalCostValue = stocks.reduce((s, x) => s + ((parseFloat(x.cost_price) || 0) * (parseInt(x.stock_quantity) || 0)), 0);
 
     const kw = (this.inventorySearch || '').toLowerCase().trim();
     const filteredStocks = stocks.filter(s => {
@@ -1775,7 +1781,7 @@ const Accounting = {
         <div class="metric-strip-card">
           <div class="metric-strip-label">Saldo Akun Persediaan (COA)</div>
           <div class="metric-strip-val" style="color:var(--color-forest);">${App.formatRupiah(this._erpInvAccountBalance)}</div>
-          <div class="metric-strip-sub">nilai buku tercatat di Neraca</div>
+          <div class="metric-strip-sub">Nilai Modal Fisik: ${App.formatRupiah(totalCostValue)}</div>
         </div>
       </div>
 
@@ -1812,16 +1818,17 @@ const Accounting = {
                     <tr>
                       <th>Produk</th>
                       <th>Kategori</th>
-                      <th class="number-cell">Harga Satuan</th>
+                      <th class="number-cell">Harga Jual</th>
+                      <th class="number-cell">Harga Modal</th>
                       <th class="number-cell">Terjual</th>
                       <th class="number-cell">Sisa Unit</th>
-                      <th class="number-cell">Nilai Etalase</th>
+                      <th class="number-cell">Nilai Modal (HPP)</th>
                       <th style="text-align:right; width:125px;">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${filteredStocks.map(s => {
-                      const val = (parseFloat(s.price) || 0) * (parseInt(s.stock_quantity) || 0);
+                      const costVal = (parseFloat(s.cost_price) || 0) * (parseInt(s.stock_quantity) || 0);
                       return `
                         <tr>
                           <td>
@@ -1830,9 +1837,10 @@ const Accounting = {
                           </td>
                           <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(s.category || '-')}</span></td>
                           <td class="number-cell">${App.formatRupiah(s.price || 0)}</td>
+                          <td class="number-cell" style="color:var(--color-muted);">${App.formatRupiah(s.cost_price || 0)}</td>
                           <td class="number-cell">${s.total_sold ? Math.abs(s.total_sold) : 0} unit</td>
                           <td class="number-cell"><span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span></td>
-                          <td class="number-cell"><strong>${App.formatRupiah(val)}</strong></td>
+                          <td class="number-cell"><strong>${App.formatRupiah(costVal)}</strong></td>
                           <td style="text-align:right;">
                             <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.openErpStockModal(${s.id})">Sesuaikan</button>
                           </td>
@@ -1845,19 +1853,20 @@ const Accounting = {
 
               <div class="mobile-cards-view" style="padding:12px;">
                 ${filteredStocks.map(s => {
-                  const val = (parseFloat(s.price) || 0) * (parseInt(s.stock_quantity) || 0);
+                  const costVal = (parseFloat(s.cost_price) || 0) * (parseInt(s.stock_quantity) || 0);
                   return `
                     <div class="mobile-data-card">
                       <div class="mobile-data-card-header">
                         <div style="min-width:0;">
                           <div class="mobile-data-card-title">${App.escapeHtml(s.name)}</div>
-                          <div class="mobile-data-card-meta">${App.escapeHtml(s.category || '')} &bull; ${App.formatRupiah(s.price || 0)}</div>
+                          <div class="mobile-data-card-meta">${App.escapeHtml(s.category || '')} &bull; Jual: ${App.formatRupiah(s.price || 0)}</div>
                         </div>
                         <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
                       </div>
                       <div class="mobile-data-card-body">
+                        <div class="mobile-data-card-row"><span>Harga Modal:</span><span>${App.formatRupiah(s.cost_price || 0)}</span></div>
                         <div class="mobile-data-card-row"><span>Terjual:</span><span>${s.total_sold ? Math.abs(s.total_sold) : 0} unit</span></div>
-                        <div class="mobile-data-card-row"><span>Nilai Etalase:</span><strong>${App.formatRupiah(val)}</strong></div>
+                        <div class="mobile-data-card-row"><span>Nilai Modal (HPP):</span><strong>${App.formatRupiah(costVal)}</strong></div>
                       </div>
                       <div class="mobile-data-card-actions">
                         <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.openErpStockModal(${s.id})">Sesuaikan Stok</button>
@@ -1925,6 +1934,10 @@ const Accounting = {
 
   openErpStockModal(preselectPid = null) {
     App.showModal('modal-erp-stock-adjustment');
+    const fundEl = document.getElementById('erp-adj-funding-source');
+    if (fundEl) fundEl.value = 'kas';
+    const autoJrnEl = document.getElementById('erp-adj-auto-journal');
+    if (autoJrnEl) autoJrnEl.checked = true;
     const select = document.getElementById('erp-adj-product-id');
     if (select) {
       select.innerHTML = (this._erpInvStocks || []).map(s => `
@@ -1938,11 +1951,15 @@ const Accounting = {
     const pid = document.getElementById('erp-adj-product-id')?.value;
     const qty = parseInt(document.getElementById('erp-adj-quantity')?.value || '0', 10);
     const reason = (document.getElementById('erp-adj-reason')?.value || '').trim();
+    const fundingSource = document.getElementById('erp-adj-funding-source')?.value || 'kas';
+    const autoJournal = document.getElementById('erp-adj-auto-journal') ? !!document.getElementById('erp-adj-auto-journal').checked : true;
     try {
       const res = await App.api('api/inventory.php?action=adjust_stock', 'POST', {
         product_id: pid,
         quantity: qty,
-        reason
+        reason,
+        funding_source: fundingSource,
+        auto_journal: autoJournal
       });
       App.toast(res.message, 'success');
       App.closeModal('modal-erp-stock-adjustment');

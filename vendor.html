@@ -312,15 +312,39 @@
             </div>
           </div>
 
-          <div class="input-row input-row-2">
+          <div class="input-row input-row-3">
             <div class="form-group">
-              <label class="form-label" for="vprod-price">Harga Barang Dasar (Rp) *</label>
+              <label class="form-label" for="vprod-price">Harga Jual Dasar (Rp) *</label>
               <input type="number" id="vprod-price" class="form-control" min="0" step="500" placeholder="0" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="vprod-cost-price">Harga Modal / HPP (Rp)</label>
+              <input type="number" id="vprod-cost-price" class="form-control" min="0" step="500" placeholder="0" value="0">
             </div>
             <div class="form-group">
               <label class="form-label" for="vprod-stock">Stok Fisik Barang *</label>
               <input type="number" id="vprod-stock" class="form-control" min="0" step="1" placeholder="1" required>
               <span id="vprod-stock-helper" style="font-size:11px; color:var(--color-muted); display:none;">Dihitung otomatis dari akumulasi stok varian.</span>
+            </div>
+          </div>
+
+          <div class="form-group" style="padding:12px 14px; background:var(--color-paper); border:1px solid var(--color-border); border-radius:8px; margin-bottom:14px;">
+            <div class="input-row input-row-2" style="align-items:center;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" for="vprod-funding-source" style="font-size:12px;">Sumber Perolehan Stok (Jurnal ERP Otomatis)</label>
+                <select id="vprod-funding-source" class="form-control" style="font-size:12.5px;">
+                  <option value="kas">Kas / Bank Toko (Debit 1103 / Kredit 1101)</option>
+                  <option value="modal">Modal Pemilik / Barang Pribadi (Debit 1103 / Kredit 3101)</option>
+                  <option value="utang">Utang Usaha / Supplier (Debit 1103 / Kredit 2101)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:12.5px; font-weight:600; color:var(--color-ink); margin:0;">
+                  <input type="checkbox" id="vprod-auto-journal" checked style="width:16px; height:16px; margin-top:2px; cursor:pointer;">
+                  <span>Catat jurnal otomatis ke Mini ERP saat produk atau stok bertambah</span>
+                </label>
+                <div style="font-size:11.5px; color:var(--color-muted); margin-top:4px;">Berlaku otomatis bila Harga Modal / HPP &gt; Rp 0.</div>
+              </div>
             </div>
           </div>
 
@@ -455,6 +479,20 @@
           <div class="form-group">
             <label class="form-label" for="adj-reason">Alasan Penyesuaian (Wajib untuk Kepatuhan Audit)</label>
             <input type="text" id="adj-reason" class="form-control" placeholder="Alasan penyesuaian..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="adj-funding-source">Sumber Perolehan Stok (Saat Penambahan +)</label>
+            <select id="adj-funding-source" class="form-control">
+              <option value="kas">Kas / Bank Toko (Debit 1103 / Kredit 1101)</option>
+              <option value="modal">Modal Pemilik / Barang Pribadi (Debit 1103 / Kredit 3101)</option>
+              <option value="utang">Utang Usaha / Supplier (Debit 1103 / Kredit 2101)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; font-weight:600; color:var(--color-ink); margin:0;">
+              <input type="checkbox" id="adj-auto-journal" checked style="width:16px; height:16px; cursor:pointer;">
+              <span>Catat jurnal otomatis ke Mini ERP (berdasarkan Harga Modal/HPP produk)</span>
+            </label>
           </div>
           <button type="submit" class="btn btn-primary btn-block">Simpan Penyesuaian &rarr;</button>
         </form>

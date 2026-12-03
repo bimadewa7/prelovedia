@@ -1523,6 +1523,12 @@ const Vendor = {
   // -------------------------------------------------------------
   // 4. Inventory Tab (Saldo & Mutasi Stok)
   // -------------------------------------------------------------
+  inventorySubTab: 'stocks',
+  inventorySearch: '',
+  inventoryFilter: 'all',
+  _invStocksCache: [],
+  _invMovesCache: [],
+
   async loadInventory() {
     const pane = document.getElementById('erp-pane-inventory');
     if (!pane) return;
@@ -1535,50 +1541,141 @@ const Vendor = {
         App.api('api/inventory.php?action=movements')
       ]);
 
-      const stocks = stockRes.stocks || [];
-      const movements = moveRes.movements || [];
+      this._invStocksCache = stockRes.stocks || [];
+      this._invMovesCache = moveRes.movements || [];
+      this.renderInventoryView();
+    } catch (err) {
+      pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat persediaan: ${App.escapeHtml(err.message)}</div>`;
+    }
+  },
 
-      pane.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
-          <div>
-            <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Persediaan &amp; Mutasi Stok</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Pantau saldo fisik barang dan audit pergerakan mutasi stok secara transparan.</div>
-          </div>
-          <button type="button" class="btn btn-secondary" onclick="Vendor.openStockAdjustmentModal()">
-            + Penyesuaian Stok Manual
+  switchInventorySubTab(tab) {
+    this.inventorySubTab = tab === 'movements' ? 'movements' : 'stocks';
+    this.renderInventoryView();
+  },
+
+  renderInventoryView() {
+    const pane = document.getElementById('erp-pane-inventory');
+    if (!pane) return;
+
+    const stocks = this._invStocksCache || [];
+    const movements = this._invMovesCache || [];
+    const totalSku = stocks.length;
+    const totalUnits = stocks.reduce((s, x) => s + (parseInt(x.stock_quantity) || 0), 0);
+    const lowCount = stocks.filter(x => (parseInt(x.stock_quantity) || 0) <= 1).length;
+    const totalValue = stocks.reduce((s, x) => s + ((parseFloat(x.price) || 0) * (parseInt(x.stock_quantity) || 0)), 0);
+
+    const kw = (this.inventorySearch || '').toLowerCase().trim();
+    const filteredStocks = stocks.filter(s => {
+      if (this.inventoryFilter === 'low' && (parseInt(s.stock_quantity) || 0) > 1) return false;
+      if (this.inventoryFilter === 'ok' && (parseInt(s.stock_quantity) || 0) <= 1) return false;
+      if (kw) {
+        const hay = `${s.name || ''} ${s.category || ''} ${s.condition_desc || ''}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+
+    const filteredMoves = movements.filter(m => {
+      if (!kw) return true;
+      return `${m.product_name || ''} ${m.reason || ''}`.toLowerCase().includes(kw);
+    });
+
+    const isStocks = this.inventorySubTab !== 'movements';
+
+    pane.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
+        <div>
+          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Persediaan &amp; Mutasi Stok</h2>
+          <div style="font-size:13px; color:var(--color-muted);">Pantau saldo fisik barang, valuasi etalase, dan riwayat mutasi stok toko secara penuh tanpa terpotong.</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Vendor.openStockAdjustmentModal()">
+          + Penyesuaian Stok Manual
+        </button>
+      </div>
+
+      <div class="metric-strip" style="margin-bottom:var(--space-4);">
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Total SKU Produk</div>
+          <div class="metric-strip-val">${totalSku}</div>
+          <div class="metric-strip-sub">item aktif di toko</div>
+        </div>
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Unit Fisik Tersedia</div>
+          <div class="metric-strip-val" style="color:var(--color-forest);">${totalUnits} unit</div>
+          <div class="metric-strip-sub">siap dikirim ke pembeli</div>
+        </div>
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Stok Menipis / Habis</div>
+          <div class="metric-strip-val" style="color:${lowCount > 0 ? 'var(--color-danger)' : 'var(--color-success)'};">${lowCount} produk</div>
+          <div class="metric-strip-sub">sisa stok &le; 1 unit</div>
+        </div>
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Estimasi Nilai Etalase</div>
+          <div class="metric-strip-val">${App.formatRupiah(totalValue)}</div>
+          <div class="metric-strip-sub">harga jual &times; sisa unit</div>
+        </div>
+      </div>
+
+      <div class="toolbar-bar" style="margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="toolbar-filter-btn ${isStocks ? 'active' : ''}" onclick="Vendor.switchInventorySubTab('stocks')">
+            Saldo Stok Terkini (${stocks.length})
+          </button>
+          <button type="button" class="toolbar-filter-btn ${!isStocks ? 'active' : ''}" onclick="Vendor.switchInventorySubTab('movements')">
+            Riwayat Mutasi (${movements.length})
           </button>
         </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${isStocks ? `
+            <select class="form-control" style="width:auto; min-height:34px; font-size:12.5px;" onchange="Vendor.inventoryFilter = this.value; Vendor.renderInventoryView();">
+              <option value="all" ${this.inventoryFilter === 'all' ? 'selected' : ''}>Semua Status Stok</option>
+              <option value="ok" ${this.inventoryFilter === 'ok' ? 'selected' : ''}>Stok Aman (&gt; 1 unit)</option>
+              <option value="low" ${this.inventoryFilter === 'low' ? 'selected' : ''}>Menipis / Habis (&le; 1)</option>
+            </select>
+          ` : ''}
+          <input type="text" class="form-control toolbar-search-input" style="min-width:210px;" placeholder="Cari produk atau alasan..." value="${App.escapeHtml(this.inventorySearch)}" oninput="Vendor.inventorySearch = this.value; Vendor.renderInventoryView();">
+        </div>
+      </div>
 
-        <div class="input-row input-row-2">
-          <!-- Saldo Stok Fisik -->
-          <div class="card">
-            <div class="card-header">
-              <h3 class="card-title">Saldo Stok Terkini</h3>
-              <div style="font-size:12px; color:var(--color-muted);">Jumlah barang yang tersedia di toko fisik</div>
-            </div>
-            <div class="card-body" style="padding:0;">
-              <!-- Desktop Table -->
+      ${isStocks ? `
+        <div class="card">
+          <div class="card-body" style="padding:0;">
+            ${filteredStocks.length === 0 ? `
+              <div style="padding:36px; text-align:center; color:var(--color-muted); font-size:13px;">Tidak ada produk persediaan yang sesuai filter.</div>
+            ` : `
               <div class="desktop-table-view">
                 <table class="table" style="margin:0;">
                   <thead>
                     <tr>
                       <th>Produk</th>
+                      <th>Kategori</th>
+                      <th class="number-cell">Harga Satuan</th>
                       <th class="number-cell">Terjual</th>
                       <th class="number-cell">Sisa Stok</th>
+                      <th style="text-align:right; width:130px;">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    ${stocks.map(s => `
+                    ${filteredStocks.map(s => `
                       <tr>
                         <td>
-                          <strong>${App.escapeHtml(s.name)}</strong>
-                          <div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(s.condition_desc)}</div>
+                          <div style="display:flex; align-items:center; gap:10px;">
+                            <img src="${App.escapeHtml(s.image_path || 'assets/images/denim-jacket.svg')}" alt="${App.escapeHtml(s.name)}" style="width:42px; height:42px; border-radius:8px; object-fit:cover; border:1px solid #E5E7EB; flex-shrink:0;">
+                            <div>
+                              <strong>${App.escapeHtml(s.name)}</strong>
+                              <div style="font-size:11.5px; color:var(--color-muted);">${App.escapeHtml(s.condition_desc || '')}</div>
+                            </div>
+                          </div>
                         </td>
+                        <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(s.category || '-')}</span></td>
+                        <td class="number-cell">${App.formatRupiah(s.price || 0)}</td>
                         <td class="number-cell">${s.total_sold ? Math.abs(s.total_sold) : 0} unit</td>
                         <td class="number-cell">
-                          <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">
-                            ${s.stock_quantity} unit
-                          </span>
+                          <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
+                        </td>
+                        <td style="text-align:right;">
+                          <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.openStockAdjustmentModal(${s.id})">Sesuaikan</button>
                         </td>
                       </tr>
                     `).join('')}
@@ -1586,99 +1683,96 @@ const Vendor = {
                 </table>
               </div>
 
-              <!-- Mobile List -->
-              <div class="mobile-cards-view" style="padding:var(--space-3);">
-                ${stocks.map(s => `
+              <div class="mobile-cards-view" style="padding:12px;">
+                ${filteredStocks.map(s => `
                   <div class="mobile-data-card">
-                    <div class="mobile-data-card-title">${App.escapeHtml(s.name)}</div>
-                    <div class="mobile-data-card-meta">${App.escapeHtml(s.condition_desc)}</div>
+                    <div class="mobile-data-card-header">
+                      <div style="min-width:0;">
+                        <div class="mobile-data-card-title">${App.escapeHtml(s.name)}</div>
+                        <div class="mobile-data-card-meta">${App.escapeHtml(s.category || '')} &bull; ${App.formatRupiah(s.price || 0)}</div>
+                      </div>
+                      <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
+                    </div>
                     <div class="mobile-data-card-body">
                       <div class="mobile-data-card-row">
                         <span>Terjual:</span>
                         <span>${s.total_sold ? Math.abs(s.total_sold) : 0} unit</span>
                       </div>
-                      <div class="mobile-data-card-row">
-                        <span>Sisa Stok Fisik:</span>
-                        <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
-                      </div>
+                    </div>
+                    <div class="mobile-data-card-actions">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.openStockAdjustmentModal(${s.id})">Sesuaikan Stok</button>
                     </div>
                   </div>
                 `).join('')}
               </div>
-            </div>
-          </div>
-
-          <!-- Riwayat Audit Mutasi Stok -->
-          <div class="card">
-            <div class="card-header">
-              <h3 class="card-title">Riwayat Mutasi Stok (Audit Trail)</h3>
-              <div style="font-size:12px; color:var(--color-muted);">Catatan otomatis pesanan dan adjustment manual</div>
-            </div>
-            <div class="card-body" style="padding:0; max-height:460px; overflow-y:auto;">
-              ${movements.length === 0 ? `
-                <div style="padding:28px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada riwayat mutasi stok.</div>
-              ` : `
-                <div class="desktop-table-view">
-                  <table class="table" style="margin:0;">
-                    <thead>
-                      <tr>
-                        <th>Waktu</th>
-                        <th>Barang</th>
-                        <th class="number-cell">Perubahan</th>
-                        <th>Alasan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${movements.map(m => `
-                        <tr>
-                          <td style="font-size:11px; color:var(--color-muted);">${App.formatDate(m.created_at)}</td>
-                          <td style="font-size:12px; font-weight:600;">${App.escapeHtml(m.product_name)}</td>
-                          <td class="number-cell" style="font-weight:700; color:${m.quantity > 0 ? 'var(--color-success)' : 'var(--color-danger)'};">
-                            ${m.quantity > 0 ? `+${m.quantity}` : m.quantity}
-                          </td>
-                          <td style="font-size:12px;">${App.escapeHtml(m.reason)}</td>
-                        </tr>
-                      `).join('')}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div class="mobile-cards-view" style="padding:12px;">
-                  ${movements.map(m => `
-                    <div class="mobile-data-card">
-                      <div class="mobile-data-card-header">
-                        <div style="min-width:0;">
-                          <div class="mobile-data-card-title">${App.escapeHtml(m.product_name)}</div>
-                          <div class="mobile-data-card-meta">${App.formatDate(m.created_at)}</div>
-                        </div>
-                        <span class="badge ${m.quantity > 0 ? 'badge-success' : 'badge-danger'}">
-                          ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} unit
-                        </span>
-                      </div>
-                      <div style="font-size:12px; color:var(--color-muted); margin-top:6px;">
-                        ${App.escapeHtml(m.reason)}
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              `}
-            </div>
+            `}
           </div>
         </div>
-      `;
+      ` : `
+        <div class="card">
+          <div class="card-body" style="padding:0;">
+            ${filteredMoves.length === 0 ? `
+              <div style="padding:36px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada riwayat mutasi stok.</div>
+            ` : `
+              <div class="desktop-table-view">
+                <table class="table" style="margin:0;">
+                  <thead>
+                    <tr>
+                      <th style="width:140px;">Waktu</th>
+                      <th>Barang</th>
+                      <th>Jenis</th>
+                      <th class="number-cell" style="width:110px;">Perubahan</th>
+                      <th>Keterangan / Alasan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filteredMoves.map(m => `
+                      <tr>
+                        <td style="font-size:12px; color:var(--color-muted);">${App.formatDate(m.created_at)}</td>
+                        <td style="font-weight:600;">${App.escapeHtml(m.product_name)}</td>
+                        <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(m.movement_type || 'mutasi')}</span></td>
+                        <td class="number-cell" style="font-weight:700; color:${m.quantity > 0 ? 'var(--color-success)' : 'var(--color-danger)'};">
+                          ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} unit
+                        </td>
+                        <td style="font-size:12.5px;">${App.escapeHtml(m.reason)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
 
-    } catch (err) {
-      pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat persediaan: ${App.escapeHtml(err.message)}</div>`;
-    }
+              <div class="mobile-cards-view" style="padding:12px;">
+                ${filteredMoves.map(m => `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div style="min-width:0;">
+                        <div class="mobile-data-card-title">${App.escapeHtml(m.product_name)}</div>
+                        <div class="mobile-data-card-meta">${App.formatDate(m.created_at)} &bull; ${App.escapeHtml(m.movement_type || 'mutasi')}</div>
+                      </div>
+                      <span class="badge ${m.quantity > 0 ? 'badge-success' : 'badge-danger'}">
+                        ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} unit
+                      </span>
+                    </div>
+                    <div style="font-size:12px; color:var(--color-muted); margin-top:6px;">
+                      ${App.escapeHtml(m.reason)}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `}
+    `;
   },
 
-  openStockAdjustmentModal() {
+  openStockAdjustmentModal(preselectPid = null) {
     App.showModal('modal-stock-adjustment');
     App.api('api/inventory.php?action=stocks').then(res => {
       const select = document.getElementById('adj-product-id');
       if (select) {
         select.innerHTML = (res.stocks || []).map(s => `
-          <option value="${s.id}">${App.escapeHtml(s.name)} (Stok saat ini: ${s.stock_quantity})</option>
+          <option value="${s.id}" ${preselectPid && String(s.id) === String(preselectPid) ? 'selected' : ''}>${App.escapeHtml(s.name)} (Stok saat ini: ${s.stock_quantity})</option>
         `).join('');
       }
     });

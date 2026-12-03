@@ -13,10 +13,155 @@ const Accounting = {
   journalSearchKeyword: '',
   _journalSearchTimer: null,
   _ledgerSearchTimer: null,
-  ledgerDetailPeriod: 'all',
-  ledgerCustomStart: '',
-  ledgerCustomEnd: '',
+  periodMode: 'all', // 'all' | 'day' | 'month' | 'year' | 'custom'
+  periodDay: new Date().toISOString().slice(0, 10),
+  periodMonth: new Date().toISOString().slice(0, 7),
+  periodYear: String(new Date().getFullYear()),
+  periodCustomStart: '',
+  periodCustomEnd: '',
   ledgerDetailAccountId: null,
+  inventorySubTab: 'stocks',
+  inventorySearch: '',
+  inventoryFilter: 'all',
+  _erpInvStocks: [],
+  _erpInvMoves: [],
+  _erpInvAccountBalance: 0,
+
+  getPeriodRange() {
+    const mode = this.periodMode || 'all';
+    if (mode === 'day' && this.periodDay) {
+      return {
+        startDate: this.periodDay,
+        endDate: this.periodDay,
+        label: `Harian: ${App.formatDate(this.periodDay)}`
+      };
+    }
+    if (mode === 'month' && this.periodMonth) {
+      const [yStr, mStr] = this.periodMonth.split('-');
+      const y = parseInt(yStr, 10);
+      const m = parseInt(mStr, 10);
+      if (y && m) {
+        const lastDay = new Date(y, m, 0).getDate();
+        const startDate = `${yStr}-${mStr}-01`;
+        const endDate = `${yStr}-${mStr}-${String(lastDay).padStart(2, '0')}`;
+        const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        return {
+          startDate,
+          endDate,
+          label: `Bulan: ${monthNames[m - 1] || mStr} ${yStr}`
+        };
+      }
+    }
+    if (mode === 'year' && this.periodYear) {
+      return {
+        startDate: `${this.periodYear}-01-01`,
+        endDate: `${this.periodYear}-12-31`,
+        label: `Tahun: ${this.periodYear}`
+      };
+    }
+    if (mode === 'custom') {
+      const s = this.periodCustomStart || '';
+      const e = this.periodCustomEnd || '';
+      return {
+        startDate: s,
+        endDate: e,
+        label: (s && e) ? `${App.formatDate(s)} s/d ${App.formatDate(e)}` : (s ? `Mulai ${App.formatDate(s)}` : (e ? `Sampai ${App.formatDate(e)}` : 'Rentang Kustom'))
+      };
+    }
+    return {
+      startDate: '',
+      endDate: '',
+      label: 'Semua Periode (Kumulatif)'
+    };
+  },
+
+  buildAccountingUrl(action, extra = {}) {
+    const params = new URLSearchParams({ action });
+    const { startDate, endDate } = this.getPeriodRange();
+    if (startDate) params.append('start_date', startDate);
+    if (endDate) params.append('end_date', endDate);
+    Object.entries(extra).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') params.append(k, String(v));
+    });
+    return `api/accounting.php?${params.toString()}`;
+  },
+
+  setPeriodMode(mode) {
+    this.periodMode = mode || 'all';
+    this.reloadActivePeriodView();
+  },
+
+  updatePeriodField(field, value) {
+    this[field] = value;
+    if (this.periodMode !== 'custom') {
+      this.reloadActivePeriodView();
+    }
+  },
+
+  reloadActivePeriodView() {
+    switch (this.activeTab) {
+      case 'journal':
+        this.loadJournals();
+        break;
+      case 'ledger':
+        if (this.ledgerDetailAccountId && document.getElementById('ledger-detail-select')) {
+          this.viewLedgerDetail(this.ledgerDetailAccountId);
+        } else {
+          this.loadLedger();
+        }
+        break;
+      case 'trial_balance':
+        this.loadTrialBalance();
+        break;
+      case 'reports':
+        this.loadReports();
+        break;
+    }
+  },
+
+  renderPeriodBar() {
+    const mode = this.periodMode || 'all';
+    const { label } = this.getPeriodRange();
+    const curYear = new Date().getFullYear();
+    const years = [curYear + 1, curYear, curYear - 1, curYear - 2];
+
+    let pickerHtml = '';
+    if (mode === 'day') {
+      pickerHtml = `<input type="date" class="form-control" style="width:auto; min-height:34px; font-size:12.5px;" value="${App.escapeHtml(this.periodDay)}" onchange="Accounting.updatePeriodField('periodDay', this.value)" aria-label="Pilih tanggal harian">`;
+    } else if (mode === 'month') {
+      pickerHtml = `<input type="month" class="form-control" style="width:auto; min-height:34px; font-size:12.5px;" value="${App.escapeHtml(this.periodMonth)}" onchange="Accounting.updatePeriodField('periodMonth', this.value)" aria-label="Pilih bulan">`;
+    } else if (mode === 'year') {
+      pickerHtml = `
+        <select class="form-control" style="width:auto; min-height:34px; font-size:12.5px;" onchange="Accounting.updatePeriodField('periodYear', this.value)" aria-label="Pilih tahun">
+          ${years.map(y => `<option value="${y}" ${String(this.periodYear) === String(y) ? 'selected' : ''}>Tahun ${y}</option>`).join('')}
+        </select>
+      `;
+    } else if (mode === 'custom') {
+      pickerHtml = `
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <input type="date" class="form-control" style="width:auto; min-height:34px; font-size:12px;" value="${App.escapeHtml(this.periodCustomStart)}" onchange="Accounting.periodCustomStart = this.value" aria-label="Tanggal mulai">
+          <span style="font-size:12px; color:var(--color-muted);">s/d</span>
+          <input type="date" class="form-control" style="width:auto; min-height:34px; font-size:12px;" value="${App.escapeHtml(this.periodCustomEnd)}" onchange="Accounting.periodCustomEnd = this.value" aria-label="Tanggal akhir">
+          <button type="button" class="btn btn-primary btn-sm" onclick="Accounting.reloadActivePeriodView()">Terapkan</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="card no-print" style="padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:#F8FAFC;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:700; color:var(--color-ink); margin-right:4px;">Periode:</span>
+          <button type="button" class="toolbar-filter-btn ${mode === 'all' ? 'active' : ''}" onclick="Accounting.setPeriodMode('all')">Semua</button>
+          <button type="button" class="toolbar-filter-btn ${mode === 'day' ? 'active' : ''}" onclick="Accounting.setPeriodMode('day')">Per Hari</button>
+          <button type="button" class="toolbar-filter-btn ${mode === 'month' ? 'active' : ''}" onclick="Accounting.setPeriodMode('month')">Per Bulan</button>
+          <button type="button" class="toolbar-filter-btn ${mode === 'year' ? 'active' : ''}" onclick="Accounting.setPeriodMode('year')">Per Tahun</button>
+          <button type="button" class="toolbar-filter-btn ${mode === 'custom' ? 'active' : ''}" onclick="Accounting.setPeriodMode('custom')">Rentang</button>
+          ${pickerHtml}
+        </div>
+        <span class="badge badge-forest" style="font-size:11.5px;">${App.escapeHtml(label)}</span>
+      </div>
+    `;
+  },
 
   async init() {
     const gateEl = document.getElementById('erp-auth-gate');
@@ -157,6 +302,7 @@ const Accounting = {
       'journal': 'Jurnal Transaksi (Manual ME)',
       'coa': 'Daftar Akun (Chart of Accounts)',
       'ledger': 'Buku Besar (General Ledger)',
+      'inventory': 'Persediaan & Valuasi Stok (SAK EMKM)',
       'trial_balance': 'Neraca Saldo (Cek Keseimbangan)',
       'reports': 'Laporan Keuangan (Laba Rugi & Neraca)'
     };
@@ -173,6 +319,9 @@ const Accounting = {
         break;
       case 'ledger':
         this.loadLedger();
+        break;
+      case 'inventory':
+        this.loadInventory();
         break;
       case 'trial_balance':
         this.loadTrialBalance();
@@ -373,9 +522,9 @@ const Accounting = {
 
     try {
       const [res, plRes, bsRes] = await Promise.all([
-        App.api('api/accounting.php?action=journal_entries'),
-        App.api('api/accounting.php?action=income_statement'),
-        App.api('api/accounting.php?action=balance_sheet')
+        App.api(this.buildAccountingUrl('journal_entries')),
+        App.api(this.buildAccountingUrl('income_statement')),
+        App.api(this.buildAccountingUrl('balance_sheet'))
       ]);
       this.journalsCache = res.entries || [];
 
@@ -392,6 +541,9 @@ const Accounting = {
             </button>
           </div>
 
+          <!-- Period Filter Bar -->
+          <div id="journal-period-bar" style="margin-bottom:var(--space-4);"></div>
+
           <!-- Ringkasan Kas & Performa Cepat UMKM -->
           <div id="journal-kpi-strip" class="metric-strip" style="margin-bottom:var(--space-4);"></div>
 
@@ -406,6 +558,9 @@ const Accounting = {
           <div id="journal-table-wrap"></div>
         `;
       }
+
+      const periodBarEl = document.getElementById('journal-period-bar');
+      if (periodBarEl) periodBarEl.innerHTML = this.renderPeriodBar();
 
       const kpiStrip = document.getElementById('journal-kpi-strip');
       if (kpiStrip && plRes && bsRes) {
@@ -815,11 +970,12 @@ const Accounting = {
   async loadLedger() {
     const pane = document.getElementById('me-pane-ledger');
     if (!pane) return;
+    this.ledgerDetailAccountId = null;
 
     pane.innerHTML = '<div style="text-align:center; padding:48px; color:var(--color-muted);">Memuat ringkasan buku besar...</div>';
 
     try {
-      const res = await App.api('api/accounting.php?action=general_ledger_overview');
+      const res = await App.api(this.buildAccountingUrl('general_ledger_overview'));
       this.ledgerOverviewData = res.overview || [];
       this.renderLedgerGrid();
     } catch (err) {
@@ -853,6 +1009,8 @@ const Accounting = {
             </div>
           </div>
 
+          <div id="ledger-period-bar" style="margin-bottom:14px;"></div>
+
           <!-- Category Filter Pills -->
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
             <div class="ledger-filter-pills" id="ledger-category-pills">
@@ -872,6 +1030,8 @@ const Accounting = {
       `;
     }
 
+    const lpBar = document.getElementById('ledger-period-bar');
+    if (lpBar) lpBar.innerHTML = this.renderPeriodBar();
     this.renderLedgerCardsOnly();
   },
 
@@ -986,6 +1146,8 @@ const Accounting = {
 
   filterLedgerCategory(cat) {
     this.ledgerFilterCategory = cat || 'all';
+    const lpBar = document.getElementById('ledger-period-bar');
+    if (lpBar) lpBar.innerHTML = this.renderPeriodBar();
     this.renderLedgerCardsOnly();
   },
 
@@ -993,22 +1155,10 @@ const Accounting = {
     this.ledgerSearchQuery = query;
     if (this._ledgerSearchTimer) clearTimeout(this._ledgerSearchTimer);
     this._ledgerSearchTimer = setTimeout(() => {
-      this.renderLedgerCardsOnly();
+      const lpBar = document.getElementById('ledger-period-bar');
+    if (lpBar) lpBar.innerHTML = this.renderPeriodBar();
+    this.renderLedgerCardsOnly();
     }, 200);
-  },
-
-  changeLedgerPeriod(period) {
-    this.ledgerDetailPeriod = period;
-    this.viewLedgerDetail(this.ledgerDetailAccountId);
-  },
-
-  applyLedgerCustomDates() {
-    const start = document.getElementById('ledger-custom-start')?.value || '';
-    const end = document.getElementById('ledger-custom-end')?.value || '';
-    this.ledgerCustomStart = start;
-    this.ledgerCustomEnd = end;
-    this.ledgerDetailPeriod = 'custom';
-    this.viewLedgerDetail(this.ledgerDetailAccountId);
   },
 
   async viewLedgerDetail(accountId) {
@@ -1018,36 +1168,12 @@ const Accounting = {
     if (accountId) this.ledgerDetailAccountId = accountId;
     else accountId = this.ledgerDetailAccountId;
 
-    const currentPeriod = this.ledgerDetailPeriod || 'all';
-    let startDate = '';
-    let endDate = '';
-    let periodLabel = 'Semua Periode';
-
-    if (currentPeriod === '2026-10') {
-      startDate = '2026-10-01';
-      endDate = '2026-10-31';
-      periodLabel = 'Oktober 2026';
-    } else if (currentPeriod === '2026-09') {
-      startDate = '2026-09-01';
-      endDate = '2026-09-30';
-      periodLabel = 'September 2026';
-    } else if (currentPeriod === 'custom') {
-      startDate = this.ledgerCustomStart || '';
-      endDate = this.ledgerCustomEnd || '';
-      periodLabel = (startDate && endDate) ? `${App.formatDate(startDate)} s/d ${App.formatDate(endDate)}` : 'Rentang Kustom';
-    }
+    const { label: periodLabel } = this.getPeriodRange();
 
     pane.innerHTML = '<div style="text-align:center; padding:48px; color:var(--color-muted);">Memuat rincian transaksi buku besar...</div>';
 
     try {
-      const queryParams = new URLSearchParams({
-        action: 'general_ledger',
-        account_id: accountId
-      });
-      if (startDate) queryParams.append('start_date', startDate);
-      if (endDate) queryParams.append('end_date', endDate);
-
-      const res = await App.api(`api/accounting.php?${queryParams.toString()}`);
+      const res = await App.api(this.buildAccountingUrl('general_ledger', { account_id: accountId }));
       const acc = res.account;
       const entries = res.entries || [];
       const accountsList = this.ledgerOverviewData || this.accounts || [];
@@ -1058,17 +1184,6 @@ const Accounting = {
             &larr; Kembali ke Ringkasan Buku Besar
           </button>
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <!-- Period Filter -->
-            <div style="display:flex; align-items:center; gap:6px;">
-              <label for="ledger-period-select" style="font-size:12px; color:var(--color-muted); font-weight:600;">Periode:</label>
-              <select id="ledger-period-select" class="form-control" style="width:auto; min-width:140px; min-height:34px; font-size:var(--text-xs);" onchange="Accounting.changeLedgerPeriod(this.value)">
-                <option value="all" ${currentPeriod === 'all' ? 'selected' : ''}>Semua Periode</option>
-                <option value="2026-10" ${currentPeriod === '2026-10' ? 'selected' : ''}>Oktober 2026</option>
-                <option value="2026-09" ${currentPeriod === '2026-09' ? 'selected' : ''}>September 2026</option>
-                <option value="custom" ${currentPeriod === 'custom' ? 'selected' : ''}>Rentang Tanggal...</option>
-              </select>
-            </div>
-
             <label for="ledger-detail-select" style="font-size:12px; color:var(--color-muted); font-weight:600;">Pindah Akun:</label>
             <select id="ledger-detail-select" class="form-control" style="max-width:260px; min-height:34px; font-size:var(--text-xs);" onchange="Accounting.viewLedgerDetail(this.value)">
               ${accountsList.map(a => `
@@ -1084,22 +1199,9 @@ const Accounting = {
           </div>
         </div>
 
-        ${currentPeriod === 'custom' ? `
-          <div class="card" style="padding:10px 16px; margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--color-paper);">
-            <span style="font-size:12px; font-weight:600; color:var(--color-ink);">Pilih Rentang Tanggal:</span>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:12px; color:var(--color-muted);">Dari:</span>
-              <input type="date" id="ledger-custom-start" class="form-control" style="min-height:32px; font-size:12px; width:auto;" value="${this.ledgerCustomStart || ''}">
-            </div>
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:12px; color:var(--color-muted);">Sampai:</span>
-              <input type="date" id="ledger-custom-end" class="form-control" style="min-height:32px; font-size:12px; width:auto;" value="${this.ledgerCustomEnd || ''}">
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="Accounting.applyLedgerCustomDates()">
-              Terapkan Filter
-            </button>
-          </div>
-        ` : ''}
+        <div style="margin-top:10px;">
+          ${this.renderPeriodBar()}
+        </div>
 
         <div class="financial-sheet" style="margin-top:12px;">
           <div class="financial-header">
@@ -1204,16 +1306,20 @@ const Accounting = {
     pane.innerHTML = '<div style="text-align:center; padding:32px; color:var(--color-muted);">Memeriksa keseimbangan akun...</div>';
 
     try {
-      const res = await App.api('api/accounting.php?action=trial_balance');
+      const res = await App.api(this.buildAccountingUrl('trial_balance'));
       const rows = res.rows || [];
 
       pane.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
           <div>
             <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Neraca Saldo (Trial Balance)</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Pengujian matematis memastikan seluruh transaksi debit sama persis dengan kredit.</div>
+            <div style="font-size:13px; color:var(--color-muted);">Pengujian matematis memastikan seluruh transaksi debit sama persis dengan kredit sampai tanggal akhir periode.</div>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">Cetak / Simpan PDF</button>
+        </div>
+
+        <div style="margin-bottom:var(--space-4);">
+          ${this.renderPeriodBar()}
         </div>
 
         <div class="financial-sheet">
@@ -1315,20 +1421,26 @@ const Accounting = {
 
     try {
       const [plRes, bsRes] = await Promise.all([
-        App.api('api/accounting.php?action=income_statement'),
-        App.api('api/accounting.php?action=balance_sheet')
+        App.api(this.buildAccountingUrl('income_statement')),
+        App.api(this.buildAccountingUrl('balance_sheet'))
       ]);
+      const { label: periodLabel } = this.getPeriodRange();
+      const retainedEarnings = parseFloat(bsRes.retained_earnings || 0);
 
       pane.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
           <div>
             <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Laporan Keuangan Toko (ME)</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Laporan Laba Rugi dan Neraca Sederhana berbasis standar SAK EMKM untuk evaluasi usaha.</div>
+            <div style="font-size:13px; color:var(--color-muted);">Laporan Laba Rugi, Posisi Keuangan (Neraca), dan Catatan Ringkas sesuai standar SAK EMKM.</div>
           </div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.exportToCsv()">Ekspor ke CSV</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Cetak / PDF</button>
           </div>
+        </div>
+
+        <div style="margin-bottom:var(--space-4);">
+          ${this.renderPeriodBar()}
         </div>
 
         <div class="input-row input-row-2">
@@ -1423,6 +1535,12 @@ const Accounting = {
                 <span class="num-tabular">${App.formatRupiah(e.amount)}</span>
               </div>
             `).join('')}
+            ${retainedEarnings !== 0 ? `
+              <div class="financial-row">
+                <span>Laba Ditahan (Periode Sebelumnya)</span>
+                <span class="num-tabular">${App.formatRupiah(retainedEarnings)}</span>
+              </div>
+            ` : ''}
             <div class="financial-row">
               <span>Laba Bersih Periode Berjalan</span>
               <span class="num-tabular">${App.formatRupiah(bsRes.current_period_earnings)}</span>
@@ -1442,6 +1560,17 @@ const Accounting = {
             </div>
           </div>
         </div>
+
+        <!-- Catatan atas Laporan Keuangan (CALK) Ringkas per SAK EMKM -->
+        <div class="card" style="margin-top:var(--space-4); padding:18px 20px; background:#F8FAFC;">
+          <h4 style="margin:0 0 8px; font-size:14px; font-weight:700; color:var(--color-ink);">Catatan atas Laporan Keuangan (CALK) Ringkas - SAK EMKM</h4>
+          <ul style="margin:0; padding-left:18px; font-size:12.5px; color:#374151; line-height:1.65;">
+            <li><strong>Entitas Pelaporan:</strong> ${App.escapeHtml(App.currentUser.store_name || 'Toko Preloved UMKM')} (pembukuan terpisah per unit toko).</li>
+            <li><strong>Periode Pelaporan Aktif:</strong> ${App.escapeHtml(periodLabel)} (Laba Rugi mencakup rentang ${App.formatDate(plRes.start_date)} s/d ${App.formatDate(plRes.end_date)}; Neraca menyajikan posisi kumulatif per tanggal ${App.formatDate(bsRes.as_of_date)}).</li>
+            <li><strong>Dasar Penyusunan &amp; Mata Uang:</strong> Disusun mengacu pada Standar Akuntansi Keuangan Entitas Mikro, Kecil, dan Menengah (SAK EMKM) dalam mata uang Rupiah (Rp) berdasarkan pencatatan berpasangan (double-entry) atas jurnal berstatus posted.</li>
+            <li><strong>Kebijakan Laba Ditahan Lintas Periode:</strong> Saat laporan difilter ke periode harian, bulanan, atau tahunan tertentu, akumulasi laba/rugi sebelum tanggal awal periode otomatis dipisahkan sebagai Laba Ditahan agar Neraca tetap seimbang dan tidak tercampur dengan kinerja periode berjalan.</li>
+          </ul>
+        </div>
       `;
 
     } catch (err) {
@@ -1452,16 +1581,18 @@ const Accounting = {
   async exportToCsv() {
     try {
       const [plRes, bsRes, tbRes, jrnRes] = await Promise.all([
-        App.api('api/accounting.php?action=income_statement'),
-        App.api('api/accounting.php?action=balance_sheet'),
-        App.api('api/accounting.php?action=trial_balance'),
-        App.api('api/accounting.php?action=journal_entries')
+        App.api(this.buildAccountingUrl('income_statement')),
+        App.api(this.buildAccountingUrl('balance_sheet')),
+        App.api(this.buildAccountingUrl('trial_balance')),
+        App.api(this.buildAccountingUrl('journal_entries'))
       ]);
+      const { label: periodLabel } = this.getPeriodRange();
 
       const storeName = App.currentUser.store_name || 'Toko Preloved';
       const rows = [
         ['PRELOVEDIA ME - LAPORAN KEUANGAN LENGKAP'],
         ['Nama Toko', storeName],
+        ['Filter Periode', periodLabel],
         ['Tanggal Ekspor', new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })],
         ['Standar Pembukuan', 'SAK EMKM UMKM Preloved'],
         [],
@@ -1505,6 +1636,9 @@ const Accounting = {
       (bsRes.equities || []).forEach(e => {
         rows.push(['', e.code, e.name, e.amount]);
       });
+      if (parseFloat(bsRes.retained_earnings || 0) !== 0) {
+        rows.push(['', '', 'Laba Ditahan (Periode Sebelumnya)', bsRes.retained_earnings]);
+      }
       rows.push(['', '', 'Laba Bersih Periode Berjalan', bsRes.current_period_earnings]);
       rows.push(['Total Ekuitas', '', '', bsRes.total_equity]);
       rows.push(['TOTAL LIABILITAS & EKUITAS', '', '', bsRes.total_liab_equity]);
@@ -1546,6 +1680,275 @@ const Accounting = {
       App.toast('Laporan keuangan lengkap (Laba Rugi, Neraca, Neraca Saldo, Jurnal & COA) berhasil diekspor.', 'success');
     } catch (err) {
       App.toast('Gagal mengekspor CSV: ' + err.message, 'error');
+    }
+  },
+
+  // -------------------------------------------------------------
+  // 6. Persediaan & Valuasi Stok (SAK EMKM Inventory Tab)
+  // -------------------------------------------------------------
+  async loadInventory() {
+    const pane = document.getElementById('me-pane-inventory');
+    if (!pane) return;
+
+    pane.innerHTML = '<div style="text-align:center; padding:32px; color:var(--color-muted);">Memuat data persediaan &amp; buku pembantu stok...</div>';
+
+    try {
+      const [stockRes, moveRes, glRes] = await Promise.all([
+        App.api('api/inventory.php?action=stocks'),
+        App.api('api/inventory.php?action=movements'),
+        App.api('api/accounting.php?action=general_ledger_overview')
+      ]);
+
+      this._erpInvStocks = stockRes.stocks || [];
+      this._erpInvMoves = moveRes.movements || [];
+
+      const invAcc = (glRes.overview || []).find(a => a.code === '1103' || a.code === '1-1004' || (a.name || '').toLowerCase().includes('persediaan'));
+      this._erpInvAccountBalance = invAcc ? (parseFloat(invAcc.closing_balance) || 0) : 0;
+
+      this.renderInventoryView();
+    } catch (err) {
+      pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat persediaan ERP: ${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
+  switchInventorySubTab(tab) {
+    this.inventorySubTab = tab === 'movements' ? 'movements' : 'stocks';
+    this.renderInventoryView();
+  },
+
+  renderInventoryView() {
+    const pane = document.getElementById('me-pane-inventory');
+    if (!pane) return;
+
+    const stocks = this._erpInvStocks || [];
+    const movements = this._erpInvMoves || [];
+    const totalSku = stocks.length;
+    const totalUnits = stocks.reduce((s, x) => s + (parseInt(x.stock_quantity) || 0), 0);
+    const totalSold = stocks.reduce((s, x) => s + Math.abs(parseInt(x.total_sold) || 0), 0);
+    const totalRetailValue = stocks.reduce((s, x) => s + ((parseFloat(x.price) || 0) * (parseInt(x.stock_quantity) || 0)), 0);
+
+    const kw = (this.inventorySearch || '').toLowerCase().trim();
+    const filteredStocks = stocks.filter(s => {
+      if (this.inventoryFilter === 'low' && (parseInt(s.stock_quantity) || 0) > 1) return false;
+      if (this.inventoryFilter === 'ok' && (parseInt(s.stock_quantity) || 0) <= 1) return false;
+      if (kw) {
+        const hay = `${s.name || ''} ${s.category || ''} ${s.condition_desc || ''}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+
+    const filteredMoves = movements.filter(m => {
+      if (!kw) return true;
+      return `${m.product_name || ''} ${m.reason || ''}`.toLowerCase().includes(kw);
+    });
+
+    const isStocks = this.inventorySubTab !== 'movements';
+
+    pane.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
+        <div>
+          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Persediaan &amp; Buku Pembantu Stok (ME)</h2>
+          <div style="font-size:13px; color:var(--color-muted);">Sinkronisasi stok fisik etalase, nilai persediaan, mutasi barang, dan saldo akun Persediaan (1103) di Neraca.</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="Accounting.openErpStockModal()">
+          + Penyesuaian Stok Manual
+        </button>
+      </div>
+
+      <div class="metric-strip" style="margin-bottom:var(--space-4);">
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Total SKU &amp; Terjual</div>
+          <div class="metric-strip-val">${totalSku} SKU</div>
+          <div class="metric-strip-sub">${totalSold} unit terjual tercatat</div>
+        </div>
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Unit Fisik Gudang</div>
+          <div class="metric-strip-val" style="color:var(--color-forest);">${totalUnits} unit</div>
+          <div class="metric-strip-sub">stok tersedia di toko</div>
+        </div>
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Nilai Jual Etalase</div>
+          <div class="metric-strip-val">${App.formatRupiah(totalRetailValue)}</div>
+          <div class="metric-strip-sub">harga jual &times; stok fisik</div>
+        </div>
+        <div class="metric-strip-card">
+          <div class="metric-strip-label">Saldo Akun Persediaan (COA)</div>
+          <div class="metric-strip-val" style="color:var(--color-forest);">${App.formatRupiah(this._erpInvAccountBalance)}</div>
+          <div class="metric-strip-sub">nilai buku tercatat di Neraca</div>
+        </div>
+      </div>
+
+      <div class="toolbar-bar" style="margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="toolbar-filter-btn ${isStocks ? 'active' : ''}" onclick="Accounting.switchInventorySubTab('stocks')">
+            Saldo &amp; Valuasi Stok (${stocks.length})
+          </button>
+          <button type="button" class="toolbar-filter-btn ${!isStocks ? 'active' : ''}" onclick="Accounting.switchInventorySubTab('movements')">
+            Riwayat Mutasi Stok (${movements.length})
+          </button>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${isStocks ? `
+            <select class="form-control" style="width:auto; min-height:34px; font-size:12.5px;" onchange="Accounting.inventoryFilter = this.value; Accounting.renderInventoryView();">
+              <option value="all" ${this.inventoryFilter === 'all' ? 'selected' : ''}>Semua Status Stok</option>
+              <option value="ok" ${this.inventoryFilter === 'ok' ? 'selected' : ''}>Stok Aman (&gt; 1)</option>
+              <option value="low" ${this.inventoryFilter === 'low' ? 'selected' : ''}>Menipis / Habis (&le; 1)</option>
+            </select>
+          ` : ''}
+          <input type="text" class="form-control toolbar-search-input" style="min-width:210px;" placeholder="Cari barang atau mutasi..." value="${App.escapeHtml(this.inventorySearch)}" oninput="Accounting.inventorySearch = this.value; Accounting.renderInventoryView();">
+        </div>
+      </div>
+
+      ${isStocks ? `
+        <div class="card">
+          <div class="card-body" style="padding:0;">
+            ${filteredStocks.length === 0 ? `
+              <div style="padding:36px; text-align:center; color:var(--color-muted); font-size:13px;">Tidak ada barang persediaan yang sesuai filter.</div>
+            ` : `
+              <div class="desktop-table-view">
+                <table class="table" style="margin:0;">
+                  <thead>
+                    <tr>
+                      <th>Produk</th>
+                      <th>Kategori</th>
+                      <th class="number-cell">Harga Satuan</th>
+                      <th class="number-cell">Terjual</th>
+                      <th class="number-cell">Sisa Unit</th>
+                      <th class="number-cell">Nilai Etalase</th>
+                      <th style="text-align:right; width:125px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filteredStocks.map(s => {
+                      const val = (parseFloat(s.price) || 0) * (parseInt(s.stock_quantity) || 0);
+                      return `
+                        <tr>
+                          <td>
+                            <strong>${App.escapeHtml(s.name)}</strong>
+                            <div style="font-size:11.5px; color:var(--color-muted);">${App.escapeHtml(s.condition_desc || '')}</div>
+                          </td>
+                          <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(s.category || '-')}</span></td>
+                          <td class="number-cell">${App.formatRupiah(s.price || 0)}</td>
+                          <td class="number-cell">${s.total_sold ? Math.abs(s.total_sold) : 0} unit</td>
+                          <td class="number-cell"><span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span></td>
+                          <td class="number-cell"><strong>${App.formatRupiah(val)}</strong></td>
+                          <td style="text-align:right;">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.openErpStockModal(${s.id})">Sesuaikan</button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="mobile-cards-view" style="padding:12px;">
+                ${filteredStocks.map(s => {
+                  const val = (parseFloat(s.price) || 0) * (parseInt(s.stock_quantity) || 0);
+                  return `
+                    <div class="mobile-data-card">
+                      <div class="mobile-data-card-header">
+                        <div style="min-width:0;">
+                          <div class="mobile-data-card-title">${App.escapeHtml(s.name)}</div>
+                          <div class="mobile-data-card-meta">${App.escapeHtml(s.category || '')} &bull; ${App.formatRupiah(s.price || 0)}</div>
+                        </div>
+                        <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
+                      </div>
+                      <div class="mobile-data-card-body">
+                        <div class="mobile-data-card-row"><span>Terjual:</span><span>${s.total_sold ? Math.abs(s.total_sold) : 0} unit</span></div>
+                        <div class="mobile-data-card-row"><span>Nilai Etalase:</span><strong>${App.formatRupiah(val)}</strong></div>
+                      </div>
+                      <div class="mobile-data-card-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.openErpStockModal(${s.id})">Sesuaikan Stok</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      ` : `
+        <div class="card">
+          <div class="card-body" style="padding:0;">
+            ${filteredMoves.length === 0 ? `
+              <div style="padding:36px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada riwayat mutasi stok.</div>
+            ` : `
+              <div class="desktop-table-view">
+                <table class="table" style="margin:0;">
+                  <thead>
+                    <tr>
+                      <th style="width:140px;">Waktu</th>
+                      <th>Barang</th>
+                      <th>Jenis</th>
+                      <th class="number-cell" style="width:110px;">Perubahan</th>
+                      <th>Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filteredMoves.map(m => `
+                      <tr>
+                        <td style="font-size:12px; color:var(--color-muted);">${App.formatDate(m.created_at)}</td>
+                        <td style="font-weight:600;">${App.escapeHtml(m.product_name)}</td>
+                        <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(m.movement_type || 'mutasi')}</span></td>
+                        <td class="number-cell" style="font-weight:700; color:${m.quantity > 0 ? 'var(--color-success)' : 'var(--color-danger)'};">
+                          ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} unit
+                        </td>
+                        <td style="font-size:12.5px;">${App.escapeHtml(m.reason)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="mobile-cards-view" style="padding:12px;">
+                ${filteredMoves.map(m => `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div style="min-width:0;">
+                        <div class="mobile-data-card-title">${App.escapeHtml(m.product_name)}</div>
+                        <div class="mobile-data-card-meta">${App.formatDate(m.created_at)} &bull; ${App.escapeHtml(m.movement_type || 'mutasi')}</div>
+                      </div>
+                      <span class="badge ${m.quantity > 0 ? 'badge-success' : 'badge-danger'}">${m.quantity > 0 ? `+${m.quantity}` : m.quantity} unit</span>
+                    </div>
+                    <div style="font-size:12px; color:var(--color-muted); margin-top:6px;">${App.escapeHtml(m.reason)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `}
+    `;
+  },
+
+  openErpStockModal(preselectPid = null) {
+    App.showModal('modal-erp-stock-adjustment');
+    const select = document.getElementById('erp-adj-product-id');
+    if (select) {
+      select.innerHTML = (this._erpInvStocks || []).map(s => `
+        <option value="${s.id}" ${preselectPid && String(s.id) === String(preselectPid) ? 'selected' : ''}>${App.escapeHtml(s.name)} (Stok saat ini: ${s.stock_quantity})</option>
+      `).join('');
+    }
+  },
+
+  async submitErpStockAdjust(e) {
+    e.preventDefault();
+    const pid = document.getElementById('erp-adj-product-id')?.value;
+    const qty = parseInt(document.getElementById('erp-adj-quantity')?.value || '0', 10);
+    const reason = (document.getElementById('erp-adj-reason')?.value || '').trim();
+    try {
+      const res = await App.api('api/inventory.php?action=adjust_stock', 'POST', {
+        product_id: pid,
+        quantity: qty,
+        reason
+      });
+      App.toast(res.message, 'success');
+      App.closeModal('modal-erp-stock-adjustment');
+      await this.loadInventory();
+    } catch (err) {
+      App.toast(err.message, 'error');
     }
   }
 };

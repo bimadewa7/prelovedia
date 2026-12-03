@@ -149,6 +149,11 @@
             </button>
           </li>
           <li>
+            <button type="button" class="workbench-nav-link erp-tab me-tab" data-tab="inventory" onclick="Accounting.switchTab('inventory')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg></span> Persediaan</span>
+            </button>
+          </li>
+          <li>
             <button type="button" class="workbench-nav-link erp-tab me-tab" data-tab="trial_balance" onclick="Accounting.switchTab('trial_balance')">
               <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><path d="M6 7l6-3 6 3"></path><path d="M6 7l-3 7h6L6 7z"></path><path d="M18 7l-3 7h6L18 7z"></path><path d="M9 21h6"></path></svg></span> Neraca Saldo</span>
             </button>
@@ -223,6 +228,7 @@
         <div id="me-pane-journal" class="me-tab-pane"></div>
         <div id="me-pane-coa" class="me-tab-pane" style="display:none;"></div>
         <div id="me-pane-ledger" class="me-tab-pane" style="display:none;"></div>
+        <div id="me-pane-inventory" class="me-tab-pane" style="display:none;"></div>
         <div id="me-pane-trial_balance" class="me-tab-pane" style="display:none;"></div>
         <div id="me-pane-reports" class="me-tab-pane" style="display:none;"></div>
       </div>
@@ -240,6 +246,10 @@
         <button type="button" class="workbench-bottom-tab" data-tab="ledger" onclick="Accounting.switchTab('ledger')">
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
           <span>Buku Besar</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="inventory" onclick="Accounting.switchTab('inventory')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+          <span>Stok</span>
         </button>
         <button type="button" class="workbench-bottom-tab" data-tab="trial_balance" onclick="Accounting.switchTab('trial_balance')">
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><path d="M6 7l6-3 6 3"></path><path d="M6 7l-3 7h6L6 7z"></path><path d="M18 7l-3 7h6L18 7z"></path><path d="M9 21h6"></path></svg>
@@ -363,6 +373,37 @@
           <div class="modal-footer" style="padding:16px 0 0; background:none;">
             <button type="button" class="btn btn-secondary" onclick="App.closeModal('modal-create-journal')">Batal</button>
             <button type="submit" id="btn-submit-journal" class="btn btn-primary" disabled>Posting Jurnal &rarr;</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Adjust Stock (ME Inventory) -->
+  <div id="modal-erp-stock-adjustment" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Penyesuaian Stok Persediaan</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-erp-stock-adjustment')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="Accounting.submitErpStockAdjust(event)">
+          <div class="form-group">
+            <label class="form-label" for="erp-adj-product-id">Pilih Produk *</label>
+            <select id="erp-adj-product-id" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="erp-adj-quantity">Perubahan Jumlah Unit (+/-) *</label>
+            <input type="number" id="erp-adj-quantity" class="form-control" placeholder="Contoh: +2 atau -1" required>
+            <span class="form-hint">Gunakan angka positif untuk menambah stok, negatif untuk mengurangi stok opname.</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="erp-adj-reason">Alasan Penyesuaian *</label>
+            <input type="text" id="erp-adj-reason" class="form-control" placeholder="Contoh: Stock opname bulanan atau barang rusak" required>
+          </div>
+          <div class="modal-footer" style="padding:12px 0 0; background:none;">
+            <button type="button" class="btn btn-secondary" onclick="App.closeModal('modal-erp-stock-adjustment')">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan Perubahan Stok</button>
           </div>
         </form>
       </div>

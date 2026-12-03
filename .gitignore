@@ -10,6 +10,12 @@ test_*.js
 trash/
 done/
 
+# Local IDE, AI agent rules & private account notes
+.vscode/
+AGENTS.md
+SKILLS_CODE/
+list akun.md
+
 # OS & Node
 .DS_Store
 Thumbs.db

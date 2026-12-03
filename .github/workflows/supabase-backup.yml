@@ -38,9 +38,17 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          set -euo pipefail
           STAMP=$(date -u +"%Y%m%d-%H%M%S")
-          OUT_FILE="prelovedia-db-backup-${STAMP}.sql.gz"
-          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --clean --if-exists | gzip -9 > "$OUT_FILE"
+          SQL_FILE="prelovedia-db-backup-${STAMP}.sql"
+          OUT_FILE="${SQL_FILE}.gz"
+          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --clean --if-exists --file="$SQL_FILE"
+          if [ ! -s "$SQL_FILE" ]; then
+            echo "ERROR: Hasil pg_dump kosong (0 bytes). Periksa SUPABASE_DB_URL (gunakan Session pooler IPv4 dan encode karakter khusus pada password)."
+            exit 1
+          fi
+          wc -l "$SQL_FILE"
+          gzip -9 "$SQL_FILE"
           test -s "$OUT_FILE"
           ls -lh "$OUT_FILE"
 

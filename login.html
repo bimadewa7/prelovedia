@@ -474,6 +474,169 @@
         font-size: 16px;
       }
     }
+
+    .login-forgot-row {
+      width: 100%;
+      display: flex;
+      justify-content: flex-end;
+      margin: -2px 0 10px;
+    }
+
+    .login-forgot-link {
+      min-height: 36px;
+      padding: 6px 8px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--color-primary, #2563EB);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .login-forgot-link:hover {
+      color: var(--color-primary-hover, #1D4ED8);
+      background: #EFF6FF;
+    }
+
+    .login-forgot-link:focus-visible {
+      outline: 2px solid var(--color-primary, #2563EB);
+      outline-offset: 2px;
+    }
+
+    .forgot-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(15, 23, 42, 0.58);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+
+    .forgot-modal-card {
+      width: 100%;
+      max-width: 420px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      box-sizing: border-box;
+      text-align: left;
+    }
+
+    .forgot-modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .forgot-modal-close {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border: 1px solid #E5E7EB;
+      border-radius: 10px;
+      background: #FFFFFF;
+      color: #4B5563;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .forgot-modal-close:hover {
+      background: #EFF6FF;
+      color: #1E3A8A;
+    }
+
+    .forgot-modal-close:focus-visible,
+    .forgot-tab-btn:focus-visible {
+      outline: 2px solid var(--color-primary, #2563EB);
+      outline-offset: 2px;
+    }
+
+    .forgot-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      background: #F3F4F6;
+      border: 1px solid #E5E7EB;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .forgot-tab-btn {
+      min-height: 44px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: #4B5563;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 6px 10px;
+    }
+
+    .forgot-tab-btn.active {
+      background: #FFFFFF;
+      color: #1E3A8A;
+      border-color: #BFDBFE;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .forgot-info-box {
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      color: #1E3A8A;
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .forgot-error-box {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #FEE2E2;
+      border: 1px solid #FECACA;
+      color: #B91C1C;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .forgot-btn-secondary {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid #BFDBFE;
+      border-radius: 999px;
+      background: #FFFFFF;
+      color: #2563EB;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .forgot-btn-secondary:hover {
+      background: #EFF6FF;
+    }
   </style>
 </head>
 <body>
@@ -517,6 +680,10 @@
             </button>
           </div>
 
+          <div class="login-forgot-row">
+            <button type="button" id="btn-open-forgot-modal" class="login-forgot-link" onclick="openForgotPasswordModal()">Lupa kata sandi?</button>
+          </div>
+
           <button type="submit" class="login-btn-continue">Lanjutkan</button>
         </form>
 
@@ -528,6 +695,82 @@
 
     </div>
   </main>
+
+  <div id="modal-forgot-password" class="forgot-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="forgot-modal-title" onclick="if (event.target === this) closeForgotPasswordModal()">
+    <div class="forgot-modal-card">
+      <div class="forgot-modal-header">
+        <div>
+          <div style="font-size:11.5px; font-weight:700; color:#2563EB; text-transform:uppercase; letter-spacing:0.04em;">Pemulihan Akses</div>
+          <h2 id="forgot-modal-title" style="font-family:var(--font-display); font-size:19px; font-weight:700; color:#1E3A8A; margin:2px 0 0;">Atur Ulang Kata Sandi</h2>
+        </div>
+        <button type="button" class="forgot-modal-close" onclick="closeForgotPasswordModal()" aria-label="Tutup modal pemulihan kata sandi">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="forgot-tabs" role="tablist" aria-label="Metode pemulihan kata sandi">
+        <button type="button" role="tab" id="ftab-recovery" class="forgot-tab-btn active" aria-selected="true" onclick="switchForgotTab('recovery')">Kode Pemulihan</button>
+        <button type="button" role="tab" id="ftab-otp" class="forgot-tab-btn" aria-selected="false" onclick="switchForgotTab('otp')">OTP Gmail</button>
+      </div>
+
+      <div id="forgot-error-box" class="forgot-error-box" role="alert"></div>
+
+      <!-- Panel 1: Kode Pemulihan 8 Karakter -->
+      <div id="fpanel-recovery">
+        <div class="forgot-info-box">
+          Masukkan email akun Anda, Kode Pemulihan 8 karakter (contoh: <code>ABCD-1234</code>), dan kata sandi baru. Jika belum menyimpan kode, Anda bisa meminta Admin mereset sandi sementara.
+        </div>
+        <form id="form-forgot-recovery" onsubmit="handleForgotRecoverySubmit(event)">
+          <label class="login-field-label" for="rec-email">Email Akun (@gmail.com)</label>
+          <input type="email" id="rec-email" class="login-input-pill" placeholder="nama@gmail.com" required autocomplete="email">
+
+          <label class="login-field-label" for="rec-code">Kode Pemulihan 8 Karakter</label>
+          <input type="text" id="rec-code" class="login-input-pill" placeholder="XXXX-XXXX" required style="text-transform:uppercase; letter-spacing:1.5px;">
+
+          <label class="login-field-label" for="rec-new-pwd">Kata Sandi Baru (Minimal 6 karakter)</label>
+          <input type="password" id="rec-new-pwd" class="login-input-pill" placeholder="Masukkan kata sandi baru" minlength="6" required autocomplete="new-password">
+
+          <button type="submit" id="btn-submit-recovery" class="login-btn-continue">Simpan Kata Sandi Baru</button>
+        </form>
+
+        <div id="forgot-recovery-success" style="display:none; margin-top:12px;">
+          <div style="padding:14px; border-radius:12px; background:#DCFCE7; border:1px solid #86EFAC; color:#15803D; font-size:13px; line-height:1.5; margin-bottom:10px;">
+            Kata sandi berhasil diperbarui. Simpan Kode Pemulihan baru di bawah ini:
+            <div id="rotated-recovery-code" style="font-family:monospace; font-size:20px; font-weight:800; letter-spacing:2px; color:#1E3A8A; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:10px; text-align:center; margin-top:8px;"></div>
+          </div>
+          <button type="button" class="forgot-btn-secondary" onclick="copyRotatedRecoveryCode()">Salin Kode Pemulihan Baru</button>
+          <button type="button" class="login-btn-continue" style="margin-top:8px;" onclick="finishForgotAndFillLogin()">Gunakan untuk Masuk</button>
+        </div>
+      </div>
+
+      <!-- Panel 2: OTP Gmail -->
+      <div id="fpanel-otp" style="display:none;">
+        <div id="forgot-otp-notice" class="forgot-info-box">
+          Kami akan mengirimkan kode OTP 6 digit ke alamat @gmail.com terdaftar Anda (berlaku 10 menit).
+        </div>
+        <div id="forgot-otp-unconfigured" style="display:none;" class="forgot-info-box">
+          <div id="forgot-otp-unconfigured-msg" style="margin-bottom:8px;"></div>
+          <button type="button" class="forgot-btn-secondary" style="margin-top:0;" onclick="switchForgotTab('recovery')">Beralih ke Kode Pemulihan</button>
+        </div>
+
+        <form id="form-forgot-send-otp" onsubmit="handleSendForgotOtp(event)">
+          <label class="login-field-label" for="otp-reset-email">Alamat @gmail.com Terdaftar</label>
+          <input type="email" id="otp-reset-email" class="login-input-pill" placeholder="nama@gmail.com" required autocomplete="email">
+          <button type="submit" id="btn-send-forgot-otp" class="login-btn-continue">Kirim Kode OTP ke Gmail</button>
+        </form>
+
+        <form id="form-forgot-verify-otp" onsubmit="handleVerifyForgotOtp(event)" style="display:none; margin-top:12px;">
+          <label class="login-field-label" for="otp-reset-code">Kode OTP 6 Digit</label>
+          <input type="text" id="otp-reset-code" class="login-input-pill" inputmode="numeric" maxlength="6" placeholder="123456" required style="letter-spacing:3px;">
+
+          <label class="login-field-label" for="otp-reset-new-pwd">Kata Sandi Baru (Minimal 6 karakter)</label>
+          <input type="password" id="otp-reset-new-pwd" class="login-input-pill" placeholder="Masukkan kata sandi baru" minlength="6" required autocomplete="new-password">
+
+          <button type="submit" id="btn-submit-otp-reset" class="login-btn-continue">Reset Kata Sandi via OTP</button>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -621,6 +864,173 @@
         App.toast(err.message, 'error');
       }
     }
+
+    function showForgotError(msg) {
+      const box = document.getElementById('forgot-error-box');
+      if (!box) return;
+      box.textContent = msg || '';
+      box.style.display = msg ? 'block' : 'none';
+    }
+
+    function switchForgotTab(tab) {
+      showForgotError('');
+      const isOtp = tab === 'otp';
+      const tabRec = document.getElementById('ftab-recovery');
+      const tabOtp = document.getElementById('ftab-otp');
+      const panelRec = document.getElementById('fpanel-recovery');
+      const panelOtp = document.getElementById('fpanel-otp');
+      if (tabRec) {
+        tabRec.classList.toggle('active', !isOtp);
+        tabRec.setAttribute('aria-selected', String(!isOtp));
+      }
+      if (tabOtp) {
+        tabOtp.classList.toggle('active', isOtp);
+        tabOtp.setAttribute('aria-selected', String(isOtp));
+      }
+      if (panelRec) panelRec.style.display = isOtp ? 'none' : 'block';
+      if (panelOtp) panelOtp.style.display = isOtp ? 'block' : 'none';
+    }
+
+    function openForgotPasswordModal() {
+      const modal = document.getElementById('modal-forgot-password');
+      if (!modal) return;
+      showForgotError('');
+      switchForgotTab('recovery');
+      const curId = (document.getElementById('login-email-input')?.value || '').trim();
+      if (curId.includes('@')) {
+        const recEmail = document.getElementById('rec-email');
+        const otpEmail = document.getElementById('otp-reset-email');
+        if (recEmail && !recEmail.value) recEmail.value = curId;
+        if (otpEmail && !otpEmail.value) otpEmail.value = curId;
+      }
+      const successBox = document.getElementById('forgot-recovery-success');
+      const recForm = document.getElementById('form-forgot-recovery');
+      const otpVerifyForm = document.getElementById('form-forgot-verify-otp');
+      const otpUnconf = document.getElementById('forgot-otp-unconfigured');
+      if (successBox) successBox.style.display = 'none';
+      if (recForm) recForm.style.display = 'block';
+      if (otpVerifyForm) otpVerifyForm.style.display = 'none';
+      if (otpUnconf) otpUnconf.style.display = 'none';
+
+      modal.style.display = 'flex';
+      setTimeout(() => document.getElementById('rec-email')?.focus(), 20);
+    }
+
+    function closeForgotPasswordModal() {
+      const modal = document.getElementById('modal-forgot-password');
+      if (modal) modal.style.display = 'none';
+      document.getElementById('btn-open-forgot-modal')?.focus();
+    }
+
+    async function handleForgotRecoverySubmit(e) {
+      e.preventDefault();
+      showForgotError('');
+      const email = (document.getElementById('rec-email')?.value || '').trim();
+      const recoveryCode = (document.getElementById('rec-code')?.value || '').trim();
+      const newPassword = document.getElementById('rec-new-pwd')?.value || '';
+      const btn = document.getElementById('btn-submit-recovery');
+      if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+      try {
+        const res = await App.api('api/auth.php?action=reset_password_recovery', 'POST', {
+          email,
+          recovery_code: recoveryCode,
+          new_password: newPassword
+        });
+        const recForm = document.getElementById('form-forgot-recovery');
+        const successBox = document.getElementById('forgot-recovery-success');
+        const rotEl = document.getElementById('rotated-recovery-code');
+        if (recForm) recForm.style.display = 'none';
+        if (rotEl) rotEl.textContent = res.new_recovery_code || '-';
+        if (successBox) successBox.style.display = 'block';
+        App.toast(res.message || 'Kata sandi berhasil diperbarui.', 'success');
+      } catch (err) {
+        showForgotError(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan Kata Sandi Baru'; }
+      }
+    }
+
+    async function copyRotatedRecoveryCode() {
+      const code = document.getElementById('rotated-recovery-code')?.textContent || '';
+      await App.copyTextValue(code, 'Kode Pemulihan baru disalin.');
+    }
+
+    function finishForgotAndFillLogin() {
+      const email = (document.getElementById('rec-email')?.value || '').trim();
+      const loginInput = document.getElementById('login-email-input');
+      if (loginInput && email) loginInput.value = email;
+      closeForgotPasswordModal();
+      document.getElementById('login-password-input')?.focus();
+    }
+
+    async function handleSendForgotOtp(e) {
+      e.preventDefault();
+      showForgotError('');
+      const email = (document.getElementById('otp-reset-email')?.value || '').trim();
+      const btn = document.getElementById('btn-send-forgot-otp');
+      const unconfBox = document.getElementById('forgot-otp-unconfigured');
+      const unconfMsg = document.getElementById('forgot-otp-unconfigured-msg');
+      const verifyForm = document.getElementById('form-forgot-verify-otp');
+      if (unconfBox) unconfBox.style.display = 'none';
+      if (btn) { btn.disabled = true; btn.textContent = 'Mengirim OTP...'; }
+      try {
+        const res = await App.api('api/auth.php?action=request_email_otp', 'POST', {
+          email,
+          purpose: 'reset_password'
+        });
+        if (res && res.delivery === 'unconfigured') {
+          if (unconfMsg) unconfMsg.textContent = res.message;
+          if (unconfBox) unconfBox.style.display = 'block';
+          return;
+        }
+        if (res && res.success === false) {
+          showForgotError(res.message || 'Gagal mengirim OTP.');
+          return;
+        }
+        if (verifyForm) verifyForm.style.display = 'block';
+        App.toast((res && res.message) || 'Kode OTP dikirim ke inbox Gmail Anda.', 'success');
+        document.getElementById('otp-reset-code')?.focus();
+      } catch (err) {
+        showForgotError(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Kirim Kode OTP ke Gmail'; }
+      }
+    }
+
+    async function handleVerifyForgotOtp(e) {
+      e.preventDefault();
+      showForgotError('');
+      const email = (document.getElementById('otp-reset-email')?.value || '').trim();
+      const otpCode = (document.getElementById('otp-reset-code')?.value || '').trim();
+      const newPassword = document.getElementById('otp-reset-new-pwd')?.value || '';
+      const btn = document.getElementById('btn-submit-otp-reset');
+      if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa OTP...'; }
+      try {
+        const res = await App.api('api/auth.php?action=reset_password_otp', 'POST', {
+          email,
+          otp_code: otpCode,
+          new_password: newPassword
+        });
+        App.toast(res.message || 'Kata sandi berhasil diatur ulang.', 'success');
+        const loginInput = document.getElementById('login-email-input');
+        if (loginInput && email) loginInput.value = email;
+        closeForgotPasswordModal();
+        document.getElementById('login-password-input')?.focus();
+      } catch (err) {
+        showForgotError(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Reset Kata Sandi via OTP'; }
+      }
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        const modal = document.getElementById('modal-forgot-password');
+        if (modal && modal.style.display === 'flex') {
+          closeForgotPasswordModal();
+        }
+      }
+    });
 
     async function loadLoginShowcase() {
       const imgEl = document.getElementById('login-showcase-img');

@@ -611,8 +611,10 @@ const Catalog = {
       const topTwo = (fallbackPreviews.length ? fallbackPreviews : vendorProds).slice(0, 2);
       const itemCount = v.product_count !== undefined ? v.product_count : vendorProds.length;
       const coverImage = resolveImage(topTwo[0] || vendorProds[0]);
-      const rating = (4.7 + (v.id * 0.1)).toFixed(1);
-      const reviewCount = 50 + (v.id * 32);
+      const revCount = parseInt(v.review_count, 10) || 0;
+      const ratingText = revCount > 0 && parseFloat(v.avg_rating) > 0
+        ? `${parseFloat(v.avg_rating).toFixed(1)} &starf; (${revCount} ulasan) &bull; ${itemCount} barang`
+        : `${v.city ? App.escapeHtml(v.city) + ' &bull; ' : ''}${itemCount} barang aktif`;
       const badgeLabel = v.specialty || storeSpecialties[v.id] || (vendorProds[0] && vendorProds[0].category) || 'Toko Kurasi';
 
       return `
@@ -622,7 +624,7 @@ const Catalog = {
             <span class="trending-store-badge">${App.escapeHtml(badgeLabel)}</span>
             <div class="trending-store-info">
               <div class="trending-store-name">${App.escapeHtml(v.store_name)}</div>
-              <div class="trending-store-rating">${rating} ★ (${reviewCount}) &bull; ${itemCount} barang</div>
+              <div class="trending-store-rating">${ratingText}</div>
               <div class="trending-store-previews">
                 ${topTwo.map(tp => `
                   <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
@@ -1242,10 +1244,16 @@ const Catalog = {
     const price = App.formatRupiah(p.price);
     const hasDiscount = Boolean((p.discount_percent && p.discount_percent >= 5) || (p.original_price && p.original_price > p.price));
     const strikePrice = hasDiscount ? App.formatRupiah(p.original_price) : '';
-    const rating = parseFloat(p.avg_rating || 4.8).toFixed(1);
-    const sold = p.sold_count || 12;
+    const revCount = parseInt(p.review_count, 10) || 0;
+    const avgRating = parseFloat(p.avg_rating) || 0;
+    const soldCount = parseInt(p.sold_count, 10) || 0;
     const discountPercent = hasDiscount ? (p.discount_percent || Math.round((1 - p.price / p.original_price) * 100)) : 0;
     const isNonBuyer = Boolean(App.currentUser && (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor'));
+    const ratingMarkup = (revCount > 0 && avgRating > 0)
+      ? `<svg viewBox="0 0 24 24" width="11" height="11" fill="#FACC15" stroke="#EAB308" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+         <span>${avgRating.toFixed(1)}</span>
+         <span style="color:var(--color-muted, #4B5563);">(${revCount})${soldCount > 0 ? ' &bull; ' + soldCount + ' terjual' : ''}</span>`
+      : `<span style="color:var(--color-muted, #4B5563); font-size:11.5px;">${soldCount > 0 ? soldCount + ' terjual &bull; Belum ada ulasan' : 'Belum ada ulasan'}</span>`;
 
     return `
       <article class="product-card" onclick="Catalog.openDetail(${p.id})">
@@ -1262,9 +1270,7 @@ const Catalog = {
           <div class="product-card-store">${App.escapeHtml(p.store_name)}</div>
           <h3 class="product-name" title="${App.escapeHtml(p.name)}">${App.escapeHtml(p.name)}</h3>
           <div class="product-card-rating">
-            <svg viewBox="0 0 24 24" width="11" height="11" fill="#FACC15" stroke="#EAB308" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-            <span>${rating}</span>
-            <span style="color:var(--color-muted, #4B5563);">(${sold})</span>
+            ${ratingMarkup}
           </div>
           <div class="product-price-section">
             <span class="product-price">${price}</span>
@@ -1460,11 +1466,15 @@ const Catalog = {
                 <span style="color:var(--color-muted); text-decoration:line-through;">${App.formatRupiah(p.original_price)}</span>
                 <span style="background:#FFE4E6; color:#BE123C; font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px;">-${p.discount_percent}%</span>
               ` : ''}
-              <span style="color:#B45309; font-weight:600; display:inline-flex; align-items:center; gap:3px;">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="#F59E0B" stroke="#F59E0B" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                <span>${parseFloat(p.avg_rating || 4.8).toFixed(1)}</span>
-              </span>
-              <span style="color:var(--color-muted);">• Terjual ${p.sold_count || 12}</span>
+              ${((p.reviews && p.reviews.length > 0) || (p.review_count > 0 && p.avg_rating > 0)) ? `
+                <span style="color:#B45309; font-weight:600; display:inline-flex; align-items:center; gap:3px;">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="#F59E0B" stroke="#F59E0B" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                  <span>${parseFloat(p.avg_rating || 0).toFixed(1)} (${p.review_count !== undefined ? p.review_count : (p.reviews ? p.reviews.length : 0)} ulasan)</span>
+                </span>
+              ` : `
+                <span style="color:var(--color-muted, #4B5563); font-weight:600;">Belum ada ulasan</span>
+              `}
+              <span style="color:var(--color-muted, #4B5563);">&bull; Terjual ${parseInt(p.sold_count, 10) || 0}</span>
               <span style="background:#ECFDF5; color:#047857; font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                 <span>Bebas Ongkir</span>

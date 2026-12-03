@@ -1389,8 +1389,31 @@ const App = {
         </form>
       </div>
 
+      ${u.role !== 'admin' ? `
+        <div style="margin-top:16px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em;">Kode Pemulihan Kata Sandi</div>
+            <span class="badge ${u.has_recovery_code ? 'badge-success' : 'badge-warning'}">${u.has_recovery_code ? 'Sudah Aktif' : 'Belum Dibuat'}</span>
+          </div>
+          <p style="font-size:12px; color:var(--color-muted, #4B5563); line-height:1.5; margin:0 0 10px;">
+            Simpan kode pemulihan 8 karakter ini sebagai cadangan darurat apabila suatu saat Anda lupa kata sandi.
+          </p>
+          <div id="profile-recovery-result" style="display:none; padding:10px 12px; margin-bottom:10px; border-radius:10px; background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A;">
+            <div style="font-size:11.5px; font-weight:600;">Kode Pemulihan Baru (hanya tampil sekali):</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
+              <code id="profile-recovery-code-text" style="font-size:16px; font-weight:800; letter-spacing:2px; color:#1E3A8A;"></code>
+              <button type="button" class="btn btn-secondary btn-sm" style="min-height:36px;" onclick="App.copyTextValue(document.getElementById('profile-recovery-code-text')?.textContent || '', 'Kode Pemulihan disalin.')">Salin Kode</button>
+            </div>
+          </div>
+          <form onsubmit="App.regenerateRecoveryCode(event)" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="password" id="regen-recovery-pwd" class="form-control" placeholder="Konfirmasi kata sandi saat ini" required style="flex:1; min-width:170px; font-size:13px; padding:8px 12px;">
+            <button type="submit" class="btn btn-secondary btn-sm" style="min-height:40px;">Buat / Perbarui Kode</button>
+          </form>
+        </div>
+      ` : ''}
+
       <!-- Logout Button -->
-      <div style="border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:16px;">
+      <div style="border-top:1px solid var(--color-faint-border, #EBEBEB); margin-top:16px; padding-top:16px;">
         <button type="button" class="btn btn-danger btn-block btn-sm" onclick="App.closeModal('modal-user-profile'); App.logout();">
           Keluar dari Akun (${this.escapeHtml(u.name)})
         </button>
@@ -1412,6 +1435,43 @@ const App = {
         </details>
       ` : ''}
     `;
+  },
+
+  async copyTextValue(text, successMsg = 'Teks disalin ke clipboard.') {
+    const val = String(text || '').trim();
+    if (!val) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(val);
+        this.toast(successMsg, 'success');
+        return;
+      }
+    } catch (e) {}
+    this.toast(`Salin manual kode berikut: ${val}`, 'info');
+  },
+
+  async regenerateRecoveryCode(e) {
+    e.preventDefault();
+    const pwdEl = document.getElementById('regen-recovery-pwd');
+    const password = pwdEl ? pwdEl.value : '';
+    if (!password) {
+      this.toast('Masukkan kata sandi saat ini untuk membuat Kode Pemulihan.', 'warning');
+      return;
+    }
+    try {
+      const res = await this.api('api/auth.php?action=regenerate_recovery_code', 'POST', { password });
+      if (res && res.user) this.currentUser = res.user;
+      if (pwdEl) pwdEl.value = '';
+      const box = document.getElementById('profile-recovery-result');
+      const codeEl = document.getElementById('profile-recovery-code-text');
+      if (box && codeEl && res && res.recovery_code) {
+        codeEl.textContent = res.recovery_code;
+        box.style.display = 'block';
+      }
+      this.toast(res.message || 'Kode Pemulihan baru berhasil dibuat.', 'success');
+    } catch (err) {
+      this.toast(err.message, 'error');
+    }
   },
 
   async updateProfile(e) {

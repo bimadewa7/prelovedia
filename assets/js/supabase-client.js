@@ -74,7 +74,7 @@
       if (error) {
         throw new Error(extractErrorMessage(error));
       }
-      if (data && data.success === false && data.message) {
+      if (data && data.success === false && data.message && !data.fallback_available) {
         throw new Error(data.message);
       }
       return data;
@@ -94,6 +94,9 @@
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(extractErrorMessage(json) || `Permintaan gagal (${res.status})`);
+    }
+    if (json && json.success === false && json.message && !json.fallback_available) {
+      throw new Error(json.message);
     }
     return json;
   }

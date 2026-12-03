@@ -1,4 +1,4 @@
-name: Supabase Daily Database Backup
+name: Supabase Encrypted Database & Storage Backup
 
 on:
   schedule:
@@ -8,23 +8,66 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   backup:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Validate SUPABASE_DB_URL secret
+      - name: Purge legacy unencrypted backup artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            (async () => {
+              const token = process.env.GH_TOKEN;
+              const repo = process.env.REPO;
+              if (!token || !repo) return;
+              const res = await fetch(`https://api.github.com/repos/${repo}/actions/artifacts?per_page=100`, {
+                headers: {
+                  "Authorization": `Bearer ${token}`,
+                  "Accept": "application/vnd.github+json",
+                  "User-Agent": "prelovedia-backup-workflow"
+                }
+              });
+              if (!res.ok) {
+                console.warn("Could not list artifacts:", res.status);
+                return;
+              }
+              const data = await res.json();
+              const legacy = (data.artifacts || []).filter(a => !a.expired && /^prelovedia-db-backup-/.test(a.name));
+              for (const art of legacy) {
+                const delRes = await fetch(`https://api.github.com/repos/${repo}/actions/artifacts/${art.id}`, {
+                  method: "DELETE",
+                  headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": "prelovedia-backup-workflow"
+                  }
+                });
+                console.log(`Purge legacy artifact ${art.name} (#${art.id}): HTTP ${delRes.status}`);
+              }
+            })().catch(err => console.warn("Artifact purge skipped:", err.message));
+          '
+
+      - name: Validate required secrets
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then
             echo "ERROR: Secret SUPABASE_DB_URL belum diisi di Settings > Secrets and variables > Actions."
             echo "Gunakan Session Pooler URI (IPv4) dari Supabase Dashboard > Connect."
             exit 1
           fi
+          if [ -z "$BACKUP_PASSPHRASE" ] || [ ${#BACKUP_PASSPHRASE} -lt 16 ]; then
+            echo "ERROR: Secret BACKUP_PASSPHRASE wajib diisi minimal 16 karakter acak di Settings > Secrets and variables > Actions agar hasil backup aman di repositori publik."
+            exit 1
+          fi
 
-      - name: Install PostgreSQL 17 client
+      - name: Install PostgreSQL 17 client & GnuPG
         run: |
           sudo apt-get update
           sudo apt-get install -y curl ca-certificates gnupg lsb-release
@@ -34,27 +77,126 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client-17
 
-      - name: Run pg_dump compressed backup
+      - name: Dump PostgreSQL public schema
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
-          STAMP=$(date -u +"%Y%m%d-%H%M%S")
-          SQL_FILE="prelovedia-db-backup-${STAMP}.sql"
-          OUT_FILE="${SQL_FILE}.gz"
-          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --clean --if-exists --file="$SQL_FILE"
-          if [ ! -s "$SQL_FILE" ]; then
-            echo "ERROR: Hasil pg_dump kosong (0 bytes). Periksa SUPABASE_DB_URL (gunakan Session pooler IPv4 dan encode karakter khusus pada password)."
+          mkdir -p backup_work/db backup_work/storage
+          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --clean --if-exists --file="backup_work/db/prelovedia.sql"
+          if [ ! -s "backup_work/db/prelovedia.sql" ]; then
+            echo "ERROR: Hasil pg_dump kosong (0 bytes). Periksa SUPABASE_DB_URL (Session pooler IPv4)."
             exit 1
           fi
-          wc -l "$SQL_FILE"
-          gzip -9 "$SQL_FILE"
-          test -s "$OUT_FILE"
-          ls -lh "$OUT_FILE"
+          wc -l backup_work/db/prelovedia.sql
 
-      - name: Upload backup artifact
+      - name: Download Supabase Storage objects
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const buckets = ["product-images", "payment-proofs", "vendor-qris", "cms-banners"];
+            const outRoot = path.resolve("backup_work/storage");
+            fs.mkdirSync(outRoot, { recursive: true });
+
+            (async () => {
+              const sbUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+              const svcKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+              if (!sbUrl || !svcKey) {
+                fs.writeFileSync(path.join(outRoot, "manifest.json"), JSON.stringify({
+                  skipped: true,
+                  reason: "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY repository secrets to include binary Storage files."
+                }, null, 2));
+                console.log("Storage binary backup skipped (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set).");
+                return;
+              }
+
+              const headers = {
+                "apikey": svcKey,
+                "Authorization": `Bearer ${svcKey}`,
+                "Content-Type": "application/json"
+              };
+
+              async function listPrefix(bucket, prefix) {
+                const collected = [];
+                let offset = 0;
+                while (true) {
+                  const res = await fetch(`${sbUrl}/storage/v1/object/list/${bucket}`, {
+                    method: "POST",
+                    headers,
+                    body: JSON.stringify({ prefix, limit: 100, offset })
+                  });
+                  if (!res.ok) break;
+                  const rows = await res.json();
+                  if (!Array.isArray(rows) || rows.length === 0) break;
+                  for (const row of rows) {
+                    const itemPath = prefix ? `${prefix}/${row.name}` : row.name;
+                    if (row.id === null) {
+                      const nested = await listPrefix(bucket, itemPath);
+                      collected.push(...nested);
+                    } else {
+                      collected.push({ path: itemPath, metadata: row.metadata || null });
+                    }
+                  }
+                  if (rows.length < 100) break;
+                  offset += 100;
+                }
+                return collected;
+              }
+
+              const manifest = { skipped: false, generated_at: new Date().toISOString(), buckets: {} };
+              for (const bucket of buckets) {
+                const objects = await listPrefix(bucket, "");
+                manifest.buckets[bucket] = [];
+                for (const obj of objects) {
+                  const dlUrl = `${sbUrl}/storage/v1/object/${bucket}/${obj.path.split("/").map(encodeURIComponent).join("/")}`;
+                  const dlRes = await fetch(dlUrl, { headers: { "apikey": svcKey, "Authorization": `Bearer ${svcKey}` } });
+                  if (dlRes.ok) {
+                    const buf = Buffer.from(await dlRes.arrayBuffer());
+                    const dest = path.join(outRoot, bucket, obj.path);
+                    fs.mkdirSync(path.dirname(dest), { recursive: true });
+                    fs.writeFileSync(dest, buf);
+                    manifest.buckets[bucket].push({ path: obj.path, bytes: buf.length });
+                  }
+                }
+                console.log(`Bucket ${bucket}: ${manifest.buckets[bucket].length} files downloaded.`);
+              }
+              fs.writeFileSync(path.join(outRoot, "manifest.json"), JSON.stringify(manifest, null, 2));
+            })().catch(err => {
+              console.error("Storage backup error:", err);
+              process.exit(1);
+            });
+          '
+
+      - name: Compress, encrypt with AES-256 GPG, and wipe plaintext
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +"%Y%m%d-%H%M%S")
+          TAR_FILE="prelovedia-backup-${STAMP}.tar.gz"
+          ENC_FILE="${TAR_FILE}.gpg"
+          tar -czf "$TAR_FILE" backup_work
+          gpg --batch --yes --pinentry-mode loopback \
+            --symmetric --cipher-algo AES256 --s2k-mode 3 \
+            --s2k-digest-algo SHA512 --s2k-count 65011712 \
+            --passphrase "$BACKUP_PASSPHRASE" \
+            --output "$ENC_FILE" "$TAR_FILE"
+          rm -rf backup_work "$TAR_FILE"
+          test -s "$ENC_FILE"
+          if ls backup_work *.sql *.tar.gz >/dev/null 2>&1; then
+            echo "ERROR: File backup mentah masih ditemukan di workspace runner."
+            exit 1
+          fi
+          ls -lh "$ENC_FILE"
+
+      - name: Upload encrypted backup artifact
         uses: actions/upload-artifact@v4
         with:
-          name: prelovedia-db-backup-${{ github.run_number }}
-          path: prelovedia-db-backup-*.sql.gz
+          name: prelovedia-encrypted-backup-${{ github.run_number }}
+          path: prelovedia-backup-*.tar.gz.gpg
           retention-days: 30
+          if-no-files-found: error

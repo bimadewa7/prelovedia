@@ -44,8 +44,7 @@ const DB = {
 
   getStandardVendorAccountsTemplate() {
     return [
-      ['1101', 'Kas & Rekening Bank', 'aset'],
-      ['1101-BCA', 'Bank BCA Operasional Toko', 'aset'],
+      ['1101', 'Kas', 'aset'],
       ['1102', 'Piutang Usaha (Pesanan Pending)', 'aset'],
       ['1103', 'Persediaan Barang Dagang', 'aset'],
       ['1201', 'Peralatan & Perlengkapan Toko', 'aset'],
@@ -319,8 +318,8 @@ const DB = {
 
     // Standard SAK EMKM mapping and names matching user reference
     const mapping = {
-      '1-1001': { code: '1101', name: 'Kas & Rekening Bank', account_type: 'aset' },
-      '1-1002': { code: '1101-BCA', name: 'Bank BCA Operasional Toko', account_type: 'aset' },
+      '1-1001': { code: '1101', name: 'Kas', account_type: 'aset' },
+      '1-1002': { code: '1101', name: 'Kas', account_type: 'aset' },
       '1-1003': { code: '1102', name: 'Piutang Usaha (Pesanan Pending)', account_type: 'aset' },
       '1-1004': { code: '1103', name: 'Persediaan Barang Dagang', account_type: 'aset' },
       '2-2001': { code: '2101', name: 'Utang Usaha / Supplier', account_type: 'liabilitas' },
@@ -1354,7 +1353,7 @@ const DB = {
           created_at: new Date().toISOString()
         });
 
-        // 13 Akun Standar SAK EMKM
+        // 12 Akun Standar SAK EMKM
         const defaultAccounts = this.getStandardVendorAccountsTemplate();
         let nextAccId = (Math.max(0, ...(db.accounts || []).map(a => a.id)) || 0) + 1;
         let cashAccountId = null;
@@ -1419,7 +1418,7 @@ const DB = {
           user_id: newUserId,
           type: 'welcome_vendor',
           title: 'Toko Berhasil Dibuka',
-          body: `Toko "${storeName}" beserta rekening pembayaran dan 13 akun pembukuan SAK EMKM siap digunakan.`,
+          body: `Toko "${storeName}" beserta rekening pembayaran dan 12 akun pembukuan SAK EMKM siap digunakan.`,
           target_type: 'vendor',
           target_id: newVid,
           is_read: 0,
@@ -1500,14 +1499,17 @@ const DB = {
                       db.product_images.find(pi => pi.product_id == p.id) ||
                       { image_path: 'assets/images/denim-jacket.svg' };
           const pReviews = db.reviews.filter(r => r.product_id == p.id && r.moderation_status === 'disetujui');
-          const avgRating = pReviews.length ? (pReviews.reduce((sum, r) => sum + r.rating, 0) / pReviews.length) : (4.5 + (p.id % 5) * 0.1);
+          const avgRating = pReviews.length ? (pReviews.reduce((sum, r) => sum + r.rating, 0) / pReviews.length) : 0;
 
           // Curated promotional discounts on selected highlight items (not every item)
           const curatedPromoRates = { 1: 0.25, 4: 0.20, 6: 0.25, 8: 0.18, 11: 0.22, 14: 0.20 };
           const promoRate = curatedPromoRates[p.id] || 0;
           const origPrice = p.original_price || (promoRate > 0 ? Math.round((p.price / (1 - promoRate)) / 5000) * 5000 : null);
           const discountPct = origPrice && origPrice > p.price ? Math.round(((origPrice - p.price) / origPrice) * 100) : 0;
-          const soldCount = (p.id * 3) + (pReviews.length * 4) + 4;
+          const completedOrderIds = new Set((db.orders || []).filter(o => o.order_status === 'selesai').map(o => o.id));
+          const soldCount = (db.order_items || [])
+            .filter(oi => oi.product_id == p.id && completedOrderIds.has(oi.order_id))
+            .reduce((sum, oi) => sum + (parseInt(oi.quantity, 10) || 0), 0);
 
           return {
             ...p,
@@ -1567,8 +1569,11 @@ const DB = {
         const promoRate = curatedPromoRates[prod.id] || 0;
         const origPrice = prod.original_price || (promoRate > 0 ? Math.round((prod.price / (1 - promoRate)) / 5000) * 5000 : null);
         const discountPct = origPrice && origPrice > prod.price ? Math.round(((origPrice - prod.price) / origPrice) * 100) : 0;
-        const soldCount = (prod.id * 3) + (reviews.length * 4) + 4;
-        const avgRating = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) : 4.8;
+        const completedOrderIds = new Set((db.orders || []).filter(o => o.order_status === 'selesai').map(o => o.id));
+        const soldCount = (db.order_items || [])
+          .filter(oi => oi.product_id == pid && completedOrderIds.has(oi.order_id))
+          .reduce((sum, oi) => sum + (parseInt(oi.quantity, 10) || 0), 0);
+        const avgRating = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) : 0;
 
         return {
           success: true,

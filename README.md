@@ -11,7 +11,7 @@
 
 ### 1. Marketplace Pembeli & Publik (`index.html`, `login.html`, `register.html`, `legal.html`)
 - **Katalog Publik & Filter Kurasi:** Penjelajahan produk berdasarkan kategori, pencarian kata kunci, pengurutan harga/popularitas, diskon, dan profil toko.
-- **Autentikasi Terpadu & Pendaftaran Tervalidasi:** Satu halaman masuk terpadu menggunakan Email, Nomor WhatsApp, atau Nama Toko. Pendaftaran akun baru dikunci pada format `@gmail.com` baik di antarmuka maupun di validasi database.
+- **Autentikasi Terpadu & Keamanan Lupa Kata Sandi:** Satu halaman masuk menggunakan Email, Nomor WhatsApp, atau Nama Toko dengan pembatasan percobaan gagal (rate limit 5 kali / 10 menit), pendaftaran `@gmail.com` tervalidasi database, serta pemulihan sandi hybrid (Kode Pemulihan 8 karakter, OTP Gmail gratis via `pg_net` + Google Apps Script, dan Reset Sandi Admin).
 - **Checkout Single-Vendor & Pembayaran Manual:** Pemesanan per toko dengan pengurangan stok atomik, instruksi transfer bank/QRIS per toko, serta unggah bukti pembayaran.
 - **Siklus Pesanan Lengkap:** Pelacakan status (`Menunggu Pembayaran`, `Menunggu Konfirmasi`, `Diproses`, `Dikirim`, `Selesai`, `Retur`, `Dibatalkan`), konfirmasi otomatis setelah batas hari kirim, pengajuan garansi retur, ulasan produk, dan daftar favorit.
 - **Keamanan & Privasi Akun:** Hapus/nonaktifkan akun mandiri dengan konfirmasi kata sandi, serta halaman [Ketentuan Layanan & Kebijakan Privasi](legal.html).
@@ -23,7 +23,7 @@
 - **Pengaturan Toko & Metode Bayar:** Profil toko, status operasional (`aktif`, `cuti`, `tutup`), dan pengelolaan rekening bank/e-wallet/QRIS.
 
 ### 3. Mini ERP Akuntansi UMKM - SAK EMKM (`erp.html`)
-- **Chart of Accounts (COA) Standar Toko:** 13 akun dasar otomatis untuk setiap toko baru (`1101` Kas/Bank, `1103` Persediaan, `2101` Utang Usaha, `2102` Utang Komisi, `3101` Modal Pemilik, `4101` Pendapatan Penjualan, `5101` HPP, `6101-6103` Beban) dengan opsi menambah akun kustom.
+- **Chart of Accounts (COA) Standar Toko:** 12 akun dasar otomatis untuk setiap toko baru dengan akun kas tunggal (`1101` Kas, `1102` Piutang Usaha, `1103` Persediaan, `1201` Peralatan, `2101` Utang Usaha, `2102` Utang Komisi, `3101` Modal Pemilik, `4101` Pendapatan Penjualan, `5101` HPP, `6101-6103` Beban) beserta opsi menambah akun kustom.
 - **Jurnal Umum & Pencatatan Otomatis:**
   - Validasi keseimbangan ganda seketika (`Total Debit == Total Kredit`) serta template cepat UMKM (`Penjualan Barang`, `Pengakuan HPP`, `Beli Stok`, `Ongkir & Kemasan`, `Listrik & Internet`, `Setor Modal`).
   - **Auto-Journaling Penambahan Stok:** Setiap penambahan produk baru atau penyesuaian stok dengan `cost_price > 0` otomatis menjurnal `Debit 1103` terhadap sumber perolehan (`1101 Kas`, `3101 Modal`, atau `2101 Utang`).
@@ -70,7 +70,7 @@ prelovedia/
 ├── scripts/
 │   └── generate-env.mjs                 # Generator runtime assets/js/env.js saat build Vercel
 ├── supabase/
-│   └── migrations/                      # Skema PostgreSQL, RLS, RPC & seed data (001 - 009)
+│   └── migrations/                      # Skema PostgreSQL, RLS, RPC & seed data (001 - 012)
 ├── erp.html                             # Halaman mandiri Mini ERP Akuntansi UMKM
 ├── index.html                           # Marketplace Publik & Dashboard Admin
 ├── legal.html                           # Ketentuan Layanan & Kebijakan Privasi
@@ -104,10 +104,20 @@ node scripts/generate-env.mjs
 > **Catatan:** File `.env` dan `assets/js/env.js` diabaikan oleh `.gitignore`. Saat deploy ke **Vercel**, tambahkan ketiga environment variable di atas pada **Project Settings > Environment Variables** sehingga `vercel.json` otomatis menjalankan `node scripts/generate-env.mjs` ketika build.
 
 ### 2. Migrasi Database (Supabase PostgreSQL)
-Jalankan seluruh berkas SQL di folder `supabase/migrations/` secara berurutan mulai dari `20261203000001_init_schema_and_rls.sql` hingga `20261203000009_security_gmail_lock_and_backup.sql` melalui Supabase CLI atau SQL Editor.
+Jalankan seluruh berkas SQL di folder `supabase/migrations/` secara berurutan mulai dari `20261203000001_init_schema_and_rls.sql` hingga `20261203000012_native_pgnet_email_otp.sql` melalui Supabase CLI atau SQL Editor.
 
-### 3. Backup Otomatis Tingkat Server (GitHub Actions)
-Workflow [`.github/workflows/supabase-backup.yml`](.github/workflows/supabase-backup.yml) menjalankan `pg_dump` terkompresi setiap hari pukul 02.00 WIB (`19:00 UTC`) atau secara manual lewat tab **Actions**.
-1. Ambil **Session pooler URI** (IPv4) dari **Supabase Dashboard > Connect > Direct > Session pooler**.
-2. Simpan sebagai secret `SUPABASE_DB_URL` di **GitHub Repository Settings > Secrets and variables > Actions**.
-3. File hasil backup (`.sql.gz`) tersimpan otomatis sebagai **Workflow Artifact** selama 30 hari.
+### 3. Backup Terenkripsi Tingkat Server (GitHub Actions - Aman untuk Repo Publik)
+Workflow [`.github/workflows/supabase-backup.yml`](.github/workflows/supabase-backup.yml) membungkus `pg_dump` database beserta seluruh objek gambar dari 4 bucket Supabase Storage, lalu mengenkripsinya dengan **AES-256 GPG** setiap hari pukul 02.00 WIB (`19:00 UTC`) atau manual melalui tab **Actions**.
+1. Ambil **Session pooler URI** (IPv4) dari **Supabase Dashboard > Connect > Direct > Session pooler**, lalu simpan sebagai secret `SUPABASE_DB_URL` di **GitHub Settings > Secrets and variables > Actions**.
+2. Buat secret `BACKUP_PASSPHRASE` (minimal 16 karakter acak; disarankan 24+ karakter) agar file backup terenkripsi aman disimpan di artifact repositori publik.
+3. Opsional untuk menyertakan file gambar Storage di dalam bundel: tambahkan secret `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY`.
+4. Hasil artifact tersimpan dengan ekstensi `.tar.gz.gpg` selama 30 hari. Untuk dekripsi & restore:
+   ```bash
+   gpg --decrypt prelovedia-backup-YYYYMMDD-HHMMSS.tar.gz.gpg | tar -xzf -
+   psql "$SUPABASE_DB_URL" -f backup_work/db/prelovedia.sql
+   ```
+
+### 4. Opsional: OTP Gmail Gratis untuk Lupa Kata Sandi
+Pengguna otomatis mendapat **Kode Pemulihan 8 karakter** saat mendaftar. Untuk mengaktifkan pengiriman OTP 6 digit ke inbox `@gmail.com`:
+1. Buka `script.google.com`, tempel skrip `doPost` Google Apps Script Web App (`MailApp.sendEmail`), lalu deploy sebagai Web App (`Who has access: Anyone`).
+2. Masuk sebagai Admin di Prelovedia (`index.html#admin`) dan simpan URL Web App pada kartu **Konfigurasi OTP Gmail Gratis**.

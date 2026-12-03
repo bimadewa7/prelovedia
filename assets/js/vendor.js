@@ -644,12 +644,13 @@ const Vendor = {
     this.updateVariantStock();
   },
 
-  addVariantRow(name = '', price = null, stock = 1) {
+  addVariantRow(name = '', price = null, stock = 1, costPrice = '') {
     const tbody = document.getElementById('vprod-variant-rows-tbody');
     if (!tbody) return;
 
     const basePrice = parseFloat(document.getElementById('vprod-price')?.value) || 0;
     const initialPrice = price !== null && price !== undefined ? price : basePrice;
+    const initialCost = costPrice !== null && costPrice !== undefined && costPrice !== '' ? costPrice : '';
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -658,6 +659,9 @@ const Vendor = {
       </td>
       <td data-label="Harga Jual (Rp)">
         <input type="number" class="form-control vprod-var-pricediff" value="${initialPrice}" min="0" step="500" placeholder="${basePrice}" style="min-height:38px; font-size:13px; text-align:right;">
+      </td>
+      <td data-label="Modal Opsional (Rp)">
+        <input type="number" class="form-control vprod-var-cost" value="${initialCost}" min="0" step="500" placeholder="Ikut HPP utama" style="min-height:38px; font-size:13px; text-align:right;">
       </td>
       <td data-label="Stok (Unit)">
         <input type="number" class="form-control vprod-var-stock" value="${stock !== undefined ? stock : 1}" min="0" step="1" placeholder="1" style="min-height:38px; font-size:13px; text-align:right;" required oninput="Vendor.updateVariantStock()">
@@ -737,7 +741,14 @@ const Vendor = {
 
         if (hasVar && Array.isArray(p.variants) && p.variants.length > 0) {
           if (tbody) tbody.innerHTML = '';
-          p.variants.forEach(v => { this.addVariantRow(v.name, v.price !== undefined ? v.price : (p.price + (parseFloat(v.price_diff) || 0)), v.stock); });
+          p.variants.forEach(v => {
+            this.addVariantRow(
+              v.name,
+              v.price !== undefined ? v.price : (p.price + (parseFloat(v.price_diff) || 0)),
+              v.stock,
+              v.cost_price !== undefined && v.cost_price !== null ? v.cost_price : ''
+            );
+          });
         }
 
         this.currentProductFormImages = (p.images || []).map(img => ({
@@ -857,6 +868,8 @@ const Vendor = {
       rowEls.forEach((tr, idx) => {
         const vName = tr.querySelector('.vprod-var-name')?.value.trim();
         const vPrice = parseFloat(tr.querySelector('.vprod-var-pricediff')?.value) || 0;
+        const vCostRaw = tr.querySelector('.vprod-var-cost')?.value.trim() || '';
+        const vCost = vCostRaw !== '' ? Math.max(0, parseFloat(vCostRaw) || 0) : null;
         const vStock = parseInt(tr.querySelector('.vprod-var-stock')?.value) || 0;
         if (vName) {
           const baseP = price;
@@ -865,6 +878,7 @@ const Vendor = {
             name: vName,
             price: vPrice,
             price_diff: vPrice - baseP,
+            cost_price: vCost,
             stock: vStock
           });
         }

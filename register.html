@@ -737,7 +737,7 @@
                 <div class="signup-field" style="margin-bottom:0;">
                   <label class="signup-label" for="vendor-initial-capital">Modal Kas Awal Toko (Rp)</label>
                   <input type="number" id="vendor-initial-capital" class="signup-input" min="0" step="10000" placeholder="0">
-                  <div class="signup-help">Jika diisi lebih dari 0, sistem langsung membuat 13 akun SAK EMKM beserta jurnal pembukaan Modal Awal di Akuntansi ME.</div>
+                  <div class="signup-help">Jika diisi lebih dari 0, sistem langsung membuat 12 akun SAK EMKM (kas standar 1101 - Kas) beserta jurnal pembukaan Modal Awal di Akuntansi ME.</div>
                 </div>
               </div>
 
@@ -749,12 +749,38 @@
           </form>
 
           <div class="auth-legal-copy">
-            Akun langsung aktif setelah pendaftaran tanpa perlu kode verifikasi email.
+            Akun langsung aktif setelah pendaftaran, dilengkapi Kode Pemulihan 8 karakter untuk reset kata sandi mandiri.
           </div>
         </section>
       </div>
     </div>
   </main>
+
+  <div id="modal-signup-recovery" role="dialog" aria-modal="true" aria-labelledby="signup-recovery-title" style="display:none; position:fixed; inset:0; z-index:90; background:rgba(15,23,42,0.58); align-items:center; justify-content:center; padding:16px;">
+    <div style="width:100%; max-width:420px; background:#FFFFFF; border:1px solid #E5E7EB; border-radius:18px; padding:24px; box-shadow:0 20px 50px rgba(15,23,42,0.22); box-sizing:border-box;">
+      <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#2563EB; margin-bottom:4px;">Keamanan Akun</div>
+      <h2 id="signup-recovery-title" style="font-family:var(--font-display); font-size:20px; font-weight:700; color:#1E3A8A; margin:0 0 8px;">Simpan Kode Pemulihan Anda</h2>
+      <p style="font-size:13.5px; line-height:1.55; color:#4B5563; margin:0 0 14px;">
+        Akun Anda sudah aktif. Catat atau salin kode cadangan di bawah ini karena hanya ditampilkan satu kali untuk memulihkan akses jika lupa kata sandi.
+      </p>
+      <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:12px; padding:16px; text-align:center; margin-bottom:14px;">
+        <div style="font-size:11.5px; font-weight:600; color:#1E3A8A; margin-bottom:4px;">Kode Pemulihan 8 Karakter</div>
+        <div id="signup-recovery-code-display" style="font-family:monospace; font-size:24px; font-weight:800; letter-spacing:3px; color:#1E3A8A;">----</div>
+      </div>
+      <div id="signup-otp-verify-wrap" style="display:none; margin-bottom:14px; padding:12px; border-radius:12px; background:#F9FAFB; border:1px solid #E5E7EB;">
+        <div id="signup-otp-status-msg" style="font-size:12.5px; color:#1E3A8A; margin-bottom:8px;"></div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="signup-otp-input" class="signup-input" inputmode="numeric" maxlength="6" placeholder="OTP 6 digit" style="flex:1; min-height:44px;">
+          <button type="button" id="btn-signup-verify-otp" class="auth-btn-secondary" style="min-height:44px; flex:0 0 auto; padding:0 14px;" onclick="verifySignupEmailOtp()">Verifikasi</button>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" class="auth-btn-secondary" style="width:100%; min-height:44px;" onclick="copySignupRecoveryCode()">Salin Kode Pemulihan</button>
+        <button type="button" id="btn-signup-send-otp" class="auth-btn-secondary" style="width:100%; min-height:44px;" onclick="requestSignupEmailOtp()">Kirim Verifikasi OTP ke Gmail (Opsional)</button>
+        <button type="button" id="btn-signup-continue" class="auth-btn-primary" style="width:100%; min-height:44px;" onclick="continueAfterSignupRecovery()">Saya Sudah Menyimpan, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -837,8 +863,8 @@
       }
       if (summaryEl) {
         summaryEl.textContent = isVendor
-          ? 'Buka etalase toko preloved, atur rekening pembayaran langsung, dan dapatkan pembukuan UMKM (ME) otomatis.'
-          : 'Belanja koleksi kurasi, simpan favorit, dan checkout lebih cepat tanpa kode verifikasi email.';
+          ? 'Buka etalase toko preloved, atur rekening pembayaran langsung, dan dapatkan pembukuan UMKM (ME) dengan akun kas standar 1101.'
+          : 'Belanja koleksi kurasi, simpan favorit, dan pantau pesanan dengan keamanan Kode Pemulihan akun.';
       }
 
       updateLoginLink();
@@ -973,7 +999,7 @@
         }, { silentRedirect: true, rethrow: true });
 
         if (res && res.user) {
-          window.location.href = resolvePostSignupTarget(res.user);
+          handleSignupSuccessFlow(res, email);
         }
       } catch (err) {
         showRegisterError(err.message);
@@ -1041,13 +1067,126 @@
         }, { silentRedirect: true, rethrow: true });
 
         if (res && res.user) {
-          window.location.href = resolvePostSignupTarget(res.user);
+          handleSignupSuccessFlow(res, email);
         }
       } catch (err) {
         showRegisterError(err.message);
         App.toast(err.message, 'error');
       }
     }
+
+    let pendingSignupRedirect = '';
+    let pendingSignupEmail = '';
+
+    function handleSignupSuccessFlow(res, email) {
+      const target = resolvePostSignupTarget(res.user);
+      if (!res.recovery_code) {
+        window.location.href = target;
+        return;
+      }
+      pendingSignupRedirect = target;
+      pendingSignupEmail = email || (res.user && res.user.email) || '';
+      const modal = document.getElementById('modal-signup-recovery');
+      const codeEl = document.getElementById('signup-recovery-code-display');
+      if (codeEl) codeEl.textContent = res.recovery_code;
+      if (modal) {
+        modal.style.display = 'flex';
+        const btn = document.getElementById('btn-signup-continue');
+        if (btn) btn.focus();
+      } else {
+        window.location.href = target;
+      }
+    }
+
+    async function copySignupRecoveryCode() {
+      const code = document.getElementById('signup-recovery-code-display')?.textContent || '';
+      await App.copyTextValue(code, 'Kode Pemulihan disalin. Simpan di tempat aman.');
+    }
+
+    async function requestSignupEmailOtp() {
+      const btn = document.getElementById('btn-signup-send-otp');
+      const wrap = document.getElementById('signup-otp-verify-wrap');
+      const msgEl = document.getElementById('signup-otp-status-msg');
+      if (!pendingSignupEmail) return;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Mengirim OTP...';
+      }
+      try {
+        const res = await App.api('api/auth.php?action=request_email_otp', 'POST', {
+          email: pendingSignupEmail,
+          purpose: 'register'
+        });
+        if (res && res.delivery === 'unconfigured') {
+          App.toast(res.message, 'info');
+          if (wrap && msgEl) {
+            msgEl.textContent = res.message;
+            wrap.style.display = 'none';
+          }
+        } else if (res && res.success) {
+          App.toast(res.message, 'success');
+          if (wrap && msgEl) {
+            msgEl.textContent = res.message;
+            wrap.style.display = 'block';
+            document.getElementById('signup-otp-input')?.focus();
+          }
+        } else {
+          App.toast((res && res.message) || 'Gagal mengirim OTP.', 'error');
+        }
+      } catch (err) {
+        App.toast(err.message, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Kirim Verifikasi OTP ke Gmail (Opsional)';
+        }
+      }
+    }
+
+    async function verifySignupEmailOtp() {
+      const otpInput = (document.getElementById('signup-otp-input')?.value || '').trim();
+      const btn = document.getElementById('btn-signup-verify-otp');
+      if (otpInput.length < 6) {
+        App.toast('Masukkan 6 digit kode OTP dari inbox Gmail Anda.', 'warning');
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Memeriksa...';
+      }
+      try {
+        const res = await App.api('api/auth.php?action=verify_email_otp', 'POST', {
+          email: pendingSignupEmail,
+          otp_code: otpInput
+        });
+        App.toast(res.message || 'Email berhasil diverifikasi.', 'success');
+        const wrap = document.getElementById('signup-otp-verify-wrap');
+        const sendBtn = document.getElementById('btn-signup-send-otp');
+        if (wrap) wrap.style.display = 'none';
+        if (sendBtn) sendBtn.style.display = 'none';
+      } catch (err) {
+        App.toast(err.message, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Verifikasi';
+        }
+      }
+    }
+
+    function continueAfterSignupRecovery() {
+      const target = pendingSignupRedirect || 'index.html#catalog';
+      window.location.href = target;
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        const modal = document.getElementById('modal-signup-recovery');
+        if (modal && modal.style.display === 'flex') {
+          continueAfterSignupRecovery();
+        }
+      }
+    });
 
     async function loadRegisterShowcase() {
       const imgEl = document.getElementById('register-showcase-img');

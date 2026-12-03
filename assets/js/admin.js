@@ -121,7 +121,7 @@ const Admin = {
           </div>
 
           <!-- Login Showcase Image Configuration (login.html) -->
-          <div class="card" style="margin-bottom:32px;">
+          <div class="card" style="margin-bottom:24px;">
             <div class="card-header">
               <div>
                 <h3 class="card-title">Pengaturan Foto Showcase Halaman Login (login.html)</h3>
@@ -154,6 +154,33 @@ const Admin = {
                 </div>
                 <div>
                   <button type="submit" class="btn btn-primary" style="padding:10px 20px;">Simpan Foto Login</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Free Gmail OTP Webhook Config (Google Apps Script) -->
+          <div class="card" style="margin-bottom:32px;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <h3 class="card-title">Konfigurasi OTP Gmail Gratis (Google Apps Script)</h3>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Opsional: sambungkan URL Web App Google Apps Script untuk mengirim OTP 6 digit ke inbox @gmail.com saat Lupa Kata Sandi.</div>
+              </div>
+              <span class="badge ${kpi.otp_webhook_configured ? 'badge-success' : 'badge-warning'}">${kpi.otp_webhook_configured ? 'Aktif' : 'Mode Cadangan (Kode Pemulihan)'}</span>
+            </div>
+            <div class="card-body">
+              <form onsubmit="Admin.saveOtpWebhook(event)" class="input-row input-row-2" style="align-items:end; gap:12px;">
+                <div>
+                  <label class="form-label" for="adm-otp-webhook-url" style="font-size:12px;">URL Web App Google Apps Script</label>
+                  <input type="url" id="adm-otp-webhook-url" class="form-control" value="${App.escapeHtml(kpi.otp_webhook_url || '')}" placeholder="https://script.google.com/macros/s/.../exec">
+                </div>
+                <div>
+                  <label class="form-label" for="adm-otp-webhook-secret" style="font-size:12px;">OTP Webhook Secret (Opsional)</label>
+                  <input type="password" id="adm-otp-webhook-secret" class="form-control" placeholder="Kosongkan jika tidak diubah">
+                </div>
+                <div style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:4px;">
+                  <span style="font-size:12px; color:var(--color-muted);">Jika dikosongkan, sistem otomatis berjalan dengan Kode Pemulihan 8 karakter &amp; Reset oleh Admin tanpa error.</span>
+                  <button type="submit" class="btn btn-primary btn-sm">Simpan Konfigurasi OTP</button>
                 </div>
               </form>
             </div>
@@ -365,7 +392,8 @@ const Admin = {
                         </span>
                         ${u.status === 'suspended' && u.ban_reason ? `<div style="font-size:11px; color:var(--color-danger); margin-top:4px; max-width:220px;">${App.escapeHtml(u.ban_reason)}</div>` : ''}
                       </td>
-                      <td style="text-align:right;">
+                      <td style="text-align:right; white-space:nowrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.resetUserPassword(${u.id}, '${App.escapeHtml(u.name)}')" style="margin-right:4px;">Reset Sandi</button>
                         ${u.status === 'suspended' ? `
                           <button type="button" class="btn btn-primary btn-sm" onclick="Admin.setUserStatus(${u.id}, 'active', '${App.escapeHtml(u.name)}')">Aktifkan Akun</button>
                         ` : `
@@ -453,6 +481,49 @@ const Admin = {
         user_id: userId,
         status: newStatus,
         reason
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async resetUserPassword(userId, userName = '') {
+    const suggested = 'Plv' + Math.floor(10000 + Math.random() * 90000);
+    const input = prompt(
+      `Masukkan kata sandi baru (minimal 6 karakter) untuk akun "${userName || 'Pengguna'}":`,
+      suggested
+    );
+    if (input === null) return;
+    const newPassword = input.trim();
+    if (newPassword.length < 6) {
+      App.toast('Kata sandi baru minimal 6 karakter.', 'warning');
+      return;
+    }
+
+    try {
+      const res = await App.api('api/admin.php?action=reset_user_password', 'POST', {
+        user_id: userId,
+        new_password: newPassword
+      });
+      App.toast(res.message, 'success');
+      await App.copyTextValue(newPassword, `Sandi sementara (${newPassword}) disalin untuk diberikan ke pengguna.`);
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async saveOtpWebhook(e) {
+    e.preventDefault();
+    const webhookUrl = (document.getElementById('adm-otp-webhook-url')?.value || '').trim();
+    const webhookSecret = (document.getElementById('adm-otp-webhook-secret')?.value || '').trim();
+
+    try {
+      const res = await App.api('api/admin.php?action=update_otp_webhook', 'POST', {
+        webhook_url: webhookUrl,
+        webhook_secret: webhookSecret
       });
       App.toast(res.message, 'success');
       this.loadDashboard();

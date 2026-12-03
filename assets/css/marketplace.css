@@ -214,6 +214,20 @@
 }
 
 @media (max-width: 899px) {
+  .shop-top-header,
+  .shop-top-header.is-scrolled {
+    background-color: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid #E5E7EB;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .shop-top-header.is-scrolled {
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  }
+
   .shop-top-header .shop-header-omnibox {
     display: flex !important;
   }
@@ -224,10 +238,6 @@
 
   .floating-bottom-omnibox-wrap {
     display: none !important;
-  }
-
-  .shop-clean-footer {
-    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -2213,6 +2223,20 @@
   transform: translateY(-1px);
 }
 
+.footer-text-link {
+  color: #E2E8F0;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  padding: 4px 0;
+  transition: color 0.15s ease;
+}
+
+.footer-text-link:hover {
+  color: #FFFFFF;
+  text-decoration: underline;
+}
+
 .footer-demo-chip {
   background: rgba(255, 255, 255, 0.12) !important;
   color: #FFFFFF !important;
@@ -2233,7 +2257,7 @@
 
 @media (max-width: 899px) {
   .shop-clean-footer {
-    padding: 32px 16px 96px;
+    padding: 28px 16px calc(108px + env(safe-area-inset-bottom, 0px));
   }
 
   .floating-bottom-omnibox-wrap {
@@ -3805,6 +3829,7 @@
 .product-price-section {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 3px;
 }
@@ -3814,6 +3839,7 @@
   font-size: 14.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--color-ink, #111827);
   letter-spacing: -0.025em;
   line-height: 1.2;
@@ -3829,6 +3855,23 @@
 .product-price-strike {
   color: var(--color-muted-gray, #64748B);
   text-decoration: line-through;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .product-price-section {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .product-price {
+    font-size: 13.5px;
+  }
+
+  .product-price-strike {
+    font-size: 11px;
+  }
 }
 
 .product-discount-tag {

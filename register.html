@@ -575,8 +575,8 @@
 
             <div class="signup-grid-2">
               <div class="signup-field">
-                <label class="signup-label" for="buyer-email">Email Aktif *</label>
-                <input type="email" id="buyer-email" class="signup-input" placeholder="nama@email.com" required autocomplete="email">
+                <label class="signup-label" for="buyer-email">Email Gmail Aktif *</label>
+                <input type="email" id="buyer-email" class="signup-input" placeholder="nama@gmail.com" pattern="^[a-zA-Z0-9._%+\-]+@gmail\.com$" title="Gunakan alamat email berakhiran @gmail.com" required autocomplete="email">
               </div>
               <div class="signup-field">
                 <label class="signup-label" for="buyer-phone">Nomor HP / WhatsApp *</label>
@@ -643,8 +643,8 @@
 
               <div class="signup-grid-2">
                 <div class="signup-field">
-                  <label class="signup-label" for="vendor-email">Email Bisnis / Toko *</label>
-                  <input type="email" id="vendor-email" class="signup-input" placeholder="toko@email.com" required autocomplete="email">
+                  <label class="signup-label" for="vendor-email">Email Gmail Bisnis / Toko *</label>
+                  <input type="email" id="vendor-email" class="signup-input" placeholder="toko@gmail.com" pattern="^[a-zA-Z0-9._%+\-]+@gmail\.com$" title="Gunakan alamat email berakhiran @gmail.com" required autocomplete="email">
                 </div>
                 <div class="signup-field">
                   <label class="signup-label" for="vendor-whatsapp">WhatsApp Operasional Toko *</label>
@@ -859,6 +859,10 @@
       btn.setAttribute('aria-label', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
     }
 
+    function isValidGmail(email) {
+      return /^[a-zA-Z0-9][a-zA-Z0-9._%+-]*@gmail\.com$/i.test(String(email || '').trim());
+    }
+
     function validatePhoneDigits(raw) {
       if (window.DB && typeof window.DB.normalizePhone === 'function') {
         const norm = window.DB.normalizePhone(raw);
@@ -882,8 +886,8 @@
           document.getElementById('vendor-owner-name').focus();
           return;
         }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          showRegisterError('Format email bisnis tidak valid.');
+        if (!isValidGmail(email)) {
+          showRegisterError('Pendaftaran wajib menggunakan alamat @gmail.com yang valid.');
           document.getElementById('vendor-email').focus();
           return;
         }
@@ -940,8 +944,8 @@
         showRegisterError('Nama lengkap minimal 2 karakter.');
         return;
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        showRegisterError('Format email tidak valid.');
+      if (!isValidGmail(email)) {
+        showRegisterError('Pendaftaran wajib menggunakan alamat @gmail.com yang valid.');
         return;
       }
       if (!validatePhoneDigits(phone)) {
@@ -995,6 +999,12 @@
       const paymentHolder = document.getElementById('vendor-pay-holder').value.trim();
       const initialCapital = parseFloat(document.getElementById('vendor-initial-capital').value || '0') || 0;
 
+      if (!isValidGmail(email)) {
+        showRegisterError('Pendaftaran wajib menggunakan alamat @gmail.com yang valid.');
+        goToVendorStep(1);
+        document.getElementById('vendor-email').focus();
+        return;
+      }
       if (storeName.length < 3) {
         showRegisterError('Nama toko preloved minimal 3 karakter.');
         return;

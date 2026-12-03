@@ -35,13 +35,16 @@ const Admin = {
 
       pane.innerHTML = `
         <div class="container" style="padding-top:24px; padding-bottom:48px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px;">
             <div>
               <span class="badge badge-warning" style="font-size:12px;">Hak Akses: Administrator</span>
               <h2 style="font-size:26px; color:var(--color-ink); margin-top:4px;">Dashboard Operasional Marketplace</h2>
               <div style="font-size:13px; color:var(--color-muted);">Pengelolaan akun platform, status vendor, dan pengaturan komisi transaksi.</div>
             </div>
-            <button class="btn btn-secondary btn-sm" onclick="App.navigate('catalog')">&larr; Kembali ke Katalog Publik</button>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="Admin.downloadDatabaseBackup()">Backup Database (JSON)</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('catalog')">&larr; Kembali ke Katalog Publik</button>
+            </div>
           </div>
 
           <!-- KPI Cards -->
@@ -616,6 +619,35 @@ const Admin = {
       this.loadDashboard();
     } catch (err) {
       App.toast(err.message, 'error');
+    }
+  },
+
+  async downloadDatabaseBackup() {
+    App.toast('Menyiapkan backup database lengkap...', 'info');
+    try {
+      const res = await App.api('api/admin.php?action=backup_export');
+      const tables = res.tables || {};
+      const jsonText = JSON.stringify(res, null, 2);
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `prelovedia-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      const uCnt = (tables.users || []).length;
+      const pCnt = (tables.products || []).length;
+      const oCnt = (tables.orders || []).length;
+      const jCnt = (tables.journal_entries || []).length;
+      App.toast(`Backup JSON berhasil diunduh (${uCnt} akun, ${pCnt} produk, ${oCnt} pesanan, ${jCnt} jurnal).`, 'success');
+    } catch (err) {
+      App.toast('Gagal membuat backup database: ' + err.message, 'error');
     }
   }
 };

@@ -165,6 +165,12 @@ textarea:focus-visible {
   }
 }
 
+/* Hide browser-native duplicate password reveal/clear icons (e.g. Microsoft Edge) */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 /* Visually Hidden Helper for Screen Readers */
 .sr-only {
   position: absolute;

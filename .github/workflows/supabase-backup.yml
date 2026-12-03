@@ -114,9 +114,11 @@ jobs:
                 return;
               }
 
+              const authHeaders = svcKey.startsWith("sb_secret_")
+                ? { "apikey": svcKey }
+                : { "apikey": svcKey, "Authorization": `Bearer ${svcKey}` };
               const headers = {
-                "apikey": svcKey,
-                "Authorization": `Bearer ${svcKey}`,
+                ...authHeaders,
                 "Content-Type": "application/json"
               };
 
@@ -153,7 +155,7 @@ jobs:
                 manifest.buckets[bucket] = [];
                 for (const obj of objects) {
                   const dlUrl = `${sbUrl}/storage/v1/object/${bucket}/${obj.path.split("/").map(encodeURIComponent).join("/")}`;
-                  const dlRes = await fetch(dlUrl, { headers: { "apikey": svcKey, "Authorization": `Bearer ${svcKey}` } });
+                  const dlRes = await fetch(dlUrl, { headers: authHeaders });
                   if (dlRes.ok) {
                     const buf = Buffer.from(await dlRes.arrayBuffer());
                     const dest = path.join(outRoot, bucket, obj.path);

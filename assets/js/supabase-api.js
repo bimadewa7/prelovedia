@@ -199,24 +199,6 @@
       });
     }
 
-    // 9. Profile Management (Customer & Vendor)
-    if (urlPath.includes('profile.php')) {
-      return await bridge.rpc('rpc_profile_action', {
-        p_action: action,
-        p_token: token,
-        p_payload: payload
-      });
-    }
-
-    // 10. Escrow Commission, Vendor Withdrawals, & Admin Mini ERP
-    if (urlPath.includes('escrow.php')) {
-      return await bridge.rpc('rpc_escrow_action', {
-        p_action: action,
-        p_token: token,
-        p_payload: payload
-      });
-    }
-
     throw new Error(`Endpoint API tidak dikenal: ${endpoint}`);
   }
 

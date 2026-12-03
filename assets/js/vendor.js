@@ -1173,7 +1173,7 @@ const Vendor = {
               <span class="badge badge-warning">Menunggu Konfirmasi Penjual</span>
             </div>
 
-            <!-- Side-by-side Nominal Verification Box -->
+            <!-- Payment Verification Summary Box -->
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:14px; padding:12px; background:#FFFFFF; border-radius:8px; border:1px solid #E2E8F0;">
               <div>
                 <div style="font-size:11px; color:#64748B; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Nominal Tagihan Pesanan</div>
@@ -1181,20 +1181,19 @@ const Vendor = {
                 <div style="font-size:12px; color:#334155;">Pembeli: <strong>${App.escapeHtml(o.buyer_name)}</strong></div>
               </div>
               <div style="border-left:2px solid #E2E8F0; padding-left:14px;">
-                <div style="font-size:11px; color:#64748B; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Nominal Tertera di Bukti Transfer</div>
-                <div style="font-size:18px; font-weight:800; color:#059669; margin:2px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <span>${App.formatRupiah(o.total)}</span>
-                  <span class="badge badge-success" style="font-size:10px; padding:2px 7px;">100% Cocok</span>
-                </div>
-                <div style="font-size:12px; color:#334155;">Metode: <strong>${App.escapeHtml(latestSub.method_snapshot)}</strong></div>
+                <div style="font-size:11px; color:#64748B; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Metode &amp; Verifikasi Mutasi</div>
+                <div style="font-size:14px; font-weight:700; color:var(--color-ink); margin:4px 0;">${App.escapeHtml(latestSub.method_snapshot)}</div>
+                <div style="font-size:12px; color:#B45309;">Cocokkan nominal gambar resi dengan mutasi rekening masuk sebelum menyetujui.</div>
               </div>
             </div>
 
             <div style="display:flex; gap:16px; margin-bottom:14px; flex-wrap:wrap; align-items:flex-start;">
-              <div style="text-align:center;">
-                <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="max-width:160px; max-height:220px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); box-shadow:0 2px 4px rgba(15,23,42,0.06); cursor:pointer;" onclick="window.open('${App.escapeHtml(latestSub.proof_path)}', '_blank')">
-                <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">Klik untuk perbesar resi</div>
-              </div>
+              ${latestSub.proof_path && latestSub.proof_path !== 'assets/images/proof-sample.svg' ? `
+                <div style="text-align:center;">
+                  <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="max-width:160px; max-height:220px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); box-shadow:0 2px 4px rgba(15,23,42,0.06); cursor:pointer;" onclick="window.open('${App.escapeHtml(latestSub.proof_path)}', '_blank')">
+                  <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">Klik untuk perbesar resi</div>
+                </div>
+              ` : ''}
               <div style="font-size:13px; flex:1; min-width:200px;">
                 <div style="padding:10px 12px; background:#F8FAFC; border-radius:8px; border:1px solid #E2E8F0; margin-bottom:8px;">
                   <div><strong>Pengirim:</strong> ${App.escapeHtml(o.buyer_name)}</div>
@@ -1261,11 +1260,8 @@ const Vendor = {
                 Waktu Kirim: ${o.shipped_at ? App.formatDateTime(o.shipped_at) : App.formatDate(o.created_at)}
               </div>
             </div>
-            <div style="font-size:12px; color:var(--color-ink); margin-bottom:12px; background:#FFFFFF; padding:10px 12px; border-radius:8px; border:1px solid #DBEAFE;">
-              <strong>Aturan Bisnis:</strong> Sesuai kebijakan, konfirmasi <strong>Selesai</strong> hanya dapat dilakukan manual oleh pembeli atau secara <strong>otomatis selesai dalam 48 jam (2 hari)</strong> sejak barang dikirim.
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.simulateAutoComplete(${o.id})" title="Simulasikan pesanan melewati batas waktu selesai otomatis">Simulasikan Auto-Complete 48 Jam</button>
+            <div style="font-size:12px; color:var(--color-ink); background:#FFFFFF; padding:10px 12px; border-radius:8px; border:1px solid #DBEAFE;">
+              <strong>Aturan Bisnis:</strong> Konfirmasi <strong>Selesai</strong> dilakukan langsung oleh pembeli setelah paket diterima, atau secara <strong>otomatis selesai dalam ${o.auto_complete_days || 2} hari</strong> sejak barang dikirim.
             </div>
           </div>
         `;
@@ -1417,10 +1413,15 @@ const Vendor = {
   },
 
   async quickMarkPaid(orderId) {
-    const ok = await App.confirm('Konfirmasi bahwa pembayaran dari pembeli telah diterima lunas? Pesanan akan langsung siap diproses.', 'Verifikasi Lunas', 'Ya, Tandai Lunas', 'Batal');
-    if (!ok) return;
+    const note = await App.prompt('Catat keterangan verifikasi pembayaran langsung (misalnya transfer masuk via WhatsApp / tunai) sebagai arsip audit toko:', {
+      title: 'Tandai Sudah Lunas (Verifikasi Cepat)',
+      placeholder: 'Contoh: Transfer BCA masuk, bukti diterima via WhatsApp...',
+      confirmText: 'Konfirmasi Lunas & Proses',
+      cancelText: 'Batal'
+    });
+    if (!note || !note.trim()) return;
     try {
-      const res = await App.api('api/orders.php?action=mark_paid', 'POST', { id: orderId });
+      const res = await App.api('api/orders.php?action=mark_paid', 'POST', { id: orderId, note: note.trim() });
       App.toast(res.message, 'success');
       this.openOrderModal(orderId);
       this.loadOrders();

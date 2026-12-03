@@ -74,6 +74,7 @@ const Order = {
 
     const selectedItems = App.cart.filter(i => i.selected);
     const activeStoreName = selectedItems.length > 0 ? selectedItems[0].store_name : null;
+    const totalUnits = selectedItems.reduce((sum, item) => sum + (parseInt(item.quantity, 10) || 1), 0);
     const subtotal = selectedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
     const storeGroupsHtml = Object.values(storesMap).map(st => {
@@ -146,7 +147,7 @@ const Order = {
       ${selectedItems.length > 0 ? `
         <div class="checkout-mobile-jump-bar">
           <div>
-            <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.03em;">${selectedItems.length} Barang Terpilih</div>
+            <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.03em;">${totalUnits} Unit Terpilih</div>
             <div style="font-size:17px; font-weight:800; color:var(--color-ink-brand, #1E3A8A);">${App.formatRupiah(subtotal)}</div>
           </div>
           <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('form-checkout')?.scrollIntoView({behavior:'smooth', block:'start'});">
@@ -196,7 +197,7 @@ const Order = {
                 <div style="border-top:1px solid var(--color-border, #E5E7EB); padding-top:14px; margin-bottom:14px;">
                   <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">
                     <span style="color:var(--color-muted, #4B5563);">Barang Terpilih</span>
-                    <span style="font-weight:600; color:var(--color-ink, #1F2937);">${selectedItems.length} unit (${activeStoreName || '-'})</span>
+                    <span style="font-weight:600; color:var(--color-ink, #1F2937);">${totalUnits} unit (${activeStoreName || '-'})</span>
                   </div>
                   <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">
                     <span style="color:var(--color-muted, #4B5563);">Subtotal</span>
@@ -213,7 +214,7 @@ const Order = {
                 </div>
 
                 <button type="submit" id="btn-submit-order" class="btn btn-primary btn-block btn-lg" ${selectedItems.length === 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''}>
-                  ${selectedItems.length > 0 ? `Bayar ${selectedItems.length} Barang (${App.formatRupiah(subtotal)}) &rarr;` : 'Pilih Minimal 1 Barang'}
+                  ${selectedItems.length > 0 ? `Bayar ${totalUnits} Unit (${App.formatRupiah(subtotal)}) &rarr;` : 'Pilih Minimal 1 Barang'}
                 </button>
               </form>
             </div>
@@ -511,8 +512,8 @@ const Order = {
             <div class="card-body">
               <form id="form-upload-proof" onsubmit="Order.submitPaymentProof(event, ${o.id})">
                 <div class="form-group">
-                  <label class="form-label" for="proof-file">Pilih File Bukti Transfer (JPG, PNG, PDF)</label>
-                  <input type="file" id="proof-file" class="form-control" accept="image/*,.pdf" required onchange="Order.previewProofFile(this)">
+                  <label class="form-label" for="proof-file">Pilih Foto / Screenshot Bukti Transfer (JPG, PNG, WEBP)</label>
+                  <input type="file" id="proof-file" class="form-control" accept="image/*" required onchange="Order.previewProofFile(this)">
                 </div>
                 <div id="proof-preview-wrap" style="display:none; margin-bottom:16px;">
                   <img id="proof-preview-img" style="max-height:200px; border-radius:6px; border:1px solid var(--color-border);">
@@ -530,22 +531,29 @@ const Order = {
         `;
       } else if (o.payment_submissions && o.payment_submissions.length > 0) {
         const latestSub = o.payment_submissions[0];
+        const hasProofImg = Boolean(latestSub.proof_path && latestSub.proof_path !== 'assets/images/proof-sample.svg');
         proofSectionHtml = `
           <div class="card" style="margin-bottom:24px;">
             <div class="card-header">
               <h3 class="card-title">Status Bukti Pembayaran</h3>
             </div>
             <div class="card-body">
-              <div style="display:flex; gap:16px; align-items:flex-start;">
-                <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="width:120px; border-radius:8px; border:1px solid var(--color-border); cursor:pointer;" onclick="window.open('${App.escapeHtml(latestSub.proof_path)}', '_blank')">
-                <div style="flex:1;">
+              <div style="display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+                ${hasProofImg ? `
+                  <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="width:120px; border-radius:8px; border:1px solid var(--color-border); cursor:pointer;" onclick="window.open('${App.escapeHtml(latestSub.proof_path)}', '_blank')">
+                ` : `
+                  <div style="width:120px; min-height:84px; padding:10px; border-radius:8px; border:1px dashed var(--color-border); background:var(--color-paper); display:flex; align-items:center; justify-content:center; text-align:center; font-size:11.5px; color:var(--color-forest); font-weight:600;">
+                    Verifikasi Langsung Penjual
+                  </div>
+                `}
+                <div style="flex:1; min-width:220px;">
                   <div style="font-weight:600; font-size:14px; margin-bottom:4px;">
                     Status: <span class="badge ${latestSub.status === 'diterima' ? 'badge-success' : (latestSub.status === 'ditolak' ? 'badge-danger' : 'badge-warning')}">${latestSub.status}</span>
                   </div>
                   <div style="font-size:12px; color:var(--color-muted);">Metode: ${App.escapeHtml(latestSub.method_snapshot)}</div>
-                  <div style="font-size:12px; color:var(--color-muted);">Diunggah: ${App.formatDateTime(latestSub.created_at)}</div>
+                  <div style="font-size:12px; color:var(--color-muted);">Waktu: ${App.formatDateTime(latestSub.reviewed_at || latestSub.created_at)}</div>
                   ${latestSub.review_note ? `
-                    <div style="margin-top:8px; padding:8px; background:#FAF6F2; border-radius:4px; font-size:12px; color:var(--color-ink);">
+                    <div style="margin-top:8px; padding:8px 10px; background:#FAF6F2; border-radius:6px; font-size:12px; color:var(--color-ink);">
                       <strong>Catatan Penjual:</strong> ${App.escapeHtml(latestSub.review_note)}
                     </div>
                   ` : ''}
@@ -555,7 +563,7 @@ const Order = {
                       Unggah Ulang Bukti Pembayaran
                     </button>
                     <div id="retry-upload-box" style="display:none; margin-top:12px;">
-                      <input type="file" id="retry-file" class="form-control" accept="image/*,.pdf" style="margin-bottom:8px;">
+                      <input type="file" id="retry-file" class="form-control" accept="image/*" style="margin-bottom:8px;">
                       <button class="btn btn-primary btn-sm" onclick="Order.retryProof(${o.id})">Kirim Ulang</button>
                     </div>
                   ` : ''}
@@ -566,32 +574,67 @@ const Order = {
         `;
       }
 
-      // Review Section for Completed Order
+      // Review Section for Completed Order (per unique product in order)
       let reviewSectionHtml = '';
       if (o.order_status === 'selesai' && isBuyer) {
+        const reviewedIds = Array.isArray(o.reviewed_product_ids) ? o.reviewed_product_ids.map(Number) : [];
+        const uniqueItems = [];
+        const seenPids = new Set();
+        (o.items || []).forEach(it => {
+          const pid = Number(it.product_id);
+          if (pid && !seenPids.has(pid)) {
+            seenPids.add(pid);
+            uniqueItems.push(it);
+          }
+        });
+
         reviewSectionHtml = `
           <div class="card" style="margin-bottom:24px; border-color:var(--color-forest);">
             <div class="card-header" style="background:#EBF3EF;">
-              <h3 class="card-title" style="color:var(--color-forest);">Beri Ulasan Barang Preloved</h3>
+              <h3 class="card-title" style="color:var(--color-forest);">Beri Ulasan Barang Preloved (${uniqueItems.length} Produk)</h3>
             </div>
-            <div class="card-body">
-              <form onsubmit="Order.submitReview(event, ${o.id}, ${o.items[0]?.product_id})">
-                <div class="form-group">
-                  <label class="form-label">Rating Bintang *</label>
-                  <select id="rev-rating" class="form-control" required style="max-width:200px;">
-                    <option value="5">5 Bintang (Sangat Puas)</option>
-                    <option value="4">4 Bintang (Puas)</option>
-                    <option value="3">3 Bintang (Cukup)</option>
-                    <option value="2">2 Bintang (Kurang)</option>
-                    <option value="1">1 Bintang (Kecewa)</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Ulasan Kejujuran Kondisi Barang *</label>
-                  <textarea id="rev-comment" class="form-control" placeholder="Tulis ulasan Anda..." required></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary">Kirim Ulasan &rarr;</button>
-              </form>
+            <div class="card-body" style="display:flex; flex-direction:column; gap:16px;">
+              ${uniqueItems.map(it => {
+                const pid = Number(it.product_id);
+                const alreadyReviewed = reviewedIds.includes(pid);
+                if (alreadyReviewed) {
+                  return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px;">
+                      <div style="display:flex; align-items:center; gap:10px;">
+                        <img src="${App.escapeHtml(it.image_path)}" alt="${App.escapeHtml(it.product_name_snapshot)}" style="width:42px; height:42px; border-radius:6px; object-fit:cover; border:1px solid var(--color-border);">
+                        <div>
+                          <div style="font-weight:700; font-size:13.5px; color:var(--color-ink);">${App.escapeHtml(it.product_name_snapshot)}</div>
+                          <div style="font-size:12px; color:var(--color-muted);">Terima kasih, ulasan Anda sudah tayang di halaman produk.</div>
+                        </div>
+                      </div>
+                      <span class="badge badge-success">Sudah Diulas</span>
+                    </div>
+                  `;
+                }
+                return `
+                  <form onsubmit="Order.submitReview(event, ${o.id}, ${pid})" style="padding:14px; background:var(--color-paper); border:1px solid var(--color-border); border-radius:8px;">
+                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+                      <img src="${App.escapeHtml(it.image_path)}" alt="${App.escapeHtml(it.product_name_snapshot)}" style="width:40px; height:40px; border-radius:6px; object-fit:cover; border:1px solid var(--color-border);">
+                      <div style="font-weight:700; font-size:14px; color:var(--color-ink);">${App.escapeHtml(it.product_name_snapshot)}</div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="rev-rating-${pid}">Rating Bintang *</label>
+                      <select id="rev-rating-${pid}" class="form-control" required style="max-width:220px;">
+                        <option value="5">5 Bintang (Sangat Puas)</option>
+                        <option value="4">4 Bintang (Puas)</option>
+                        <option value="3">3 Bintang (Cukup)</option>
+                        <option value="2">2 Bintang (Kurang)</option>
+                        <option value="1">1 Bintang (Kecewa)</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="rev-comment-${pid}">Ulasan Kejujuran Kondisi Barang *</label>
+                      <textarea id="rev-comment-${pid}" class="form-control" placeholder="Ceritakan kesesuaian kondisi barang, pengiriman, dan respons toko..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Kirim Ulasan Produk Ini &rarr;</button>
+                  </form>
+                `;
+              }).join('')}
             </div>
           </div>
         `;
@@ -652,14 +695,14 @@ const Order = {
             </div>
           `;
         } else if (o.order_status === 'selesai') {
-          // Cek apakah dalam masa garansi 48 jam untuk retur
-          const isWithinReturnWindow = !o.completed_at || (Date.now() - new Date(o.completed_at).getTime() <= 48 * 60 * 60 * 1000);
+          const retDays = parseInt(o.return_window_days, 10) || 2;
+          const isWithinReturnWindow = !o.completed_at || (Date.now() - new Date(o.completed_at).getTime() <= retDays * 24 * 60 * 60 * 1000);
           if (isWithinReturnWindow && !o.return_request) {
             completeActionBtn = `
               <div style="margin-bottom:24px; padding:14px 16px; background:#E8F3ED; border:1px solid #C3E2D1; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div>
                   <div style="font-weight:700; color:var(--color-success); font-size:14px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis)' : ''}</div>
-                  <div style="font-size:12px; color:var(--color-muted);">Masa garansi retur aktif (2 hari sejak pesanan selesai). Ada kendala barang?</div>
+                  <div style="font-size:12px; color:var(--color-muted);">Masa garansi retur aktif (${retDays} hari sejak pesanan selesai). Ada kendala barang?</div>
                 </div>
                 <button class="btn btn-secondary btn-sm" onclick="Order.openReturnModal(${o.id})" style="border-color:var(--color-clay); color:var(--color-clay); display:inline-flex; align-items:center; gap:5px;">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
@@ -730,11 +773,14 @@ const Order = {
                 </div>
               ` : ''}
               ${o.tracking_number ? `
-                <div style="margin-top:16px; padding:12px; background:var(--color-paper); border-radius:6px;">
-                  <div style="font-size:12px; color:var(--color-muted);">Ekspedisi & Nomor Resi:</div>
-                  <div style="font-weight:700; color:var(--color-forest); font-size:15px;">
-                    ${App.escapeHtml(o.courier_name)} : ${App.escapeHtml(o.tracking_number)}
+                <div style="margin-top:16px; padding:12px; background:var(--color-paper); border-radius:6px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <div>
+                    <div style="font-size:12px; color:var(--color-muted);">Ekspedisi &amp; Nomor Resi:</div>
+                    <div style="font-weight:700; color:var(--color-forest); font-size:15px;">
+                      ${App.escapeHtml(o.courier_name || '-')} : ${App.escapeHtml(o.tracking_number)}
+                    </div>
                   </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="Order.copyTracking('${App.escapeHtml(o.tracking_number)}')">Salin Resi</button>
                 </div>
               ` : ''}
             </div>
@@ -806,20 +852,33 @@ const Order = {
 
   async submitReview(e, orderId, productId) {
     e.preventDefault();
-    const rating = document.getElementById('rev-rating').value;
-    const comment = document.getElementById('rev-comment').value.trim();
+    const ratingEl = document.getElementById(`rev-rating-${productId}`) || document.getElementById('rev-rating');
+    const commentEl = document.getElementById(`rev-comment-${productId}`) || document.getElementById('rev-comment');
+    const rating = ratingEl ? ratingEl.value : 5;
+    const comment = commentEl ? commentEl.value.trim() : '';
 
     try {
       const res = await App.api('api/reviews.php?action=create', 'POST', {
         order_id: orderId,
         product_id: productId,
-        rating: parseInt(rating),
+        rating: parseInt(rating, 10),
         comment: comment
       });
       App.toast(res.message, 'success');
       this.loadOrderDetail(orderId);
     } catch (err) {
       App.toast(err.message, 'error');
+    }
+  },
+
+  copyTracking(trackingNumber) {
+    if (!trackingNumber) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(trackingNumber)
+        .then(() => App.toast(`Nomor resi "${trackingNumber}" disalin.`, 'success'))
+        .catch(() => App.toast(`Nomor resi: ${trackingNumber}`, 'info'));
+    } else {
+      App.toast(`Nomor resi: ${trackingNumber}`, 'info');
     }
   },
 

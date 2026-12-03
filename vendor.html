@@ -522,27 +522,6 @@
         <button type="button" class="modal-close" onclick="App.closeModal('modal-login')" aria-label="Tutup">&times;</button>
       </div>
       <div class="modal-body">
-        <!-- Panel Demo One-Click Vendor -->
-        <div style="background:var(--color-paper); border:1px solid var(--color-border); border-radius:8px; padding:12px; margin-bottom:16px;">
-          <div style="font-size:12px; font-weight:700; color:var(--color-forest); margin-bottom:8px; display:flex; align-items:center; gap:6px;">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-            <span>Masuk Cepat Vendor Demo (1-Klik)</span>
-          </div>
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('dina@shopme.test')">
-              <strong>Dina Kartika</strong> &bull; Dina Vintage Wardrobe
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('budi@shopme.test')">
-              <strong>Budi Santoso</strong> &bull; Retro Budi Corner
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('anita@shopme.test')">
-              <strong>Anita Wijaya</strong> &bull; Langkah Klasik &amp; Co.
-            </button>
-          </div>
-        </div>
-
-        <div style="text-align:center; font-size:11px; color:var(--color-muted); margin-bottom:12px;">atau masukkan email & kata sandi</div>
-
         <form id="form-login" onsubmit="event.preventDefault(); App.login(document.getElementById('login-email').value, document.getElementById('login-password').value);">
           <div class="form-group">
             <label class="form-label" for="login-email">Email Terdaftar</label>

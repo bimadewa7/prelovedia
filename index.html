@@ -519,21 +519,12 @@
         </div>
       </div>
       <div class="footer-bottom-bar">
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-          <span style="font-weight:600; color:#FACC15;">1-Klik Masuk Demo:</span>
-          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('raka@shopme.test')" title="Masuk sebagai Raka (Pembeli 1)">Raka</button>
-          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('siti@shopme.test')" title="Masuk sebagai Siti (Pembeli 2)">Siti</button>
-          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('dimas@shopme.test')" title="Masuk sebagai Dimas (Pembeli 3)">Dimas</button>
-          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('dina@shopme.test')" title="Masuk sebagai Dina (Vendor 1 - Fashion)">Dina</button>
-          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('budi@shopme.test')" title="Masuk sebagai Budi (Vendor 2 - Audio)">Budi</button>
-          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('anita@shopme.test')" title="Masuk sebagai Anita (Vendor 3 - Sepatu & Jam)">Anita</button>
-          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('admin@shopme.test')" title="Masuk sebagai Admin Platform">Admin</button>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
+          <span style="color:#E2E8F0; font-size:13px;">&copy; 2026 Prelovedia. Marketplace Preloved Terkurasi.</span>
         </div>
-        <div style="display:flex; align-items:center; gap:12px;">
-          <button type="button" class="footer-action-link" onclick="App.resetDemoData()" title="Muat ulang dataset demo lengkap (14 produk, pesanan & pembukuan)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px; vertical-align:middle; margin-right:4px;" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>Muat Ulang Data Demo
-          </button>
-          <span style="color:#BFDBFE;">HTML5, CSS &amp; JS Murni</span>
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <a href="login.html" class="footer-action-link" style="text-decoration:none;">Masuk Akun</a>
+          <a href="register.html?role=vendor" class="footer-action-link" style="text-decoration:none;">Buka Toko Preloved</a>
         </div>
       </div>
     </div>
@@ -580,66 +571,6 @@
         <button type="button" class="modal-close" onclick="App.closeModal('modal-login')" aria-label="Tutup">&times;</button>
       </div>
       <div class="modal-body">
-        <!-- Panel Mode Demo: One-Click Login -->
-        <div class="demo-login-panel">
-          <div class="demo-login-header">
-            <span class="demo-login-title">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-              Mode Demo: Masuk 1-Klik
-            </span>
-            <span class="badge badge-forest" style="font-size: 10px; font-weight:700;">Instan</span>
-          </div>
-
-          <!-- Pembeli Group -->
-          <div class="demo-role-group">
-            <span class="demo-role-label">Akun Pembeli (Katalog &amp; Pesanan)</span>
-            <div class="demo-btn-grid">
-              <button type="button" class="btn-demo-card" onclick="App.quickLogin('raka@shopme.test')" title="Masuk sebagai Raka Pratama (Pembeli 1)">
-                <span class="btn-demo-card-title">Raka Pratama</span>
-                <span class="btn-demo-card-desc">raka@shopme.test</span>
-              </button>
-              <button type="button" class="btn-demo-card" onclick="App.quickLogin('siti@shopme.test')" title="Masuk sebagai Siti Rahma (Pembeli 2)">
-                <span class="btn-demo-card-title">Siti Rahma</span>
-                <span class="btn-demo-card-desc">siti@shopme.test</span>
-              </button>
-              <button type="button" class="btn-demo-card" onclick="App.quickLogin('dimas@shopme.test')" title="Masuk sebagai Dimas Aditya (Pembeli 3)">
-                <span class="btn-demo-card-title">Dimas Aditya</span>
-                <span class="btn-demo-card-desc">dimas@shopme.test</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Penjual Group -->
-          <div class="demo-role-group" style="margin-top:8px;">
-            <span class="demo-role-label">Akun Penjual (CMS &amp; ME)</span>
-            <div class="demo-btn-grid">
-              <button type="button" class="btn-demo-card" onclick="App.quickLogin('dina@shopme.test')" title="Masuk sebagai Dina Kartika (Dina Vintage Wardrobe)">
-                <span class="btn-demo-card-title">Dina Kartika</span>
-                <span class="btn-demo-card-desc">Dina Vintage Wardrobe</span>
-              </button>
-              <button type="button" class="btn-demo-card" onclick="App.quickLogin('budi@shopme.test')" title="Masuk sebagai Budi Santoso (Retro Budi Corner)">
-                <span class="btn-demo-card-title">Budi Santoso</span>
-                <span class="btn-demo-card-desc">Retro Budi Corner</span>
-              </button>
-              <button type="button" class="btn-demo-card" onclick="App.quickLogin('anita@shopme.test')" title="Masuk sebagai Anita Wijaya (Langkah Klasik &amp; Co.)">
-                <span class="btn-demo-card-title">Anita Wijaya</span>
-                <span class="btn-demo-card-desc">Langkah Klasik &amp; Co.</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Admin Group -->
-          <div class="demo-role-group" style="margin-top:8px;">
-            <span class="demo-role-label">Administrator Platform</span>
-            <button type="button" class="btn-demo-card" onclick="App.quickLogin('admin@shopme.test')" title="Masuk sebagai Admin Platform" style="width:100%;">
-              <span class="btn-demo-card-title">Administrator Platform</span>
-              <span class="btn-demo-card-desc">admin@shopme.test • Manajemen Komisi &amp; Verifikasi</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="demo-divider">atau masuk manual dengan email</div>
-
         <form id="form-login" onsubmit="event.preventDefault(); App.login(document.getElementById('login-email').value, document.getElementById('login-password').value);">
           <div class="form-group">
             <label class="form-label" for="login-email">Email Terdaftar</label>

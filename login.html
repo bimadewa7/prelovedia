@@ -531,18 +531,6 @@
           <button type="submit" class="login-btn-continue">Lanjutkan</button>
         </form>
 
-        <!-- 1-Click Fast Demo Logins -->
-        <div style="margin-top:16px; width:100%; border-top:1px solid #E5E7EB; padding-top:14px;">
-          <div style="font-size:11px; font-weight:600; text-transform:uppercase; color:#4B5563; letter-spacing:0.04em; margin-bottom:8px;">1-Klik Masuk Akun Demo</div>
-          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px;">
-            <button type="button" class="btn-demo-chip" onclick="quickLoginHere('raka@shopme.test')">Raka (Pembeli)</button>
-            <button type="button" class="btn-demo-chip" onclick="quickLoginHere('dina@shopme.test')">Dina (Penjual)</button>
-            <button type="button" class="btn-demo-chip" onclick="quickLoginHere('budi@shopme.test')">Budi (Penjual)</button>
-            <button type="button" class="btn-demo-chip" onclick="quickLoginHere('anita@shopme.test')">Anita (Penjual)</button>
-            <button type="button" class="btn-demo-chip" onclick="quickLoginHere('admin@shopme.test')">Admin</button>
-          </div>
-        </div>
-
         <div class="login-legal-copy">
           Dengan melanjutkan, Anda menyetujui <a href="index.html">Ketentuan Layanan</a> dan <a href="index.html">Kebijakan Privasi</a> Prelovedia.
         </div>
@@ -675,23 +663,6 @@
       try {
         const user = await App.login(identifier, pwd, {
           expectedRole: activeLoginMode,
-          silentRedirect: true,
-          rethrow: true
-        });
-        if (user) {
-          window.location.href = resolvePostLoginTarget(user, returnTarget);
-        }
-      } catch (err) {
-        showLoginError(err.message);
-        App.toast(err.message, 'error');
-      }
-    }
-
-    async function quickLoginHere(email) {
-      showLoginError('');
-      try {
-        const user = await App.login(email, 'password123', {
-          expectedRole: '',
           silentRedirect: true,
           rethrow: true
         });

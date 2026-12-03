@@ -1247,7 +1247,7 @@ const Vendor = {
               <strong>Aturan Bisnis:</strong> Sesuai kebijakan, konfirmasi <strong>Selesai</strong> hanya dapat dilakukan manual oleh pembeli atau secara <strong>otomatis selesai dalam 48 jam (2 hari)</strong> sejak barang dikirim.
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.simulateAutoComplete(${o.id})" title="Simulasikan lewat 48 jam untuk pengujian tugas">Simulasikan Auto-Complete 48 Jam (Demo)</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.simulateAutoComplete(${o.id})" title="Simulasikan pesanan melewati batas waktu selesai otomatis">Simulasikan Auto-Complete 48 Jam</button>
             </div>
           </div>
         `;

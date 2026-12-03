@@ -1389,18 +1389,6 @@ const App = {
         </form>
       </div>
 
-      <!-- Quick Switch Demo Account Section -->
-      <div style="margin-bottom:20px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:16px;">
-        <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:8px;">Beralih Akun Demo (1-Klik)</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">
-          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('raka@shopme.test')">Raka</button>
-          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('dina@shopme.test')">Dina</button>
-          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('budi@shopme.test')">Budi</button>
-          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('anita@shopme.test')">Anita</button>
-          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('admin@shopme.test')">Admin</button>
-        </div>
-      </div>
-
       <!-- Logout Button -->
       <div style="border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:16px;">
         <button type="button" class="btn btn-danger btn-block btn-sm" onclick="App.closeModal('modal-user-profile'); App.logout();">
@@ -1577,18 +1565,6 @@ const App = {
             <button type="submit" class="login-pill-submit">Lanjutkan &rarr;</button>
           </form>
 
-          <!-- 1-Click Demo Buttons inside Login Page -->
-          <div style="margin-top:24px; width:100%;">
-            <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:8px;">1-Klik Masuk Akun Demo</div>
-            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px;">
-              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('raka@shopme.test', '${returnTo}')">Raka</button>
-              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('dina@shopme.test', '${returnTo}')">Dina</button>
-              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('budi@shopme.test', '${returnTo}')">Budi</button>
-              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('anita@shopme.test', '${returnTo}')">Anita</button>
-              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('admin@shopme.test', '${returnTo}')">Admin</button>
-            </div>
-          </div>
-
           <div class="login-terms-note">
             Dengan melanjutkan, Anda menyetujui <a href="#catalog" onclick="return false;">Ketentuan Layanan</a> dan <a href="#catalog" onclick="return false;">Kebijakan Privasi</a> Prelovedia.
           </div>
@@ -1602,13 +1578,6 @@ const App = {
     const email = document.getElementById('inline-login-email').value;
     const pwd = document.getElementById('inline-login-password').value;
     await this.login(email, pwd);
-    if (this.currentUser) {
-      this.navigate(returnTo || 'catalog');
-    }
-  },
-
-  async quickLoginInline(email, returnTo = 'catalog') {
-    await this.quickLogin(email);
     if (this.currentUser) {
       this.navigate(returnTo || 'catalog');
     }

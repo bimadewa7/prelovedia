@@ -255,19 +255,35 @@ const Accounting = {
   },
 
   toggleDrawer() {
+    const layout = document.getElementById('erp-main-content');
     const sidebar = document.getElementById('workbench-sidebar');
     const backdrop = document.getElementById('workbench-backdrop');
     const toggleBtn = document.getElementById('btn-toggle-drawer');
     if (!sidebar) return;
+
+    if (window.innerWidth > 900 && layout) {
+      const collapsed = layout.classList.toggle('sidebar-collapsed');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      return;
+    }
+
     const isOpen = sidebar.classList.toggle('drawer-open');
     if (backdrop) backdrop.classList.toggle('open', isOpen);
     if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
   },
 
   closeDrawer() {
+    const layout = document.getElementById('erp-main-content');
     const sidebar = document.getElementById('workbench-sidebar');
     const backdrop = document.getElementById('workbench-backdrop');
     const toggleBtn = document.getElementById('btn-toggle-drawer');
+
+    if (window.innerWidth > 900 && layout) {
+      layout.classList.add('sidebar-collapsed');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+
     if (sidebar) sidebar.classList.remove('drawer-open');
     if (backdrop) backdrop.classList.remove('open');
     if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
@@ -275,7 +291,7 @@ const Accounting = {
 
   switchTab(tabName) {
     this.activeTab = tabName;
-    this.closeDrawer();
+    if (window.innerWidth <= 900) this.closeDrawer();
 
     document.querySelectorAll('.me-tab, .workbench-nav-link, .workbench-bottom-tab').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);

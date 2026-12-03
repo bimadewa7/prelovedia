@@ -33,38 +33,88 @@
   top: 0;
   height: 100vh;
   z-index: 100;
-  transition: transform 0.28s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: width 0.25s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+              transform 0.28s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.workbench-layout.sidebar-collapsed .workbench-sidebar {
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-right: none;
+}
+
+.workbench-layout.sidebar-collapsed .workbench-drawer-toggle {
+  display: inline-flex;
 }
 
 .workbench-sidebar-header {
-  padding: var(--space-4) var(--space-4);
+  padding: 14px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .workbench-brand {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
   text-decoration: none;
+  flex-wrap: nowrap;
 }
 
 .workbench-brand-title {
   font-family: var(--font-display);
-  font-size: var(--text-xl);
+  font-size: 19px;
   font-weight: 700;
   color: #FFFFFF;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .workbench-brand-badge {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  letter-spacing: 0.02em;
+  padding: 3px 7px;
+  border-radius: 9999px;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+  line-height: 1.1;
+}
+
+.workbench-drawer-close {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #DBEAFE;
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.workbench-drawer-close:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+.workbench-drawer-close:focus-visible {
+  outline: 2px solid #FACC15;
+  outline-offset: 2px;
 }
 
 .workbench-brand-badge.cms {

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <rect width="400" height="400" fill="#F7F4EC"/>
+  <rect x="20" y="20" width="360" height="360" rx="16" fill="#FFFFFF" stroke="#D8D8CF" stroke-width="2"/>
+  <circle cx="200" cy="200" r="130" fill="#E9DFC9" opacity="0.4"/>
+  <!-- Sweater Body -->
+  <path d="M140 110 L170 135 L230 135 L260 110 L330 180 L290 220 L270 200 L270 310 L130 310 L130 200 L110 220 L70 180 Z" fill="#9C5B42" stroke="#26322E" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Ribbed Collar -->
+  <path d="M170 135 Q200 155 230 135" fill="none" stroke="#26322E" stroke-width="4" stroke-linecap="round"/>
+  <path d="M175 142 Q200 162 225 142" fill="none" stroke="#26322E" stroke-width="3" stroke-linecap="round"/>
+  <!-- Knit texture lines -->
+  <line x1="160" y1="180" x2="160" y2="290" stroke="#7A422D" stroke-width="3" stroke-dasharray="6,4"/>
+  <line x1="200" y1="170" x2="200" y2="290" stroke="#7A422D" stroke-width="3" stroke-dasharray="6,4"/>
+  <line x1="240" y1="180" x2="240" y2="290" stroke="#7A422D" stroke-width="3" stroke-dasharray="6,4"/>
+  <!-- Waistband rib -->
+  <rect x="130" y="295" width="140" height="15" fill="#7A422D" stroke="#26322E" stroke-width="2"/>
+  <text x="200" y="360" font-family="'DM Sans', sans-serif" font-size="14" font-weight="600" fill="#26322E" text-anchor="middle">Sweater Rajut Wool Vintage</text>
+</svg>

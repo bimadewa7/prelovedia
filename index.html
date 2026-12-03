@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prelovedia : Marketplace Preloved &amp; Pembukuan UMKM</title>
+  <meta name="description" content="Prelovedia: marketplace barang preloved multi-vendor terkurasi dilengkapi sistem pencatatan akuntansi UMKM.">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  
+  <!-- Typography from Google Fonts (Plus Jakarta Sans Display + DM Sans UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS Play CDN & Five Mart Theme Configuration -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              primary: '#2563EB',
+              'primary-hover': '#1D4ED8',
+              'ink-brand': '#1E3A8A',
+              'primary-soft': '#EFF6FF',
+              'primary-tint': '#DBEAFE',
+              'primary-line': '#BFDBFE',
+              accent: '#FACC15',
+              'accent-hover': '#EAB308'
+            },
+            ui: {
+              bg: '#F9FAFB',
+              surface: '#FFFFFF',
+              'muted-surface': '#F3F4F6',
+              line: '#F3F4F6',
+              border: '#E5E7EB',
+              'border-strong': '#D1D5DB',
+              ink: '#111827',
+              muted: '#4B5563',
+              subtle: '#6B7280',
+              'icon-muted': '#9CA3AF'
+            },
+            status: {
+              success: '#15803D',
+              'success-bg': '#DCFCE7',
+              warning: '#B45309',
+              'warning-bg': '#FEF3C7',
+              danger: '#B91C1C',
+              'danger-bg': '#FEE2E2',
+              info: '#1D4ED8',
+              'info-bg': '#DBEAFE'
+            },
+            /* Semantic aliases for existing utility classes */
+            canvasMist: '#F9FAFB',
+            pureWhite: '#FFFFFF',
+            inkBlack: '#111827',
+            faintBorder: '#F3F4F6',
+            mutedGray: '#4B5563',
+            shopViolet: '#2563EB',
+            violetWash: '#BFDBFE',
+            slateInk: '#111827',
+            forest: {
+              DEFAULT: '#2563EB',
+              dark: '#1D4ED8',
+              light: '#2563EB',
+              soft: '#EFF6FF'
+            },
+            clay: {
+              DEFAULT: '#1D4ED8',
+              dark: '#1E3A8A'
+            },
+            sand: {
+              DEFAULT: '#E5E7EB',
+              light: '#F3F4F6'
+            },
+            paper: '#F9FAFB',
+            surface: '#FFFFFF',
+            ink: {
+              DEFAULT: '#111827',
+              muted: '#4B5563'
+            },
+            accent: '#FACC15',
+            'accent-warm': '#EAB308'
+          },
+          fontFamily: {
+            sans: ['DM Sans', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          borderRadius: {
+            'card': '16px',
+            'image-inner': '12px'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Core CSS Tokens & Modules -->
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/marketplace.css">
+  <link rel="stylesheet" href="assets/css/erp.css">
+</head>
+<body class="shop-body">
+
+  <div class="shop-page-wrapper">
+
+    <!-- ============================================================
+         LEFT FLOATING NAVIGATION RAIL (Exact shop.app Dual Floating Capsules)
+         ============================================================ -->
+    <!-- Upper Navigation Capsule -->
+    <aside class="shop-left-rail shop-left-rail-top" aria-label="Navigasi Sisi Kiri">
+      <div class="shop-rail-group">
+        <a href="#catalog" class="shop-rail-btn active" id="rail-btn-home" onclick="App.navigate('catalog'); return false;" title="Home / Katalog" aria-label="Beranda">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        </a>
+
+        <a href="#explore" class="shop-rail-btn" id="rail-btn-categories" onclick="App.navigate('explore'); return false;" title="Jelajahi &amp; Kategori" aria-label="Jelajahi &amp; Kategori">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        </a>
+
+        <a href="#checkout" class="shop-rail-btn" id="rail-btn-cart" onclick="App.navigate('checkout'); return false;" title="Keranjang Belanja" aria-label="Keranjang">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+          <span id="nav-cart-badge" class="shop-rail-badge" style="display:none;">0</span>
+        </a>
+
+        <a href="#deals" class="shop-rail-btn" id="rail-btn-deals" onclick="App.navigate('deals'); return false;" title="Diskon &amp; Penawaran" aria-label="Diskon &amp; Penawaran">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+        </a>
+
+        <a href="#favorites" class="shop-rail-btn" id="rail-btn-favorites" onclick="App.navigate('favorites'); return false;" title="Barang Favorit" aria-label="Favorit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        </a>
+
+        <a href="#orders" class="shop-rail-btn" id="rail-btn-orders" onclick="App.navigate('orders'); return false;" title="Pesanan Saya" aria-label="Pesanan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+        </a>
+
+        <a href="vendor.html" class="shop-rail-btn" id="rail-btn-vendor" style="display:none;" title="Mode CMS Penjual" aria-label="Mode CMS Penjual">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
+        </a>
+
+        <a href="erp.html" class="shop-rail-btn" id="rail-btn-erp" style="display:none;" title="ME Akuntansi (ERP)" aria-label="ME Akuntansi (ERP)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+        </a>
+
+        <a href="#admin" class="shop-rail-btn" id="rail-btn-admin" onclick="App.navigate('admin'); return false;" style="display:none;" title="CMS Admin Platform" aria-label="CMS Admin Platform">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        </a>
+      </div>
+    </aside>
+
+    <!-- ============================================================
+         MAIN SHOP VIEWPORT (Offset by Left Rail on Desktop)
+         ============================================================ -->
+    <div class="shop-main-layout">
+
+      <!-- TOP STICKY HEADER (Logo + Omnibox + Top-Right Profile) -->
+      <header class="shop-top-header" role="banner">
+        <!-- Brand Mark (Logo Icon Only, Top-Left) -->
+        <a href="#catalog" class="shop-brand-mark" onclick="App.navigate('catalog'); return false;" aria-label="Prelovedia" title="Prelovedia Marketplace Preloved">
+          <img src="assets/images/favicon.svg" alt="Prelovedia" width="28" height="28" style="flex-shrink:0;">
+        </a>
+
+        <!-- Standard Global Search Bar -->
+        <form class="shop-header-omnibox" role="search" onsubmit="Catalog.submitSearch(document.getElementById('nav-search-input').value); return false;">
+          <input type="text" id="nav-search-input" placeholder="Cari barang atau toko..." oninput="Catalog.syncSearchInputs(this.value)" autocomplete="off" aria-label="Cari barang">
+          <button type="button" id="nav-search-clear" class="omnibox-clear-btn" onclick="Catalog.clearSearch()" aria-label="Hapus pencarian" title="Hapus pencarian" style="display:none;">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+          <button type="submit" class="omnibox-submit-btn" aria-label="Cari produk" title="Cari produk">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </button>
+        </form>
+
+        <!-- Right Quick Actions: Profile Capsule -->
+        <div class="shop-top-header-right">
+          <div class="shop-top-user-wrap">
+            <div class="shop-top-user-capsule" aria-label="Profil &amp; Akun">
+              <button type="button" class="shop-rail-btn" onclick="App.toggleProfileDropdown(event);" title="Menu Akun &amp; Pengaturan" aria-label="Menu Akun">
+                <div class="shop-rail-avatar" id="rail-avatar-icon">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                </div>
+              </button>
+            </div>
+
+            <!-- Roll-down Setting & Navigation Menu -->
+            <div id="shop-profile-dropdown" class="shop-profile-dropdown" style="display:none;" role="menu">
+              <!-- Dynamically populated by App.renderProfileDropdown() -->
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Mobile Bottom Drawer Backdrop & Pull-Up Navigation Drawer -->
+      <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop" style="display:none;" onclick="App.closeMobileMenu()"></div>
+
+      <div id="nav-mobile-menu-drawer" class="nav-mobile-drawer" style="display:none;" role="dialog" aria-modal="true" aria-label="Pilihan Menu Prelovedia">
+        <div class="nav-mobile-drawer-inner">
+          <div class="mobile-drawer-grabber" aria-hidden="true"></div>
+          <div class="mobile-drawer-head">
+            <span class="mobile-drawer-title">Menu Navigasi</span>
+            <button type="button" class="mobile-drawer-close" onclick="App.closeMobileMenu()" aria-label="Tutup menu">&times;</button>
+          </div>
+          <div class="mobile-drawer-grid">
+            <a href="#catalog" class="nav-mobile-link active" data-drawer-view="catalog" onclick="App.navigate('catalog'); App.closeMobileMenu(); return false;">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                <span>Beranda</span>
+              </span>
+            </a>
+            <a href="#explore" class="nav-mobile-link" data-drawer-view="explore" onclick="App.navigate('explore'); App.closeMobileMenu(); return false;">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                <span>Jelajahi</span>
+              </span>
+            </a>
+            <a href="#checkout" class="nav-mobile-link" data-drawer-view="checkout" onclick="App.navigate('checkout'); App.closeMobileMenu(); return false;">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                <span>Keranjang</span>
+              </span>
+              <span id="nav-drawer-cart-badge" class="mobile-drawer-dock-badge" style="display:none;">0</span>
+            </a>
+            <a href="#deals" class="nav-mobile-link" data-drawer-view="deals" onclick="App.navigate('deals'); App.closeMobileMenu(); return false;">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                <span>Promo</span>
+              </span>
+            </a>
+            <a href="#favorites" class="nav-mobile-link" data-drawer-view="favorites" onclick="App.navigate('favorites'); App.closeMobileMenu(); return false;">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                <span>Favorit</span>
+              </span>
+            </a>
+            <a href="#orders" class="nav-mobile-link" data-drawer-view="orders" onclick="App.navigate('orders'); App.closeMobileMenu(); return false;">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                <span>Pesanan</span>
+              </span>
+            </a>
+            <a href="vendor.html" class="nav-mobile-link" id="drawer-btn-vendor" style="display:none;" onclick="App.closeMobileMenu();">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
+                <span>CMS Penjual</span>
+              </span>
+            </a>
+            <a href="erp.html" class="nav-mobile-link" id="drawer-btn-erp" style="display:none;" onclick="App.closeMobileMenu();">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                <span>ME (ERP)</span>
+              </span>
+            </a>
+            <a href="#admin" class="nav-mobile-link" id="drawer-btn-admin" data-drawer-view="admin" style="display:none;" onclick="App.navigate('admin'); App.closeMobileMenu(); return false;">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                <span>CMS Admin</span>
+              </span>
+            </a>
+          </div>
+          <div class="nav-mobile-divider"></div>
+          <div id="nav-auth-actions-mobile" class="nav-mobile-auth"></div>
+        </div>
+      </div>
+
+      <!-- Mobile Fixed Bottom Tab Bar -->
+      <nav class="mobile-bottom-nav no-print" aria-label="Navigasi Utama Mobile">
+        <a href="#catalog" class="mobile-bottom-tab active" data-bottom-view="catalog" onclick="App.navigate('catalog'); return false;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+          <span>Beranda</span>
+        </a>
+        <a href="#explore" class="mobile-bottom-tab" data-bottom-view="explore" onclick="App.navigate('explore'); return false;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          <span>Jelajahi</span>
+        </a>
+        <a href="#deals" class="mobile-bottom-tab" data-bottom-view="deals" onclick="App.navigate('deals'); return false;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+          <span>Promo</span>
+        </a>
+        <a href="#checkout" class="mobile-bottom-tab" id="bottom-btn-cart" data-bottom-view="checkout" onclick="App.navigate('checkout'); return false;">
+          <span class="mobile-bottom-icon-wrap">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+            <span id="drawer-dock-cart-badge" class="mobile-bottom-nav-badge" style="display:none;">0</span>
+          </span>
+          <span>Keranjang</span>
+        </a>
+        <a href="#orders" class="mobile-bottom-tab" id="bottom-btn-orders" data-bottom-view="orders" onclick="App.navigate('orders'); return false;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+          <span>Pesanan</span>
+        </a>
+        <a href="vendor.html" class="mobile-bottom-tab" id="bottom-btn-vendor" style="display:none;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
+          <span>CMS Toko</span>
+        </a>
+        <a href="erp.html" class="mobile-bottom-tab" id="bottom-btn-erp" style="display:none;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span>Akuntansi</span>
+        </a>
+        <a href="#admin" class="mobile-bottom-tab" id="bottom-btn-admin" data-bottom-view="admin" style="display:none;" onclick="App.navigate('admin'); return false;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          <span>Admin</span>
+        </a>
+      </nav>
+
+      <!-- Main Content Views Container -->
+      <main id="main-content" role="main" style="flex:1;">
+
+        <!-- ==========================================================
+             VIEW 1: Public Catalog & Homepage (Shop.app Replica)
+             ========================================================== -->
+        <section id="view-catalog" class="view-container">
+          <div class="container" style="padding-top: 10px;">
+
+            <!-- CURVED GIANT HERO FEATURE BANNER (Clean Photography + Neutral Scrim) -->
+            <div class="curated-feature-banner">
+              <div class="curated-banner-overlay">
+                <h2 class="curated-banner-title">Koleksi Preloved Pilihan</h2>
+                <p class="curated-banner-desc">Terawat, jujur sesuai kondisi.</p>
+                <div class="curated-banner-actions">
+                  <button type="button" class="curated-banner-btn" onclick="document.getElementById('category-carousel-section')?.scrollIntoView({behavior:'smooth'});">
+                    Belanja Sekarang
+                  </button>
+                  <div class="curated-carousel-dots">
+                    <span class="curated-dot active"></span>
+                    <span class="curated-dot"></span>
+                    <span class="curated-dot"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION: Trending Stores -->
+            <div class="trending-stores-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
+                <h3 class="section-headline" style="margin-bottom:0;">Toko Populer</h3>
+                <div class="showcase-carousel-arrows" id="trending-stores-arrows" aria-label="Geser Toko Populer" style="display:none;">
+                  <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.scrollTrendingStores(-1)" title="Toko sebelumnya" aria-label="Geser toko ke kiri">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                  </button>
+                  <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.scrollTrendingStores(1)" title="Toko berikutnya" aria-label="Geser toko ke kanan">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="trending-stores-grid" id="trending-stores-track">
+                <div class="trending-store-card" style="background:#1E3A8A;" onclick="Catalog.quickSearch('Dina')">
+                  <div class="trending-store-overlay">
+                    <span class="trending-store-badge">Fashion Kurasi</span>
+                    <div class="trending-store-info">
+                      <div class="trending-store-name">Dina Vintage Wardrobe</div>
+                      <div class="trending-store-rating">4.8 ★ (82 ulasan)</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="trending-store-card" style="background:#1D4ED8;" onclick="Catalog.quickSearch('Pakaian')">
+                  <div class="trending-store-overlay">
+                    <span class="trending-store-badge">Audio &amp; Kamera</span>
+                    <div class="trending-store-info">
+                      <div class="trending-store-name">Retro Budi Corner</div>
+                      <div class="trending-store-rating">4.9 ★ (64 ulasan)</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="trending-store-card" style="background:#111827;" onclick="Catalog.quickSearch('Jaket')">
+                  <div class="trending-store-overlay">
+                    <span class="trending-store-badge">Sepatu &amp; Jam</span>
+                    <div class="trending-store-info">
+                      <div class="trending-store-name">Langkah Klasik &amp; Co.</div>
+                      <div class="trending-store-rating">4.9 ★ (95 ulasan)</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="trending-store-card" style="background:#2563EB;" onclick="Catalog.quickSearch('Vintage')">
+                  <div class="trending-store-overlay">
+                    <span class="trending-store-badge">Kurasi Pilihan</span>
+                    <div class="trending-store-info">
+                      <div class="trending-store-name">Kondisi Seperti Baru</div>
+                      <div class="trending-store-rating">100% Lolos Inspeksi</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CATALOG SECTION CONTROLS & PRODUCT SHOWCASE BAND (Primary Soft #EFF6FF Band) -->
+            <div class="catalog-showcase-band">
+              <div class="showcase-band-topbar">
+                <div>
+                  <h3 class="section-headline" style="margin-bottom:2px;">Produk Unggulan</h3>
+                  <span id="catalog-product-count" style="font-size:13px; color:var(--color-muted); letter-spacing:-0.01em;">Memuat barang...</span>
+                </div>
+                <div class="sort-control-wrap">
+                  <label for="catalog-sort" class="sort-label">Urutkan:</label>
+                  <select id="catalog-sort" class="form-control catalog-sort-select" onchange="Catalog.setSort(this.value)" aria-label="Urutkan Produk">
+                    <option value="newest">Terbaru</option>
+                    <option value="sold_desc">Terlaris</option>
+                    <option value="rating_desc">Ulasan Tertinggi</option>
+                    <option value="price_asc">Harga Terendah</option>
+                    <option value="price_desc">Harga Tertinggi</option>
+                    <option value="name_asc">Nama A - Z</option>
+                  </select>
+                  <div class="showcase-carousel-arrows" aria-label="Geser produk">
+                    <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateProductCarousel(-1)" title="Produk sebelumnya" aria-label="Geser produk ke kiri">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateProductCarousel(1)" title="Produk berikutnya" aria-label="Geser produk ke kanan">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dynamic Category Pills Holder for Script Sync -->
+              <div id="catalog-category-pills" style="display:none;"></div>
+              <div id="catalog-quick-filters" style="display:none;"></div>
+
+              <!-- Category Product Carousel / Horizontal Shelf (Sole Catalog Product Section) -->
+              <div id="category-carousel-section" class="category-carousel-section" style="margin-bottom:0;">
+                <div class="category-carousel-header-art">
+                  <span class="category-art-title" id="category-carousel-art-title">Semua Pilihan</span>
+                </div>
+                <div class="category-carousel-track" id="category-carousel-track">
+                  <!-- Dynamically populated carousel items -->
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+    <!-- ==========================================================
+         VIEW 2: Single-Vendor Checkout (Symmetrical & Clean)
+         ========================================================== -->
+    <section id="view-checkout" class="view-container" style="display:none; padding: 20px 0 60px;">
+      <div class="checkout-view-wrapper">
+        <div id="checkout-container"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         VIEW 3: Buyer Order List
+         ========================================================== -->
+    <section id="view-orders" class="view-container" style="display:none; padding: var(--space-8) 0;">
+      <div class="container" style="max-width: 880px;">
+        <div style="margin-bottom: 24px;">
+          <h2 style="font-size:26px;">Riwayat Pesanan Saya</h2>
+          <p style="font-size:13px; color:var(--color-muted);">Pantau status pembayaran manual, pengiriman barang, dan berikan ulasan.</p>
+        </div>
+        <div id="orders-list-container"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         VIEW 4: Order Detail, Timeline & Payment Proof
+         ========================================================== -->
+    <section id="view-order_detail" class="view-container" style="display:none; padding: var(--space-8) 0;">
+      <div class="container" style="max-width: 960px;">
+        <div id="order-detail-container"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         VIEW 5: Wishlist / Favorites
+         ========================================================== -->
+    <section id="view-favorites" class="view-container" style="display:none; padding: 28px 0 60px;">
+      <div class="container">
+        <div style="margin-bottom: 24px;">
+          <h2 style="font-size:26px; color:var(--color-ink-brand, #1E3A8A);">Barang Favorit Saya</h2>
+          <p style="font-size:13px; color:var(--color-muted);">Daftar barang preloved yang telah Anda simpan.</p>
+        </div>
+        <div id="favorites-grid" class="product-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         VIEW 6: Explore Page (Categories & Horizontal Carousels - Image 4, 5, 6, 7)
+         ========================================================== -->
+    <section id="view-explore" class="view-container" style="display:none; padding: 20px 0 80px;">
+      <div class="container" id="explore-view-container">
+        <!-- Rendered dynamically by Catalog.renderExploreView() -->
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         VIEW 7: Deals Page (Image 8)
+         ========================================================== -->
+    <section id="view-deals" class="view-container" style="display:none; padding: 20px 0 80px;">
+      <div class="container" id="deals-view-container">
+        <!-- Rendered dynamically by Catalog.renderDealsView() -->
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         VIEW 8: Operational Platform Admin
+         ========================================================== -->
+    <section id="view-admin" class="view-container" style="display:none;"></section>
+
+  </main>
+
+  <!-- ============================================================
+       Five Mart Footer (Ink Brand #1E3A8A, Accent #FACC15, Primary Line #BFDBFE)
+       ============================================================ -->
+  <footer class="shop-clean-footer no-print">
+    <div class="container" style="display:flex; flex-direction:column; gap:20px;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px;">
+        <div style="display:flex; align-items:flex-start; gap:12px;">
+          <span style="width:42px; height:42px; border-radius:12px; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; padding:4px; margin-top:2px; flex-shrink:0; box-shadow:0 4px 12px rgba(17,24,39,0.18);">
+            <img src="assets/images/favicon.svg" alt="Prelovedia" width="34" height="34">
+          </span>
+          <div>
+            <span style="font-family:var(--font-display); font-size:23px; font-weight:800; color:#FFFFFF; letter-spacing:-0.03em; text-transform:lowercase; line-height:1;">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:1px; left:50%; transform:translateX(-50%); width:5.5px; height:5.5px; border-radius:50%; background:#FACC15;"></span></span>a</span>
+            <p style="font-size:13px; color:#BFDBFE; margin-top:4px; max-width:540px; line-height:1.5;">
+              Marketplace Preloved Multi-Vendor dengan kurasi kondisi transparan dan sistem pembukuan terpisah.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom-bar">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span style="font-weight:600; color:#FACC15;">1-Klik Masuk Demo:</span>
+          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('raka@shopme.test')" title="Masuk sebagai Raka (Pembeli 1)">Raka</button>
+          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('siti@shopme.test')" title="Masuk sebagai Siti (Pembeli 2)">Siti</button>
+          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('dimas@shopme.test')" title="Masuk sebagai Dimas (Pembeli 3)">Dimas</button>
+          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('dina@shopme.test')" title="Masuk sebagai Dina (Vendor 1 - Fashion)">Dina</button>
+          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('budi@shopme.test')" title="Masuk sebagai Budi (Vendor 2 - Audio)">Budi</button>
+          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('anita@shopme.test')" title="Masuk sebagai Anita (Vendor 3 - Sepatu & Jam)">Anita</button>
+          <button type="button" class="btn-demo-chip footer-demo-chip" onclick="App.quickLogin('admin@shopme.test')" title="Masuk sebagai Admin Platform">Admin</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button type="button" class="footer-action-link" onclick="App.resetDemoData()" title="Muat ulang dataset demo lengkap (14 produk, pesanan & pembukuan)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px; vertical-align:middle; margin-right:4px;" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>Muat Ulang Data Demo
+          </button>
+          <span style="color:#BFDBFE;">HTML5, CSS &amp; JS Murni</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating Bottom Search Bar (Visible on Explore & Deals) -->
+  <div id="floating-bottom-omnibox-wrap" class="floating-bottom-omnibox-wrap" style="display:none;">
+    <form class="floating-bottom-omnibox" role="search" onsubmit="Catalog.submitSearch(document.getElementById('floating-search-input').value); return false;">
+      <input type="text" id="floating-search-input" placeholder="Cari barang atau toko..." oninput="Catalog.syncSearchInputs(this.value)" autocomplete="off" aria-label="Cari barang">
+      <button type="button" id="floating-search-clear" class="omnibox-clear-btn" onclick="Catalog.clearSearch()" aria-label="Hapus pencarian" title="Hapus pencarian" style="display:none;">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <button type="submit" class="omnibox-submit-btn" aria-label="Cari produk" title="Cari produk">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      </button>
+    </form>
+  </div>
+
+    </div> <!-- Close .shop-main-layout -->
+  </div> <!-- Close .shop-page-wrapper -->
+
+  <!-- ============================================================
+       MODAL DIALOGS
+       ============================================================ -->
+
+  <!-- Modal: User Profile & Workspace Hub (Image 5 Feedback) -->
+  <div id="modal-user-profile" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Akun Pengguna</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-user-profile')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-user-profile-body">
+        <!-- Rendered dynamically by App.renderUserProfileModal() -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Login -->
+  <div id="modal-login" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Masuk ke Akun Prelovedia</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-login')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Panel Mode Demo: One-Click Login -->
+        <div class="demo-login-panel">
+          <div class="demo-login-header">
+            <span class="demo-login-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              Mode Demo: Masuk 1-Klik
+            </span>
+            <span class="badge badge-forest" style="font-size: 10px; font-weight:700;">Instan</span>
+          </div>
+
+          <!-- Pembeli Group -->
+          <div class="demo-role-group">
+            <span class="demo-role-label">Akun Pembeli (Katalog &amp; Pesanan)</span>
+            <div class="demo-btn-grid">
+              <button type="button" class="btn-demo-card" onclick="App.quickLogin('raka@shopme.test')" title="Masuk sebagai Raka Pratama (Pembeli 1)">
+                <span class="btn-demo-card-title">Raka Pratama</span>
+                <span class="btn-demo-card-desc">raka@shopme.test</span>
+              </button>
+              <button type="button" class="btn-demo-card" onclick="App.quickLogin('siti@shopme.test')" title="Masuk sebagai Siti Rahma (Pembeli 2)">
+                <span class="btn-demo-card-title">Siti Rahma</span>
+                <span class="btn-demo-card-desc">siti@shopme.test</span>
+              </button>
+              <button type="button" class="btn-demo-card" onclick="App.quickLogin('dimas@shopme.test')" title="Masuk sebagai Dimas Aditya (Pembeli 3)">
+                <span class="btn-demo-card-title">Dimas Aditya</span>
+                <span class="btn-demo-card-desc">dimas@shopme.test</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Penjual Group -->
+          <div class="demo-role-group" style="margin-top:8px;">
+            <span class="demo-role-label">Akun Penjual (CMS &amp; ME)</span>
+            <div class="demo-btn-grid">
+              <button type="button" class="btn-demo-card" onclick="App.quickLogin('dina@shopme.test')" title="Masuk sebagai Dina Kartika (Dina Vintage Wardrobe)">
+                <span class="btn-demo-card-title">Dina Kartika</span>
+                <span class="btn-demo-card-desc">Dina Vintage Wardrobe</span>
+              </button>
+              <button type="button" class="btn-demo-card" onclick="App.quickLogin('budi@shopme.test')" title="Masuk sebagai Budi Santoso (Retro Budi Corner)">
+                <span class="btn-demo-card-title">Budi Santoso</span>
+                <span class="btn-demo-card-desc">Retro Budi Corner</span>
+              </button>
+              <button type="button" class="btn-demo-card" onclick="App.quickLogin('anita@shopme.test')" title="Masuk sebagai Anita Wijaya (Langkah Klasik &amp; Co.)">
+                <span class="btn-demo-card-title">Anita Wijaya</span>
+                <span class="btn-demo-card-desc">Langkah Klasik &amp; Co.</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Admin Group -->
+          <div class="demo-role-group" style="margin-top:8px;">
+            <span class="demo-role-label">Administrator Platform</span>
+            <button type="button" class="btn-demo-card" onclick="App.quickLogin('admin@shopme.test')" title="Masuk sebagai Admin Platform" style="width:100%;">
+              <span class="btn-demo-card-title">Administrator Platform</span>
+              <span class="btn-demo-card-desc">admin@shopme.test • Manajemen Komisi &amp; Verifikasi</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="demo-divider">atau masuk manual dengan email</div>
+
+        <form id="form-login" onsubmit="event.preventDefault(); App.login(document.getElementById('login-email').value, document.getElementById('login-password').value);">
+          <div class="form-group">
+            <label class="form-label" for="login-email">Email Terdaftar</label>
+            <input type="email" id="login-email" class="form-control" placeholder="Email" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="login-password">Kata Sandi</label>
+            <input type="password" id="login-password" class="form-control" placeholder="Kata sandi" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:16px;">Masuk &rarr;</button>
+        </form>
+        <div style="margin-top:16px; text-align:center; font-size:13px; color:var(--color-muted);">
+          Belum punya akun? <a href="register.html">Daftar Akun Baru</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Register -->
+  <div id="modal-register" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Buat Akun Prelovedia</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-register')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-register" onsubmit="event.preventDefault(); App.register({
+          name: document.getElementById('reg-name').value,
+          email: document.getElementById('reg-email').value,
+          password: document.getElementById('reg-password').value,
+          role: document.getElementById('reg-role').value,
+          store_name: document.getElementById('reg-store-name').value,
+          whatsapp_number: document.getElementById('reg-whatsapp').value,
+          description: document.getElementById('reg-desc').value
+        });">
+          <div class="form-group">
+            <label class="form-label" for="reg-name">Nama Lengkap *</label>
+            <input type="text" id="reg-name" class="form-control" placeholder="Nama lengkap" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-email">Alamat Email *</label>
+            <input type="email" id="reg-email" class="form-control" placeholder="Email" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-password">Kata Sandi (Minimal 6 Karakter) *</label>
+            <input type="password" id="reg-password" class="form-control" minlength="6" placeholder="Kata sandi" required autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-role">Tipe Akun</label>
+            <select id="reg-role" class="form-control" onchange="document.getElementById('vendor-fields-wrap').style.display = (this.value === 'vendor') ? 'block' : 'none';">
+              <option value="buyer">Pembeli (Belanja Barang Preloved)</option>
+              <option value="vendor">Penjual (Buka Toko &amp; Pakai ME)</option>
+            </select>
+          </div>
+
+          <!-- Vendor Store Fields -->
+          <div id="vendor-fields-wrap" style="display:none; padding:12px; background:var(--color-paper); border-radius:8px; margin-bottom:16px;">
+            <div class="form-group">
+              <label class="form-label" for="reg-store-name">Nama Toko Preloved *</label>
+              <input type="text" id="reg-store-name" class="form-control" placeholder="Nama toko">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reg-whatsapp">Nomor WhatsApp Toko</label>
+              <input type="text" id="reg-whatsapp" class="form-control" placeholder="Nomor WhatsApp">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reg-desc">Deskripsi Toko</label>
+              <textarea id="reg-desc" class="form-control" placeholder="Deskripsi toko..."></textarea>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:16px;">Daftar Akun &rarr;</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Product Detail -->
+  <div id="modal-product-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-lg">
+      <div class="modal-header">
+        <h3 id="detail-title" class="modal-title">Rincian Barang</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-product-detail')" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="detail-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Ajukan Retur Barang -->
+  <div id="modal-return-request" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Pengajuan Retur / Komplain Barang</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-return-request')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-return-request" onsubmit="Order.submitReturn(event)">
+          <input type="hidden" id="return-order-id" value="">
+          <p style="font-size:13px; color:var(--color-muted); margin-bottom:16px;">
+            Pengajuan retur memerlukan peninjauan dan persetujuan dari penjual toko. Mohon berikan informasi kendala barang secara jujur dan jelas.
+          </p>
+          <div class="form-group">
+            <label class="form-label" for="return-reason">Alasan Pengajuan Retur *</label>
+            <select id="return-reason" class="form-control" required>
+              <option value="">-- Pilih Alasan Retur --</option>
+              <option value="Barang rusak / cacat fisik saat diterima">Barang rusak / cacat fisik saat diterima</option>
+              <option value="Barang tidak sesuai deskripsi foto">Barang tidak sesuai deskripsi foto</option>
+              <option value="Salah kirim barang / varian berbeda">Salah kirim barang / varian berbeda</option>
+              <option value="Barang tidak berfungsi sebagaimana mestinya">Barang tidak berfungsi sebagaimana mestinya</option>
+              <option value="Kelengkapan barang kurang / hilang">Kelengkapan barang kurang / hilang</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="return-notes">Penjelasan Detail Kendala *</label>
+            <textarea id="return-notes" class="form-control" rows="3" placeholder="Jelaskan kendala barang..." required></textarea>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:20px;">
+            <button type="button" class="btn btn-secondary" onclick="App.closeModal('modal-return-request')">Batal</button>
+            <button type="submit" class="btn btn-primary" style="background:var(--color-danger); border-color:var(--color-danger);">Kirim Pengajuan Retur</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message Notification Outlet -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Frontend Javascript Modules (Pure HTML, CSS, JS + LocalStorage DB) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/env.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/supabase-api.js"></script>
+  <script src="assets/js/db.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/catalog.js"></script>
+  <script src="assets/js/order.js"></script>
+  <script src="assets/js/admin.js"></script>
+
+  <script>
+    // Initialize application when DOM is ready
+    document.addEventListener('DOMContentLoaded', () => {
+      App.init();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+/**
+ * Prelovedia Supabase API Router
+ * Translates legacy api/*.php?action=... calls into Supabase PostgreSQL RPC calls
+ * and Supabase Storage uploads, keeping UI contracts intact.
+ */
+(function (global) {
+  'use strict';
+
+  function isEnabled() {
+    return Boolean(global.SupabaseBridge && global.SupabaseBridge.isConfigured());
+  }
+
+  function parseEndpoint(endpoint, data) {
+    const parts = String(endpoint || '').split('?');
+    const urlPath = parts[0] || '';
+    const params = new URLSearchParams(parts[1] || '');
+    const paramsObj = {};
+    for (const [k, v] of params.entries()) {
+      paramsObj[k] = v;
+    }
+    const action = params.get('action') || (data && data.action) || '';
+    return { urlPath, params, paramsObj, action };
+  }
+
+  async function handleRequest(endpoint, method = 'GET', data = null) {
+    const bridge = global.SupabaseBridge;
+    const token = bridge.getToken();
+    const { urlPath, paramsObj, action } = parseEndpoint(endpoint, data);
+    const payload = data ? { ...data } : {};
+
+    // 1. Auth API
+    if (urlPath.includes('auth.php')) {
+      if (action === 'me' && !token) {
+        return { success: true, user: null };
+      }
+      const res = await bridge.rpc('rpc_auth_action', {
+        p_action: action,
+        p_token: token,
+        p_payload: payload
+      });
+      if ((action === 'login' || action === 'register') && res && res.token) {
+        bridge.setToken(res.token);
+      } else if (action === 'logout') {
+        bridge.clearToken();
+      }
+      return res;
+    }
+
+    // 2. Products API
+    if (urlPath.includes('products.php')) {
+      if (action === 'upload_cropped_image') {
+        const uploadedUrl = await bridge.uploadMedia(
+          'product-images',
+          payload.image_data || payload.file,
+          'cropped'
+        );
+        return { success: true, image_path: uploadedUrl || 'assets/images/denim-jacket.svg' };
+      }
+
+      if (action === 'save' && Array.isArray(payload.images) && payload.images.length) {
+        const uploadedImages = [];
+        for (const img of payload.images) {
+          if (typeof img === 'string' && img.startsWith('data:')) {
+            const pubUrl = await bridge.uploadMedia('product-images', img, 'items');
+            uploadedImages.push(pubUrl || img);
+          } else {
+            uploadedImages.push(img);
+          }
+        }
+        payload.images = uploadedImages;
+      }
+
+      return await bridge.rpc('rpc_catalog_action', {
+        p_action: `products:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    // 3. Banners API
+    if (urlPath.includes('banners.php')) {
+      if (action === 'save' && typeof payload.image_url === 'string' && payload.image_url.startsWith('data:')) {
+        payload.image_url = await bridge.uploadMedia('cms-banners', payload.image_url, 'banners');
+      }
+      return await bridge.rpc('rpc_catalog_action', {
+        p_action: `banners:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    // 4. Favorites & Notifications
+    if (urlPath.includes('favorites.php')) {
+      if (action === 'list' && !token) {
+        return { success: true, favorites: [] };
+      }
+      return await bridge.rpc('rpc_catalog_action', {
+        p_action: `favorites:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    if (urlPath.includes('notifications.php')) {
+      if (action === 'list' && !token) {
+        return { success: true, notifications: [], unread_count: 0 };
+      }
+      return await bridge.rpc('rpc_catalog_action', {
+        p_action: `notifications:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    // 5. Orders, Payments & Reviews
+    if (urlPath.includes('orders.php')) {
+      return await bridge.rpc('rpc_orders_action', {
+        p_action: `orders:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    if (urlPath.includes('payments.php')) {
+      if (action === 'submit_proof') {
+        const rawProof = payload.proof_path || payload.proof;
+        if (typeof rawProof === 'string' && rawProof.startsWith('data:')) {
+          const uploadedProof = await bridge.uploadMedia('payment-proofs', rawProof, 'proofs');
+          payload.proof_path = uploadedProof || rawProof;
+        }
+      }
+      return await bridge.rpc('rpc_orders_action', {
+        p_action: `payments:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    if (urlPath.includes('reviews.php')) {
+      return await bridge.rpc('rpc_orders_action', {
+        p_action: `reviews:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    // 6. Vendor & Inventory
+    if (urlPath.includes('vendor.php')) {
+      if (action === 'save_payment_method') {
+        const rawQr = payload.qr_image_path || payload.qr_image;
+        if (typeof rawQr === 'string' && rawQr.startsWith('data:')) {
+          const uploadedQr = await bridge.uploadMedia('vendor-qris', rawQr, 'qris');
+          payload.qr_image_path = uploadedQr || rawQr;
+        }
+      }
+      return await bridge.rpc('rpc_vendor_inventory_action', {
+        p_action: `vendor:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    if (urlPath.includes('inventory.php')) {
+      return await bridge.rpc('rpc_vendor_inventory_action', {
+        p_action: `inventory:${action}`,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    // 7. Accounting SAK EMKM
+    if (urlPath.includes('accounting.php')) {
+      return await bridge.rpc('rpc_accounting_action', {
+        p_action: action,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
+    // 8. Admin Operations
+    if (urlPath.includes('admin.php')) {
+      if (action === 'update_login_image' && typeof payload.login_showcase_image === 'string' && payload.login_showcase_image.startsWith('data:')) {
+        payload.login_showcase_image = await bridge.uploadMedia('cms-banners', payload.login_showcase_image, 'showcase');
+      }
+      return await bridge.rpc('rpc_admin_action', {
+        p_action: action,
+        p_token: token,
+        p_payload: payload
+      });
+    }
+
+    throw new Error(`Endpoint API tidak dikenal: ${endpoint}`);
+  }
+
+  global.SupabaseAPI = {
+    isEnabled,
+    handleRequest
+  };
+})(window);

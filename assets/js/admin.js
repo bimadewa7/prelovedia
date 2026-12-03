@@ -1,0 +1,544 @@
+/**
+ * Marketplace Operational Admin Script
+ * Platform Metrics, Vendor Management, Commission Settings
+ */
+
+const Admin = {
+  async init() {
+    if (!App.currentUser || App.currentUser.role !== 'admin') {
+      App.toast('Akses ditolak. Halaman ini khusus untuk administrator operasional.', 'error');
+      App.navigate('catalog');
+      return;
+    }
+
+    await this.loadDashboard();
+  },
+
+  async loadDashboard() {
+    const pane = document.getElementById('view-admin');
+    if (!pane) return;
+
+    pane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat dashboard operasional admin...</div>';
+
+    try {
+      const [ovRes, venRes, banRes] = await Promise.all([
+        App.api('api/admin.php?action=overview'),
+        App.api('api/admin.php?action=vendors'),
+        App.api('api/banners.php?action=list')
+      ]);
+
+      const kpi = ovRes.kpi;
+      const vendors = venRes.vendors || [];
+      const banners = banRes.banners || [];
+
+      pane.innerHTML = `
+        <div class="container" style="padding-top:24px; padding-bottom:48px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+            <div>
+              <span class="badge badge-warning" style="font-size:12px;">Hak Akses: Administrator</span>
+              <h2 style="font-size:26px; color:var(--color-ink); margin-top:4px;">Dashboard Operasional Marketplace</h2>
+              <div style="font-size:13px; color:var(--color-muted);">Pengelolaan akun platform, status vendor, dan pengaturan komisi transaksi.</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="App.navigate('catalog')">&larr; Kembali ke Katalog Publik</button>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Total Pembeli Terdaftar</div>
+              <div class="kpi-value">${kpi.total_buyers}</div>
+              <div class="kpi-sub">Pengguna aktif</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Toko / Penjual</div>
+              <div class="kpi-value">${kpi.total_vendors}</div>
+              <div class="kpi-sub">UMKM terdaftar</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Barang Preloved Aktif</div>
+              <div class="kpi-value">${kpi.active_products}</div>
+              <div class="kpi-sub">Tayang di katalog</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Komisi Platform Terkumpul</div>
+              <div class="kpi-value" style="color:var(--color-clay);">${App.formatRupiah(kpi.total_commission)}</div>
+              <div class="kpi-sub">Dari total GMV ${App.formatRupiah(kpi.total_gmv)}</div>
+            </div>
+          </div>
+
+          <!-- Commission Rate & Order Policies Config Cards -->
+          <div class="input-row input-row-2" style="margin-bottom:32px;">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Pengaturan Tarif Komisi Marketplace</h3>
+              </div>
+              <div class="card-body">
+                <form onsubmit="Admin.updateCommission(event)" style="display:flex; align-items:center; gap:16px;">
+                  <div style="flex:1;">
+                    <label class="form-label" for="adm-commission">Persentase Komisi (%)</label>
+                    <input type="number" id="adm-commission" class="form-control" value="${kpi.commission_rate}" min="0" max="50" step="0.5" required>
+                  </div>
+                  <div style="align-self:flex-end;">
+                    <button type="submit" class="btn btn-primary">Simpan Tarif</button>
+                  </div>
+                </form>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:8px;">
+                  Perubahan tarif komisi hanya berlaku untuk pesanan baru dan tidak mengubah riwayat snapshot pesanan terdahulu.
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Batas Waktu Otomatisasi &amp; Garansi Retur</h3>
+              </div>
+              <div class="card-body">
+                <form onsubmit="Admin.updateOrderRules(event)">
+                  <div style="display:flex; gap:12px; margin-bottom:12px;">
+                    <div style="flex:1;">
+                      <label class="form-label" for="adm-auto-complete-days" style="font-size:12px;">Otomatis Selesai (Hari)</label>
+                      <input type="number" id="adm-auto-complete-days" class="form-control" value="${kpi.auto_complete_days || 2}" min="1" max="14" required>
+                      <span style="font-size:11px; color:var(--color-muted);">Sejak kurir mengirim barang</span>
+                    </div>
+                    <div style="flex:1;">
+                      <label class="form-label" for="adm-return-days" style="font-size:12px;">Masa Retur (Hari)</label>
+                      <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
+                      <span style="font-size:11px; color:var(--color-muted);">Masa garansi setelah pesanan selesai</span>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">Simpan Aturan Pesanan &rarr;</button>
+                </form>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:8px;">
+                  Pesanan berstatus dikirim akan otomatis selesai dalam kurun waktu yang ditentukan jika pembeli tidak mengonfirmasi manual.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Login Showcase Image Configuration (login.html) -->
+          <div class="card" style="margin-bottom:32px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Pengaturan Foto Showcase Halaman Login (login.html)</h3>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Atur gambar kurasi yang tampil di sisi kiri halaman masuk mandiri login.html.</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <form onsubmit="Admin.updateLoginShowcase(event)" style="display:flex; flex-wrap:wrap; gap:20px; align-items:center;">
+                <div style="width:100px; height:100px; border-radius:18px; overflow:hidden; border:1px solid #E5E7EB; flex-shrink:0; background:#EFF6FF; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                  <img id="adm-login-preview" src="${App.escapeHtml(!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'assets/images/login-mascot-1.jpg' : kpi.login_showcase_image)}" alt="Preview Login Showcase" style="width:100%; height:100%; object-fit:cover;">
+                </div>
+                <div style="flex:1; min-width:260px;">
+                  <label class="form-label" for="adm-login-img-file" style="font-size:12px;">Upload Foto Showcase Login (Kualitas HD Asli Tanpa Kompresi &le; 2,2 MB)</label>
+                  <input type="hidden" id="adm-login-img-data" value="${App.escapeHtml(kpi.login_showcase_image || 'mascot:rotate')}">
+                  <input type="file" id="adm-login-img-file" accept="image/*" style="display:none;" onchange="Admin.handleLoginImageUpload(this)">
+                  <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('adm-login-img-file')?.click()" style="display:inline-flex; align-items:center; gap:6px;">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                      <span>Upload Foto dari Perangkat</span>
+                    </button>
+                    <span id="adm-login-file-name" style="font-size:12px; color:var(--color-muted);">${!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'Rotasi otomatis 3 maskot Prelovedia aktif' : 'Foto kustom aktif saat ini digunakan (JPG/PNG/WEBP)'}</span>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                    <span style="font-size:11px; color:var(--color-muted);">Atau Pilih Preset Maskot:</span>
+                    <button type="button" class="btn-demo-chip" style="font-size:11px; padding:2px 8px;" onclick="Admin.setLoginPreset('mascot:rotate', 'Rotasi Otomatis 3 Maskot')">Rotasi 3 Maskot</button>
+                    <button type="button" class="btn-demo-chip" style="font-size:11px; padding:2px 8px;" onclick="Admin.setLoginPreset('assets/images/login-mascot-1.jpg', 'Maskot Belanja')">Maskot Belanja</button>
+                    <button type="button" class="btn-demo-chip" style="font-size:11px; padding:2px 8px;" onclick="Admin.setLoginPreset('assets/images/login-mascot-2.jpg', 'Maskot Paket')">Maskot Paket</button>
+                    <button type="button" class="btn-demo-chip" style="font-size:11px; padding:2px 8px;" onclick="Admin.setLoginPreset('assets/images/login-mascot-3.jpg', 'Maskot Jempol')">Maskot Jempol</button>
+                  </div>
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-primary" style="padding:10px 20px;">Simpan Foto Login</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Promotional Banners CMS Management (Image 2 Requirement) -->
+          <div class="card" style="margin-bottom:32px;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <h3 class="card-title">Manajemen Banner Promosi &amp; Diskon Beranda</h3>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Atur banner kurasi, promo diskon, dan kampanye produk yang tampil di hero beranda Prelovedia.</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="Admin.showBannerForm()">+ Tambah Banner Baru</button>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr>
+                    <th style="width:100px;">Gambar</th>
+                    <th>Judul &amp; Deskripsi Promo</th>
+                    <th>Penempatan</th>
+                    <th>Tombol CTA</th>
+                    <th>Target Aksi</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${banners.map(b => `
+                    <tr>
+                      <td>
+                        <img src="${App.escapeHtml(b.image_url)}" alt="Banner" style="width:80px; height:45px; object-fit:cover; border-radius:6px; border:1px solid #E5E7EB;">
+                      </td>
+                      <td>
+                        <strong>${App.escapeHtml(b.title)}</strong>
+                        <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(b.subtitle)}</div>
+                      </td>
+                      <td>
+                        <span class="badge ${b.placement === 'deals' ? 'badge-forest' : 'badge-secondary'}">
+                          ${b.placement === 'deals' ? 'Halaman Deals' : 'Beranda (Home)'}
+                        </span>
+                      </td>
+                      <td><span class="badge badge-secondary">${App.escapeHtml(b.cta_text || 'Explore')}</span></td>
+                      <td><code>${App.escapeHtml(b.target_action || 'category:Pakaian')}</code></td>
+                      <td>
+                        <span class="badge ${b.is_active ? 'badge-success' : 'badge-muted'}">
+                          ${b.is_active ? 'Tayang' : 'Nonaktif'}
+                        </span>
+                      </td>
+                      <td style="text-align:right;">
+                        <button class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})" style="padding:4px 8px; font-size:11px;">
+                          ${b.is_active ? 'Sembunyikan' : 'Aktifkan'}
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})" style="padding:4px 8px; font-size:11px; margin-left:4px;">
+                          Hapus
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+
+              <!-- Collapsible Add/Edit Banner Form -->
+              <div id="admin-banner-form-wrap" style="display:none; padding:20px; background:#F8FAFC; border-top:1px solid #E2E8F0;">
+                <h4 style="font-size:15px; font-weight:700; margin-bottom:12px;">Tambah / Edit Banner Promosi</h4>
+                <form onsubmit="Admin.saveBanner(event)">
+                  <div class="input-row input-row-2" style="margin-bottom:12px;">
+                    <div>
+                      <label class="form-label" for="ban-title" style="font-size:12px;">Judul Banner *</label>
+                      <input type="text" id="ban-title" class="form-control" placeholder="Contoh: The Vintage & Preloved Edit" required style="font-size:13px;">
+                    </div>
+                    <div>
+                      <label class="form-label" for="ban-cta" style="font-size:12px;">Teks Tombol Aksi (CTA) *</label>
+                      <input type="text" id="ban-cta" class="form-control" placeholder="Contoh: Jelajahi Koleksi" required style="font-size:13px;">
+                    </div>
+                  </div>
+                  <div class="form-group" style="margin-bottom:12px;">
+                    <label class="form-label" for="ban-sub" style="font-size:12px;">Deskripsi Singkat *</label>
+                    <input type="text" id="ban-sub" class="form-control" placeholder="Deskripsi kampanye promo atau kurasi..." required style="font-size:13px;">
+                  </div>
+                  <div class="input-row input-row-3" style="margin-bottom:16px;">
+                    <div>
+                      <label class="form-label" for="ban-img-file" style="font-size:12px;">Upload Foto Banner *</label>
+                      <input type="hidden" id="ban-img-data" value="">
+                      <input type="file" id="ban-img-file" accept="image/*" style="display:none;" onchange="Admin.handleBannerImageUpload(this)">
+                      <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px dashed #BFDBFE; border-radius:10px; background:#EFF6FF;">
+                        <div style="width:68px; height:40px; border-radius:6px; background:#FFFFFF; border:1px solid #E5E7EB; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                          <img id="ban-img-preview" src="" alt="Preview Banner" style="display:none; width:100%; height:100%; object-fit:cover;">
+                          <svg id="ban-img-placeholder" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                        </div>
+                        <div style="flex:1; min-width:0;">
+                          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ban-img-file')?.click()" style="font-size:11px; padding:5px 10px;">Pilih Foto</button>
+                          <div id="ban-img-file-name" style="font-size:11px; color:var(--color-muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Belum ada foto dipilih</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <label class="form-label" for="ban-placement" style="font-size:12px;">Penempatan Banner *</label>
+                      <select id="ban-placement" class="form-control" style="font-size:13px;">
+                        <option value="home">Beranda (Home Hero)</option>
+                        <option value="deals">Halaman Penawaran (Deals Hero)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="form-label" for="ban-action" style="font-size:12px;">Target Aksi Saat Diklik *</label>
+                      <select id="ban-action" class="form-control" style="font-size:13px;">
+                        <option value="category:Pakaian">Kategori: Pakaian Vintage</option>
+                        <option value="category:Tas & Aksesori">Kategori: Tas &amp; Aksesori</option>
+                        <option value="category:Elektronik & Gadget">Kategori: Audio &amp; Kamera</option>
+                        <option value="category:Sepatu">Kategori: Sepatu &amp; Boots</option>
+                        <option value="category:Hobi & Koleksi">Kategori: Hobi &amp; Koleksi</option>
+                        <option value="deals">Halaman Promo Diskon</option>
+                        <option value="explore">Halaman Explore</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.hideBannerForm()">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Simpan Banner &rarr;</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Vendor Oversight Table -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Manajemen Operasional Toko (Vendor)</h3>
+            </div>
+            <div class="card-body" style="padding:0;">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr>
+                    <th>Nama Toko &amp; Pemilik</th>
+                    <th>WhatsApp</th>
+                    <th class="number-cell">Jumlah Barang</th>
+                    <th class="number-cell">Total Pesanan</th>
+                    <th>Status Toko</th>
+                    <th style="text-align:right;">Aksi Operasional</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${vendors.map(v => `
+                    <tr>
+                      <td>
+                        <strong>${App.escapeHtml(v.store_name)}</strong>
+                        <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(v.owner_name)} (${App.escapeHtml(v.owner_email)})</div>
+                      </td>
+                      <td>${App.escapeHtml(v.whatsapp_number || '-')}</td>
+                      <td class="number-cell">${v.total_products} produk</td>
+                      <td class="number-cell">${v.total_orders} order</td>
+                      <td>
+                        <span class="badge ${v.status === 'aktif' ? 'badge-success' : (v.status === 'ditangguhkan' ? 'badge-danger' : 'badge-warning')}">
+                          ${v.status}
+                        </span>
+                      </td>
+                      <td style="text-align:right;">
+                        ${v.status === 'ditangguhkan' ? `
+                          <button class="btn btn-primary btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'aktif')">Aktifkan Kembali</button>
+                        ` : `
+                          <button class="btn btn-danger btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'ditangguhkan')">Tangguhkan Toko</button>
+                        `}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Privacy Boundary Note -->
+          <div style="margin-top:24px; padding:16px; background:#FAF6F2; border:1px solid #E9DFC9; border-radius:8px; font-size:13px; color:var(--color-ink);">
+            <strong>Kebijakan Isolasi Data Finansial (Privacy Gate):</strong> Sesuai arsitektur Prelovedia &amp; ME, administrator platform bertugas menjaga operasional marketplace dan komisi, namun secara tegas dibatasi di level backend dari akses buku besar, jurnal, dan laporan keuangan privat milik vendor.
+          </div>
+        </div>
+      `;
+
+    } catch (err) {
+      pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat dashboard admin: ${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
+  async updateCommission(e) {
+    e.preventDefault();
+    const val = parseFloat(document.getElementById('adm-commission').value);
+
+    try {
+      const res = await App.api('api/admin.php?action=update_commission', 'POST', {
+        commission_value: val
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async updateOrderRules(e) {
+    e.preventDefault();
+    const autoDays = parseInt(document.getElementById('adm-auto-complete-days').value) || 2;
+    const returnDays = parseInt(document.getElementById('adm-return-days').value) || 2;
+
+    try {
+      const res = await App.api('api/admin.php?action=update_order_rules', 'POST', {
+        auto_complete_days: autoDays,
+        return_window_days: returnDays
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async setVendorStatus(vendorId, newStatus) {
+    if (!confirm(`Ubah status toko ini menjadi "${newStatus}"?`)) return;
+
+    try {
+      const res = await App.api('api/admin.php?action=update_vendor_status', 'POST', {
+        vendor_id: vendorId,
+        status: newStatus
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async handleLoginImageUpload(input) {
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+    try {
+      const dataUrl = await App.compressImageFile(file, {
+        keepOriginalBelowBytes: 2.2 * 1024 * 1024,
+        maxSizeBytes: 15 * 1024 * 1024,
+        maxWidth: 2048,
+        maxHeight: 2400,
+        quality: 0.94,
+        mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+      });
+      const hidden = document.getElementById('adm-login-img-data');
+      const preview = document.getElementById('adm-login-preview');
+      const nameLabel = document.getElementById('adm-login-file-name');
+      if (hidden) hidden.value = dataUrl;
+      if (preview) preview.src = dataUrl;
+      const isLossless = file.size <= 2.2 * 1024 * 1024;
+      if (nameLabel) nameLabel.textContent = `File HD siap disimpan${isLossless ? ' (tanpa kompresi)' : ''}: ${file.name}`;
+    } catch (err) {
+      App.toast(err.message, 'error');
+      input.value = '';
+    }
+  },
+
+  setLoginPreset(url, label) {
+    const hidden = document.getElementById('adm-login-img-data');
+    const preview = document.getElementById('adm-login-preview');
+    const fileInput = document.getElementById('adm-login-img-file');
+    const nameLabel = document.getElementById('adm-login-file-name');
+    if (hidden) hidden.value = url;
+    if (preview) preview.src = (url === 'mascot:rotate') ? 'assets/images/login-mascot-1.jpg' : url;
+    if (fileInput) fileInput.value = '';
+    if (nameLabel) nameLabel.textContent = label ? `Preset dipilih: ${label}` : 'Preset foto siap disimpan';
+  },
+
+  async updateLoginShowcase(e) {
+    e.preventDefault();
+    const hidden = document.getElementById('adm-login-img-data');
+    const url = hidden ? hidden.value.trim() : '';
+    if (!url) {
+      App.toast('Silakan upload foto showcase atau pilih preset terlebih dahulu.', 'warning');
+      return;
+    }
+
+    try {
+      const res = await App.api('api/admin.php?action=update_login_image', 'POST', {
+        login_showcase_image: url
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  resetBannerImageField() {
+    const dataInput = document.getElementById('ban-img-data');
+    const fileInput = document.getElementById('ban-img-file');
+    const preview = document.getElementById('ban-img-preview');
+    const placeholder = document.getElementById('ban-img-placeholder');
+    const fileName = document.getElementById('ban-img-file-name');
+    if (dataInput) dataInput.value = '';
+    if (fileInput) fileInput.value = '';
+    if (preview) { preview.src = ''; preview.style.display = 'none'; }
+    if (placeholder) placeholder.style.display = 'block';
+    if (fileName) fileName.textContent = 'Belum ada foto dipilih';
+  },
+
+  async handleBannerImageUpload(input) {
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+    try {
+      const dataUrl = await App.compressImageFile(file, {
+        keepOriginalBelowBytes: 1.8 * 1024 * 1024,
+        maxSizeBytes: 15 * 1024 * 1024,
+        maxWidth: 1920,
+        maxHeight: 1080,
+        quality: 0.92,
+        mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+      });
+      const dataInput = document.getElementById('ban-img-data');
+      const preview = document.getElementById('ban-img-preview');
+      const placeholder = document.getElementById('ban-img-placeholder');
+      const fileName = document.getElementById('ban-img-file-name');
+      if (dataInput) dataInput.value = dataUrl;
+      if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
+      if (placeholder) placeholder.style.display = 'none';
+      if (fileName) fileName.textContent = file.name;
+    } catch (err) {
+      App.toast(err.message, 'error');
+      input.value = '';
+    }
+  },
+
+  showBannerForm() {
+    this.resetBannerImageField();
+    const wrap = document.getElementById('admin-banner-form-wrap');
+    if (wrap) {
+      wrap.style.display = 'block';
+      wrap.scrollIntoView({ behavior: 'smooth' });
+    }
+  },
+
+  hideBannerForm() {
+    this.resetBannerImageField();
+    const wrap = document.getElementById('admin-banner-form-wrap');
+    if (wrap) wrap.style.display = 'none';
+  },
+
+  async saveBanner(e) {
+    e.preventDefault();
+    const title = document.getElementById('ban-title').value.trim();
+    const sub = document.getElementById('ban-sub').value.trim();
+    const cta = document.getElementById('ban-cta').value.trim();
+    const img = (document.getElementById('ban-img-data')?.value || '').trim();
+    const placement = document.getElementById('ban-placement').value;
+    const action = document.getElementById('ban-action').value;
+
+    if (!img) {
+      App.toast('Silakan upload foto banner terlebih dahulu.', 'warning');
+      return;
+    }
+
+    try {
+      const res = await App.api('api/banners.php?action=save', 'POST', {
+        title,
+        subtitle: sub,
+        cta_text: cta,
+        image_url: img,
+        placement: placement,
+        target_action: action
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async toggleBanner(id) {
+    try {
+      const res = await App.api('api/banners.php?action=toggle', 'POST', { id });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async deleteBanner(id) {
+    if (!confirm('Hapus banner promosi ini secara permanen?')) return;
+    try {
+      const res = await App.api('api/banners.php?action=delete', 'POST', { id });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  }
+};
+
+window.Admin = Admin;

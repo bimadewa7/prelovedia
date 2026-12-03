@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daftar Akun : Prelovedia</title>
+  <meta name="description" content="Buat akun Pembeli atau Penjual Toko di Prelovedia Marketplace Preloved &amp; Pembukuan UMKM.">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+
+  <!-- Typography: Plus Jakarta Sans + DM Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/marketplace.css">
+
+  <style>
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--color-surface, #FFFFFF);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 900px) {
+      html, body {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+    }
+
+    .standalone-auth-shell {
+      position: relative;
+      width: 100%;
+      max-width: 100vw;
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      display: flex;
+      align-items: stretch;
+      min-height: 100vh;
+    }
+
+    .auth-split-card {
+      display: grid;
+      grid-template-columns: 1fr;
+      align-content: start;
+      width: 100%;
+      gap: 0;
+      min-height: 100vh;
+    }
+
+    @media (min-width: 900px) {
+      .standalone-auth-shell,
+      .auth-split-card {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .auth-split-card {
+        grid-template-columns: 0.92fr 1.08fr;
+        align-content: stretch;
+      }
+    }
+
+    .auth-hero-showcase {
+      position: relative;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+      background: #EDF6FF;
+    }
+
+    @media (min-width: 900px) {
+      .auth-hero-showcase {
+        display: flex;
+        height: 100%;
+        border-right: 1px solid #E2E8F0;
+      }
+    }
+
+    .auth-hero-showcase img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      object-position: center center;
+    }
+
+    .auth-form-column {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: 64px 18px 36px;
+      background: var(--color-surface, #FFFFFF);
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 900px) {
+      .auth-form-column {
+        height: 100%;
+        justify-content: flex-start;
+        padding: 36px 40px 44px;
+        overflow-y: auto;
+      }
+    }
+
+    .auth-back-btn {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid #E2E8F0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--color-ink-brand, #1E3A8A);
+      text-decoration: none;
+      box-shadow: 0 4px 14px rgba(17, 24, 39, 0.12);
+      transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .auth-back-btn:hover {
+      background: #FFFFFF;
+      color: var(--color-primary, #2563EB);
+      transform: scale(1.06);
+      text-decoration: none;
+    }
+
+    .auth-back-btn:focus-visible {
+      outline: 2px solid var(--color-primary, #2563EB);
+      outline-offset: 2px;
+    }
+
+    .auth-form-pane {
+      max-width: 470px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .auth-header-block {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .auth-brand-glyph {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      text-decoration: none;
+    }
+
+    .auth-brand-glyph:hover {
+      text-decoration: none;
+    }
+
+    .auth-brand-wordmark {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--color-ink-brand, #1E3A8A);
+      text-transform: lowercase;
+    }
+
+    .auth-title-h1 {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--color-ink, #0F172A);
+      letter-spacing: -0.025em;
+      margin: 0 0 4px;
+      line-height: 1.25;
+    }
+
+    .auth-sub-text {
+      font-size: 13.5px;
+      color: var(--color-muted, #475569);
+    }
+
+    .auth-sub-text a {
+      color: var(--color-primary, #2563EB);
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
+    /* Segmented Role Switcher */
+    .role-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+
+    .role-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: #475569;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .role-tab-btn:hover {
+      color: #0F172A;
+    }
+
+    .role-tab-btn.active {
+      background: #FFFFFF;
+      color: var(--color-ink-brand, #1E3A8A);
+      border-color: #DBEAFE;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
+    }
+
+    .role-tab-btn:focus-visible {
+      outline: 2px solid var(--color-primary, #2563EB);
+      outline-offset: 1px;
+    }
+
+    .role-summary-box {
+      padding: 10px 13px;
+      background: #EFF6FF;
+      border: 1px solid #DBEAFE;
+      border-radius: 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #1E3A8A;
+      margin-bottom: 16px;
+    }
+
+    /* Stepper Indicator (Vendor 2-Step) */
+    .vendor-stepper {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .vendor-step-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748B;
+    }
+
+    .vendor-step-pill.active {
+      background: #EFF6FF;
+      border-color: #93C5FD;
+      color: #1E3A8A;
+    }
+
+    .vendor-step-pill.done {
+      background: #ECFDF5;
+      border-color: #A7F3D0;
+      color: #047857;
+    }
+
+    .vendor-step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #E2E8F0;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .vendor-step-pill.active .vendor-step-num {
+      background: var(--color-primary, #2563EB);
+      color: #FFFFFF;
+    }
+
+    .vendor-step-pill.done .vendor-step-num {
+      background: #059669;
+      color: #FFFFFF;
+    }
+
+    /* Clean Form Fields */
+    .signup-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 540px) {
+      .signup-grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .signup-field {
+      margin-bottom: 12px;
+    }
+
+    .signup-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1E293B;
+      margin-bottom: 5px;
+    }
+
+    .signup-input,
+    .signup-select,
+    .signup-textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: #0F172A;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      box-sizing: border-box;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .signup-textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .signup-input:focus,
+    .signup-select:focus,
+    .signup-textarea:focus {
+      border-color: var(--color-primary, #2563EB);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+
+    .signup-help {
+      font-size: 11.5px;
+      color: #64748B;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .password-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-input-wrap .signup-input {
+      padding-right: 44px;
+    }
+
+    .password-toggle-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: #64748B;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .password-toggle-btn:hover {
+      background: #F1F5F9;
+      color: #0F172A;
+    }
+
+    .signup-section-card {
+      padding: 13px 14px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .signup-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #334155;
+      margin: 0 0 10px;
+    }
+
+    .auth-actions-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 6px;
+    }
+
+    .auth-btn-primary {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 18px;
+      background: var(--color-primary, #2563EB);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 700;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.24);
+      transition: background-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .auth-btn-primary:hover {
+      background: var(--color-primary-hover, #1D4ED8);
+      transform: translateY(-1px);
+    }
+
+    .auth-btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .auth-btn-secondary {
+      min-height: 46px;
+      padding: 10px 18px;
+      background: #FFFFFF;
+      color: #334155;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      border: 1px solid #CBD5E1;
+      border-radius: 999px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .auth-btn-secondary:hover {
+      background: #F8FAFC;
+      border-color: #94A3B8;
+    }
+
+    .auth-error-banner {
+      display: none;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #B91C1C;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .auth-legal-copy {
+      font-size: 12px;
+      color: #64748B;
+      text-align: center;
+      line-height: 1.5;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .signup-input,
+      .signup-select,
+      .signup-textarea {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="standalone-auth-shell" role="main">
+    <a href="index.html#catalog" class="auth-back-btn" title="Kembali ke Beranda" aria-label="Kembali ke Beranda">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    </a>
+
+    <div class="auth-split-card">
+      <!-- Left Editorial Showcase -->
+      <section class="auth-hero-showcase" aria-label="Showcase Prelovedia">
+        <img id="register-showcase-img" src="assets/images/login-mascot-1.jpg" alt="Prelovedia Showcase">
+      </section>
+
+      <!-- Right Registration Column -->
+      <div class="auth-form-column">
+        <section class="auth-form-pane" aria-labelledby="register-header-title">
+          <div class="auth-header-block">
+            <a href="index.html#catalog" class="auth-brand-glyph" aria-label="Beranda Prelovedia">
+              <img src="assets/images/favicon.svg" alt="Prelovedia" width="38" height="38">
+              <span class="auth-brand-wordmark">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:1px; left:50%; transform:translateX(-50%); width:5px; height:5px; border-radius:50%; background:#FACC15;"></span></span>a</span>
+            </a>
+            <h1 id="register-header-title" class="auth-title-h1">Buat Akun Pembeli</h1>
+            <div class="auth-sub-text">
+              Sudah punya akun? <a id="link-to-login" href="login.html">Masuk di sini</a>
+            </div>
+          </div>
+
+          <!-- Role Selector -->
+          <div class="role-switcher" role="tablist" aria-label="Pilih tipe akun pendaftaran">
+            <button type="button" id="tab-role-buyer" class="role-tab-btn active" role="tab" aria-selected="true" onclick="switchSignupRole('buyer')">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+              <span>Pembeli</span>
+            </button>
+            <button type="button" id="tab-role-vendor" class="role-tab-btn" role="tab" aria-selected="false" onclick="switchSignupRole('vendor')">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
+              <span>Penjual Toko</span>
+            </button>
+          </div>
+
+          <div id="role-summary-box" class="role-summary-box">
+            Belanja koleksi kurasi, simpan favorit, dan checkout lebih cepat tanpa kode verifikasi email.
+          </div>
+
+          <div id="register-error-banner" class="auth-error-banner" role="alert"></div>
+
+          <!-- FORM 1: CUSTOMER (BUYER) -->
+          <form id="form-signup-buyer" onsubmit="handleBuyerSignupSubmit(event)" novalidate>
+            <div class="signup-field">
+              <label class="signup-label" for="buyer-name">Nama Lengkap *</label>
+              <input type="text" id="buyer-name" class="signup-input" placeholder="Contoh: Raka Pratama" required autocomplete="name">
+            </div>
+
+            <div class="signup-grid-2">
+              <div class="signup-field">
+                <label class="signup-label" for="buyer-email">Email Aktif *</label>
+                <input type="email" id="buyer-email" class="signup-input" placeholder="nama@email.com" required autocomplete="email">
+              </div>
+              <div class="signup-field">
+                <label class="signup-label" for="buyer-phone">Nomor HP / WhatsApp *</label>
+                <input type="tel" id="buyer-phone" class="signup-input" placeholder="081234567890" required autocomplete="tel">
+              </div>
+            </div>
+
+            <div class="signup-grid-2">
+              <div class="signup-field">
+                <label class="signup-label" for="buyer-password">Kata Sandi *</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="buyer-password" class="signup-input" placeholder="Minimal 6 karakter" minlength="6" required autocomplete="new-password">
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('buyer-password', this)" aria-label="Tampilkan atau sembunyikan kata sandi">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="signup-field">
+                <label class="signup-label" for="buyer-password-confirm">Ulangi Kata Sandi *</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="buyer-password-confirm" class="signup-input" placeholder="Ketik ulang sandi" minlength="6" required autocomplete="new-password">
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('buyer-password-confirm', this)" aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="signup-section-card">
+              <div class="signup-section-title">Alamat Pengiriman Utama (Opsional)</div>
+              <div class="signup-field">
+                <label class="signup-label" for="buyer-city">Kota / Kabupaten</label>
+                <input type="text" id="buyer-city" class="signup-input" placeholder="Contoh: Bandung" autocomplete="address-level2">
+              </div>
+              <div class="signup-field" style="margin-bottom:0;">
+                <label class="signup-label" for="buyer-address">Alamat Lengkap</label>
+                <textarea id="buyer-address" class="signup-textarea" placeholder="Nama jalan, nomor rumah, kecamatan..."></textarea>
+                <div class="signup-help">Dipakai otomatis saat checkout agar Anda tidak perlu mengetik ulang.</div>
+              </div>
+            </div>
+
+            <button type="submit" class="auth-btn-primary">Buat Akun Pembeli &rarr;</button>
+          </form>
+
+          <!-- FORM 2: VENDOR (2-STEP WIZARD) -->
+          <form id="form-signup-vendor" style="display:none;" onsubmit="handleVendorSignupSubmit(event)" novalidate>
+            <div class="vendor-stepper" aria-label="Tahapan pendaftaran penjual">
+              <div id="vstep-pill-1" class="vendor-step-pill active">
+                <span class="vendor-step-num">1</span>
+                <span>Akun Pemilik</span>
+              </div>
+              <div id="vstep-pill-2" class="vendor-step-pill">
+                <span class="vendor-step-num">2</span>
+                <span>Profil Toko &amp; Rekening</span>
+              </div>
+            </div>
+
+            <!-- Vendor Step 1 -->
+            <div id="vendor-step-1">
+              <div class="signup-field">
+                <label class="signup-label" for="vendor-owner-name">Nama Lengkap Pemilik *</label>
+                <input type="text" id="vendor-owner-name" class="signup-input" placeholder="Contoh: Dina Kartika" required autocomplete="name">
+              </div>
+
+              <div class="signup-grid-2">
+                <div class="signup-field">
+                  <label class="signup-label" for="vendor-email">Email Bisnis / Toko *</label>
+                  <input type="email" id="vendor-email" class="signup-input" placeholder="toko@email.com" required autocomplete="email">
+                </div>
+                <div class="signup-field">
+                  <label class="signup-label" for="vendor-whatsapp">WhatsApp Operasional Toko *</label>
+                  <input type="tel" id="vendor-whatsapp" class="signup-input" placeholder="081234567890" required autocomplete="tel">
+                </div>
+              </div>
+
+              <div class="signup-grid-2">
+                <div class="signup-field">
+                  <label class="signup-label" for="vendor-password">Kata Sandi *</label>
+                  <div class="password-input-wrap">
+                    <input type="password" id="vendor-password" class="signup-input" placeholder="Minimal 6 karakter" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('vendor-password', this)" aria-label="Tampilkan atau sembunyikan kata sandi">
+                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="signup-field">
+                  <label class="signup-label" for="vendor-password-confirm">Ulangi Kata Sandi *</label>
+                  <div class="password-input-wrap">
+                    <input type="password" id="vendor-password-confirm" class="signup-input" placeholder="Ketik ulang sandi" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('vendor-password-confirm', this)" aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi">
+                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="auth-btn-primary" onclick="goToVendorStep(2)">Lanjut ke Profil Toko &rarr;</button>
+            </div>
+
+            <!-- Vendor Step 2 -->
+            <div id="vendor-step-2" style="display:none;">
+              <div class="signup-field">
+                <label class="signup-label" for="vendor-store-name">Nama Toko Preloved *</label>
+                <input type="text" id="vendor-store-name" class="signup-input" placeholder="Contoh: Studio Klasik Bandung" required>
+              </div>
+
+              <div class="signup-grid-2">
+                <div class="signup-field">
+                  <label class="signup-label" for="vendor-specialty">Kategori Kurasi Utama *</label>
+                  <select id="vendor-specialty" class="signup-select" required>
+                    <option value="Fashion Kurasi">Fashion Kurasi</option>
+                    <option value="Tas &amp; Aksesori">Tas &amp; Aksesori</option>
+                    <option value="Audio &amp; Kamera">Audio &amp; Kamera</option>
+                    <option value="Sepatu &amp; Jam">Sepatu &amp; Jam</option>
+                    <option value="Hobi &amp; Koleksi">Hobi &amp; Koleksi</option>
+                  </select>
+                </div>
+                <div class="signup-field">
+                  <label class="signup-label" for="vendor-city">Kota Pengiriman Toko *</label>
+                  <input type="text" id="vendor-city" class="signup-input" placeholder="Contoh: Bandung" required>
+                </div>
+              </div>
+
+              <div class="signup-field">
+                <label class="signup-label" for="vendor-desc">Deskripsi Kurasi &amp; Kondisi Barang *</label>
+                <textarea id="vendor-desc" class="signup-textarea" placeholder="Ceritakan kurasi toko dan standar inspeksi kondisi barang Anda..." required></textarea>
+              </div>
+
+              <div class="signup-section-card">
+                <div class="signup-section-title">Rekening Penerimaan Pembayaran Toko *</div>
+                <div class="signup-grid-2">
+                  <div class="signup-field">
+                    <label class="signup-label" for="vendor-pay-type">Jenis Metode *</label>
+                    <select id="vendor-pay-type" class="signup-select" onchange="updatePayProviderPlaceholder()">
+                      <option value="bank_transfer">Transfer Bank</option>
+                      <option value="ewallet">Dompet Digital (E-Wallet)</option>
+                    </select>
+                  </div>
+                  <div class="signup-field">
+                    <label class="signup-label" for="vendor-pay-provider">Nama Bank / E-Wallet *</label>
+                    <input type="text" id="vendor-pay-provider" class="signup-input" placeholder="Contoh: Bank BCA" required>
+                  </div>
+                </div>
+                <div class="signup-grid-2">
+                  <div class="signup-field" style="margin-bottom:0;">
+                    <label class="signup-label" for="vendor-pay-number">Nomor Rekening / Akun *</label>
+                    <input type="text" id="vendor-pay-number" class="signup-input" placeholder="Nomor rekening aktif" required>
+                  </div>
+                  <div class="signup-field" style="margin-bottom:0;">
+                    <label class="signup-label" for="vendor-pay-holder">Atas Nama Rekening *</label>
+                    <input type="text" id="vendor-pay-holder" class="signup-input" placeholder="Nama pemilik rekening" required>
+                  </div>
+                </div>
+              </div>
+
+              <div class="signup-section-card">
+                <div class="signup-section-title">Pembukuan UMKM (ME) Awal (Opsional)</div>
+                <div class="signup-field" style="margin-bottom:0;">
+                  <label class="signup-label" for="vendor-initial-capital">Modal Kas Awal Toko (Rp)</label>
+                  <input type="number" id="vendor-initial-capital" class="signup-input" min="0" step="10000" placeholder="0">
+                  <div class="signup-help">Jika diisi lebih dari 0, sistem langsung membuat 13 akun SAK EMKM beserta jurnal pembukaan Modal Awal di Akuntansi ME.</div>
+                </div>
+              </div>
+
+              <div class="auth-actions-row">
+                <button type="button" class="auth-btn-secondary" onclick="goToVendorStep(1)">&larr; Kembali</button>
+                <button type="submit" class="auth-btn-primary">Buka Toko Sekarang &rarr;</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="auth-legal-copy">
+            Akun langsung aktif setelah pendaftaran tanpa perlu kode verifikasi email.
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/env.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/supabase-api.js"></script>
+  <script src="assets/js/db.js"></script>
+  <script src="assets/js/app.js"></script>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const returnTarget = urlParams.get('returnTo') || '';
+    const initialRoleParam = urlParams.get('role') === 'vendor' ? 'vendor' : 'buyer';
+
+    let activeSignupRole = initialRoleParam;
+    let activeVendorStep = 1;
+
+    function resolvePostSignupTarget(user) {
+      if (!user) return 'index.html#catalog';
+      if (user.role === 'vendor') {
+        if (returnTarget && returnTarget.toLowerCase().includes('erp.html')) {
+          return 'erp.html';
+        }
+        return 'vendor.html';
+      }
+      if (returnTarget && !returnTarget.toLowerCase().includes('vendor.html') && !returnTarget.toLowerCase().includes('erp.html')) {
+        return returnTarget;
+      }
+      return 'index.html#catalog';
+    }
+
+    function showRegisterError(message) {
+      const banner = document.getElementById('register-error-banner');
+      if (!banner) return;
+      if (message) {
+        banner.textContent = message;
+        banner.style.display = 'block';
+      } else {
+        banner.textContent = '';
+        banner.style.display = 'none';
+      }
+    }
+
+    function updateLoginLink() {
+      const loginLink = document.getElementById('link-to-login');
+      if (!loginLink) return;
+      const params = new URLSearchParams();
+      params.set('role', activeSignupRole);
+      if (returnTarget) params.set('returnTo', returnTarget);
+      loginLink.href = 'login.html?' + params.toString();
+    }
+
+    function switchSignupRole(role) {
+      activeSignupRole = role === 'vendor' ? 'vendor' : 'buyer';
+      showRegisterError('');
+
+      const buyerTab = document.getElementById('tab-role-buyer');
+      const vendorTab = document.getElementById('tab-role-vendor');
+      const buyerForm = document.getElementById('form-signup-buyer');
+      const vendorForm = document.getElementById('form-signup-vendor');
+      const titleEl = document.getElementById('register-header-title');
+      const summaryEl = document.getElementById('role-summary-box');
+
+      const isVendor = activeSignupRole === 'vendor';
+      if (buyerTab) {
+        buyerTab.classList.toggle('active', !isVendor);
+        buyerTab.setAttribute('aria-selected', String(!isVendor));
+      }
+      if (vendorTab) {
+        vendorTab.classList.toggle('active', isVendor);
+        vendorTab.setAttribute('aria-selected', String(isVendor));
+      }
+
+      if (buyerForm) buyerForm.style.display = isVendor ? 'none' : 'block';
+      if (vendorForm) vendorForm.style.display = isVendor ? 'block' : 'none';
+
+      if (titleEl) {
+        titleEl.textContent = isVendor ? 'Buka Toko Preloved' : 'Buat Akun Pembeli';
+      }
+      if (summaryEl) {
+        summaryEl.textContent = isVendor
+          ? 'Buka etalase toko preloved, atur rekening pembayaran langsung, dan dapatkan pembukuan UMKM (ME) otomatis.'
+          : 'Belanja koleksi kurasi, simpan favorit, dan checkout lebih cepat tanpa kode verifikasi email.';
+      }
+
+      updateLoginLink();
+    }
+
+    function updatePayProviderPlaceholder() {
+      const type = document.getElementById('vendor-pay-type')?.value;
+      const input = document.getElementById('vendor-pay-provider');
+      if (!input) return;
+      input.placeholder = type === 'ewallet' ? 'Contoh: GoPay, OVO, DANA' : 'Contoh: Bank BCA, Bank Mandiri';
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input || !btn) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.setAttribute('aria-label', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+    }
+
+    function validatePhoneDigits(raw) {
+      if (window.DB && typeof window.DB.normalizePhone === 'function') {
+        const norm = window.DB.normalizePhone(raw);
+        return norm.length >= 9 && norm.length <= 15;
+      }
+      const digits = String(raw || '').replace(/[^\d]/g, '');
+      return digits.length >= 9 && digits.length <= 15;
+    }
+
+    function goToVendorStep(step) {
+      showRegisterError('');
+      if (step === 2) {
+        const ownerName = document.getElementById('vendor-owner-name').value.trim();
+        const email = document.getElementById('vendor-email').value.trim();
+        const wa = document.getElementById('vendor-whatsapp').value.trim();
+        const pwd = document.getElementById('vendor-password').value;
+        const pwdConfirm = document.getElementById('vendor-password-confirm').value;
+
+        if (ownerName.length < 2) {
+          showRegisterError('Nama lengkap pemilik minimal 2 karakter.');
+          document.getElementById('vendor-owner-name').focus();
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showRegisterError('Format email bisnis tidak valid.');
+          document.getElementById('vendor-email').focus();
+          return;
+        }
+        if (!validatePhoneDigits(wa)) {
+          showRegisterError('Nomor WhatsApp operasional toko harus 9 sampai 15 digit.');
+          document.getElementById('vendor-whatsapp').focus();
+          return;
+        }
+        if (pwd.length < 6) {
+          showRegisterError('Kata sandi minimal 6 karakter.');
+          document.getElementById('vendor-password').focus();
+          return;
+        }
+        if (pwd !== pwdConfirm) {
+          showRegisterError('Konfirmasi kata sandi tidak cocok.');
+          document.getElementById('vendor-password-confirm').focus();
+          return;
+        }
+
+        const holderEl = document.getElementById('vendor-pay-holder');
+        if (holderEl && !holderEl.value.trim()) {
+          holderEl.value = ownerName;
+        }
+      }
+
+      activeVendorStep = step;
+      document.getElementById('vendor-step-1').style.display = step === 1 ? 'block' : 'none';
+      document.getElementById('vendor-step-2').style.display = step === 2 ? 'block' : 'none';
+
+      const pill1 = document.getElementById('vstep-pill-1');
+      const pill2 = document.getElementById('vstep-pill-2');
+      if (pill1) {
+        pill1.classList.toggle('active', step === 1);
+        pill1.classList.toggle('done', step === 2);
+      }
+      if (pill2) {
+        pill2.classList.toggle('active', step === 2);
+      }
+    }
+
+    async function handleBuyerSignupSubmit(e) {
+      e.preventDefault();
+      showRegisterError('');
+
+      const name = document.getElementById('buyer-name').value.trim();
+      const email = document.getElementById('buyer-email').value.trim();
+      const phone = document.getElementById('buyer-phone').value.trim();
+      const password = document.getElementById('buyer-password').value;
+      const passwordConfirm = document.getElementById('buyer-password-confirm').value;
+      const city = document.getElementById('buyer-city').value.trim();
+      const shippingAddress = document.getElementById('buyer-address').value.trim();
+
+      if (name.length < 2) {
+        showRegisterError('Nama lengkap minimal 2 karakter.');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showRegisterError('Format email tidak valid.');
+        return;
+      }
+      if (!validatePhoneDigits(phone)) {
+        showRegisterError('Nomor HP / WhatsApp harus 9 sampai 15 digit.');
+        return;
+      }
+      if (password.length < 6) {
+        showRegisterError('Kata sandi minimal 6 karakter.');
+        return;
+      }
+      if (password !== passwordConfirm) {
+        showRegisterError('Konfirmasi kata sandi tidak cocok.');
+        return;
+      }
+
+      try {
+        const res = await App.register({
+          role: 'buyer',
+          name,
+          email,
+          phone,
+          password,
+          city,
+          shipping_address: shippingAddress
+        }, { silentRedirect: true, rethrow: true });
+
+        if (res && res.user) {
+          window.location.href = resolvePostSignupTarget(res.user);
+        }
+      } catch (err) {
+        showRegisterError(err.message);
+        App.toast(err.message, 'error');
+      }
+    }
+
+    async function handleVendorSignupSubmit(e) {
+      e.preventDefault();
+      showRegisterError('');
+
+      const name = document.getElementById('vendor-owner-name').value.trim();
+      const email = document.getElementById('vendor-email').value.trim();
+      const whatsapp = document.getElementById('vendor-whatsapp').value.trim();
+      const password = document.getElementById('vendor-password').value;
+      const storeName = document.getElementById('vendor-store-name').value.trim();
+      const specialty = document.getElementById('vendor-specialty').value;
+      const city = document.getElementById('vendor-city').value.trim();
+      const description = document.getElementById('vendor-desc').value.trim();
+      const paymentType = document.getElementById('vendor-pay-type').value;
+      const paymentProvider = document.getElementById('vendor-pay-provider').value.trim();
+      const paymentNumber = document.getElementById('vendor-pay-number').value.trim();
+      const paymentHolder = document.getElementById('vendor-pay-holder').value.trim();
+      const initialCapital = parseFloat(document.getElementById('vendor-initial-capital').value || '0') || 0;
+
+      if (storeName.length < 3) {
+        showRegisterError('Nama toko preloved minimal 3 karakter.');
+        return;
+      }
+      if (!city) {
+        showRegisterError('Kota pengiriman toko wajib diisi.');
+        return;
+      }
+      if (description.length < 10) {
+        showRegisterError('Deskripsi kurasi toko minimal 10 karakter.');
+        return;
+      }
+      if (!paymentProvider || !paymentNumber || !paymentHolder) {
+        showRegisterError('Lengkapi data rekening penerimaan pembayaran toko.');
+        return;
+      }
+
+      try {
+        const res = await App.register({
+          role: 'vendor',
+          name,
+          email,
+          whatsapp_number: whatsapp,
+          password,
+          store_name: storeName,
+          specialty,
+          city,
+          description,
+          payment_type: paymentType,
+          payment_provider: paymentProvider,
+          payment_account_number: paymentNumber,
+          payment_account_name: paymentHolder,
+          initial_capital: initialCapital
+        }, { silentRedirect: true, rethrow: true });
+
+        if (res && res.user) {
+          window.location.href = resolvePostSignupTarget(res.user);
+        }
+      } catch (err) {
+        showRegisterError(err.message);
+        App.toast(err.message, 'error');
+      }
+    }
+
+    async function loadRegisterShowcase() {
+      const imgEl = document.getElementById('register-showcase-img');
+      if (!imgEl) return;
+      try {
+        const res = await App.api('api/auth.php?action=login_config');
+        const configured = res && res.login_showcase_image ? res.login_showcase_image : 'mascot:rotate';
+        imgEl.src = App.getNextLoginShowcaseImage(configured);
+      } catch (e) {
+        imgEl.src = App.getNextLoginShowcaseImage('mascot:rotate');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await App.init();
+      loadRegisterShowcase();
+      switchSignupRole(initialRoleParam);
+      if (App.currentUser) {
+        window.location.href = resolvePostSignupTarget(App.currentUser);
+      }
+    });
+  </script>
+</body>
+</html>

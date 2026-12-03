@@ -1,0 +1,902 @@
+/**
+ * ShopME Order Processing, Checkout & Payment Tracking
+ */
+
+const Order = {
+  currentOrder: null,
+
+  initCheckout() {
+    const container = document.getElementById('checkout-container');
+    if (!container) return;
+
+    if (!App.currentUser) {
+      container.innerHTML = App.renderLoginPromptCard({
+        title: 'Login Diperlukan untuk Keranjang',
+        returnHash: 'index.html#checkout'
+      });
+      return;
+    }
+
+    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
+      const isAdm = App.currentUser.role === 'admin';
+      container.innerHTML = `
+        <div class="empty-state">
+          <h3 class="empty-state-title">Checkout Tidak Tersedia untuk ${isAdm ? 'Admin' : 'Penjual'}</h3>
+          <p class="empty-state-desc">Akun ${isAdm ? 'Admin Platform' : 'Penjual'} tidak diizinkan membuat pesanan pembelian. Gunakan akun Pembeli untuk menguji alur keranjang dan checkout.</p>
+          ${isAdm
+            ? `<button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('admin')">Kembali ke CMS Admin &rarr;</button>`
+            : `<a href="vendor.html" class="btn btn-primary" style="padding:10px 24px;">Buka CMS Penjual &rarr;</a>`
+          }
+        </div>
+      `;
+      return;
+    }
+
+    if (App.cart.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center; padding:64px 20px; background:var(--color-surface, #FFFFFF); border-radius:var(--radius-cards, 16px); border:1px solid var(--color-border, #E5E7EB); box-shadow:var(--shadow-sm); max-width:540px; margin:40px auto;">
+          <div style="width:56px; height:56px; margin:0 auto 14px; border-radius:50%; background:var(--color-primary-soft, #EFF6FF); color:var(--color-primary, #2563EB); display:flex; align-items:center; justify-content:center;">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+          </div>
+          <h3 style="font-size:22px; font-weight:700; color:var(--color-ink, #111827); margin-bottom:8px;">Keranjang Belanja Kosong</h3>
+          <p style="font-size:14px; color:var(--color-muted, #4B5563); max-width:380px; margin:0 auto 24px;">Pilih barang preloved unik di Prelovedia untuk mulai berbelanja.</p>
+          <button class="btn btn-primary" onclick="App.navigate('catalog')" style="padding:10px 24px;">Mulai Belanja &rarr;</button>
+        </div>
+      `;
+      return;
+    }
+
+    // Pastikan status selected terinisialisasi hanya jika belum diset (undefined)
+    let cartModified = false;
+    App.cart.forEach(i => {
+      if (i.selected === undefined) {
+        i.selected = true;
+        cartModified = true;
+      }
+    });
+    if (cartModified) {
+      App.saveCart();
+    }
+
+    // Kelompokkan item di keranjang berdasarkan toko (vendor_id)
+    const storesMap = {};
+    App.cart.forEach((item, idx) => {
+      const vId = item.vendor_id || 1;
+      if (!storesMap[vId]) {
+        storesMap[vId] = {
+          vendor_id: vId,
+          store_name: item.store_name || 'Toko Preloved',
+          items: []
+        };
+      }
+      storesMap[vId].items.push({ item, idx });
+    });
+
+    const selectedItems = App.cart.filter(i => i.selected);
+    const activeStoreName = selectedItems.length > 0 ? selectedItems[0].store_name : null;
+    const subtotal = selectedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+    const storeGroupsHtml = Object.values(storesMap).map(st => {
+      const isStoreFullySelected = st.items.every(entry => entry.item.selected);
+      const isStorePartiallySelected = st.items.some(entry => entry.item.selected);
+
+      const itemsInStoreHtml = st.items.map(({ item, idx }) => `
+        <div style="display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--color-line, #F3F4F6);">
+          <input type="checkbox" id="cart-item-check-${idx}" style="width:18px; height:18px; accent-color:var(--color-primary, #2563EB); cursor:pointer;" ${item.selected ? 'checked' : ''} onchange="Order.toggleItemSelect(${idx}, this.checked)">
+          <label for="cart-item-check-${idx}" style="cursor:pointer; display:flex; align-items:center; gap:12px; flex:1; min-width:0; margin:0;">
+            <img src="${App.escapeHtml(item.image_path)}" alt="${App.escapeHtml(item.name)}" style="width:60px; height:60px; border-radius:12px; object-fit:cover; border:1px solid var(--color-border, #E5E7EB); flex-shrink:0;">
+            <div style="flex:1; min-width:0;">
+              <div style="font-weight:600; font-size:13.5px; color:var(--color-ink, #111827); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${App.escapeHtml(item.name)}</div>
+              ${item.selected_variant ? `<div style="font-size:11px; color:var(--color-primary, #2563EB); font-weight:600;">Varian: ${App.escapeHtml(item.selected_variant)}</div>` : ''}
+              <div style="font-size:12px; color:var(--color-muted, #4B5563);">${App.formatRupiah(item.price)}</div>
+            </div>
+          </label>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:inline-flex; align-items:center; border:1px solid #EBEBEB; border-radius:9999px; overflow:hidden; background:#FFFFFF;">
+              <button type="button" class="btn btn-sm" style="padding:2px 8px; border:none; background:transparent;" onclick="Order.updateQuantity(${idx}, -1)" aria-label="Kurangi kuantitas">-</button>
+              <span style="padding:2px 8px; font-size:12px; font-weight:600; min-width:24px; text-align:center;">${item.quantity}</span>
+              <button type="button" class="btn btn-sm" style="padding:2px 8px; border:none; background:transparent;" onclick="Order.updateQuantity(${idx}, 1)" aria-label="Tambah kuantitas">+</button>
+            </div>
+            <button type="button" style="color:var(--color-danger); border:none; background:none; cursor:pointer; font-size:18px; padding:4px;" onclick="Order.removeItem(${idx})" aria-label="Hapus barang" title="Hapus dari keranjang">&times;</button>
+          </div>
+          <div style="font-weight:700; font-size:13.5px; color:#000000; min-width:85px; text-align:right;">
+            ${App.formatRupiah(item.price * item.quantity)}
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <div class="card" style="margin-bottom:20px; box-shadow:var(--shadow-sm);">
+          <div class="card-header" style="background:var(--color-primary-soft, #EFF6FF); display:flex; align-items:center; justify-content:space-between; padding:12px 18px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" id="store-check-${st.vendor_id}" style="width:18px; height:18px; accent-color:var(--color-primary, #2563EB); cursor:pointer;" ${isStoreFullySelected ? 'checked' : ''} onchange="Order.toggleStoreSelect(${st.vendor_id}, this.checked)">
+              <label for="store-check-${st.vendor_id}" style="cursor:pointer; margin:0; font-weight:700; font-size:14px; color:var(--color-ink, #111827); display:inline-flex; align-items:center; gap:6px;">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--color-primary, #2563EB)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                <span>${App.escapeHtml(st.store_name)}</span>
+              </label>
+            </div>
+            <span style="font-size:12px; color:var(--color-muted-gray);">${st.items.length} jenis barang</span>
+          </div>
+          <div class="card-body" style="padding:12px 18px;">
+            ${itemsInStoreHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const savedPhone = App.escapeHtml(App.currentUser.phone || '');
+    const savedAddressParts = [App.currentUser.shipping_address, App.currentUser.city]
+      .map(s => (s || '').trim())
+      .filter(Boolean);
+    const savedAddress = App.escapeHtml(savedAddressParts.join(', '));
+
+    container.innerHTML = `
+      <div class="checkout-header-row">
+        <div>
+          <a href="#catalog" onclick="App.navigate('catalog'); return false;" style="font-size:13px; font-weight:600; color:var(--color-muted, #4B5563); text-decoration:none;">&larr; Lanjutkan Belanja</a>
+          <h2 class="checkout-page-title" style="margin-top:4px;">Keranjang &amp; Checkout</h2>
+        </div>
+        <div>
+          <span style="font-size:13px; color:var(--color-muted, #4B5563);">
+            ${selectedItems.length} dari ${App.cart.length} barang terpilih
+          </span>
+        </div>
+      </div>
+
+      ${selectedItems.length > 0 ? `
+        <div class="checkout-mobile-jump-bar">
+          <div>
+            <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.03em;">${selectedItems.length} Barang Terpilih</div>
+            <div style="font-size:17px; font-weight:800; color:var(--color-ink-brand, #1E3A8A);">${App.formatRupiah(subtotal)}</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('form-checkout')?.scrollIntoView({behavior:'smooth', block:'start'});">
+            Isi Alamat &amp; Bayar &darr;
+          </button>
+        </div>
+      ` : ''}
+
+      <div class="checkout-main-grid">
+        <!-- Left: Cart Items Grouped by Store (Shopee/Tokopedia Style) -->
+        <div>
+          <div style="font-size:12px; color:var(--color-muted, #4B5563); margin-bottom:12px;">
+            * Centang 1 atau beberapa barang yang ingin Anda bayar sekarang. Transaksi diproses per 1 toko pilihan.
+          </div>
+          ${storeGroupsHtml}
+        </div>
+
+        <!-- Right: Shipping Address & Order Summary (Sticky) -->
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <!-- Shipping Form Card -->
+          <div class="card" style="box-shadow:var(--shadow-sm);">
+            <div class="card-header">
+              <h3 class="card-title" style="font-size:16px;">Tujuan Pengiriman</h3>
+            </div>
+            <div class="card-body">
+              <form id="form-checkout" onsubmit="Order.submitCheckout(event)">
+                <div class="form-group" style="margin-bottom:10px;">
+                  <label class="form-label" for="co-name" style="font-size:12px;">Nama Penerima *</label>
+                  <input type="text" id="co-name" class="form-control" value="${App.escapeHtml(App.currentUser.name)}" required style="font-size:13px; padding:8px 14px;">
+                </div>
+
+                <div class="form-group" style="margin-bottom:10px;">
+                  <label class="form-label" for="co-phone" style="font-size:12px;">Nomor Telepon / WhatsApp *</label>
+                  <input type="tel" id="co-phone" class="form-control" value="${savedPhone}" placeholder="08..." required style="font-size:13px; padding:8px 14px;">
+                </div>
+
+                <div class="form-group" style="margin-bottom:10px;">
+                  <label class="form-label" for="co-address" style="font-size:12px;">Alamat Lengkap Pengiriman *</label>
+                  <textarea id="co-address" class="form-control" rows="2" placeholder="Alamat lengkap..." required style="font-size:13px; padding:8px 14px; min-height:64px;">${savedAddress}</textarea>
+                </div>
+
+                <div class="form-group" style="margin-bottom:14px;">
+                  <label class="form-label" for="co-notes" style="font-size:12px;">Catatan (Opsional)</label>
+                  <input type="text" id="co-notes" class="form-control" placeholder="Instruksi kurir..." style="font-size:13px; padding:8px 14px;">
+                </div>
+
+                <div style="border-top:1px solid var(--color-border, #E5E7EB); padding-top:14px; margin-bottom:14px;">
+                  <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">
+                    <span style="color:var(--color-muted, #4B5563);">Barang Terpilih</span>
+                    <span style="font-weight:600; color:var(--color-ink, #1F2937);">${selectedItems.length} unit (${activeStoreName || '-'})</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">
+                    <span style="color:var(--color-muted, #4B5563);">Subtotal</span>
+                    <span style="font-weight:600; color:var(--color-ink, #1F2937);">${App.formatRupiah(subtotal)}</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:13px;">
+                    <span style="color:var(--color-muted, #4B5563);">Ongkir</span>
+                    <span style="font-weight:600; color:var(--color-success, #047857);">Bebas Ongkir</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; border-top:1px solid var(--color-border, #E5E7EB); padding-top:10px; font-size:16px;">
+                    <span style="font-weight:700; color:var(--color-ink-brand, #1E3A8A);">Total Tagihan</span>
+                    <span style="font-weight:700; color:var(--color-ink-brand, #1E3A8A);">${App.formatRupiah(subtotal)}</span>
+                  </div>
+                </div>
+
+                <button type="submit" id="btn-submit-order" class="btn btn-primary btn-block btn-lg" ${selectedItems.length === 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''}>
+                  ${selectedItems.length > 0 ? `Bayar ${selectedItems.length} Barang (${App.formatRupiah(subtotal)}) &rarr;` : 'Pilih Minimal 1 Barang'}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  toggleItemSelect(itemIndex, isChecked) {
+    if (!App.cart[itemIndex]) return;
+    const targetItem = App.cart[itemIndex];
+
+    if (isChecked) {
+      // Jika mencentang item dari toko yang berbeda, alihkan pilihan ke toko baru tersebut
+      const currentSelected = App.cart.filter(i => i.selected);
+      if (currentSelected.length > 0 && currentSelected[0].vendor_id !== targetItem.vendor_id) {
+        App.cart.forEach(i => {
+          if (i.vendor_id !== targetItem.vendor_id) i.selected = false;
+        });
+        App.toast(`Checkout dialihkan ke produk toko "${targetItem.store_name}".`, 'info');
+      }
+      targetItem.selected = true;
+    } else {
+      targetItem.selected = false;
+    }
+
+    App.saveCart();
+    this.initCheckout();
+  },
+
+  toggleStoreSelect(vendorId, isChecked) {
+    if (isChecked) {
+      // Unselect all items from other stores, select all items from this store
+      App.cart.forEach(i => {
+        i.selected = (i.vendor_id === vendorId);
+      });
+      const selectedItem = App.cart.find(i => i.vendor_id === vendorId);
+      if (selectedItem) {
+        App.toast(`Semua barang dari toko "${selectedItem.store_name}" dipilih.`, 'info');
+      }
+    } else {
+      // Unselect all items from this store
+      App.cart.forEach(i => {
+        if (i.vendor_id === vendorId) i.selected = false;
+      });
+    }
+
+    App.saveCart();
+    this.initCheckout();
+  },
+
+  async updateQuantity(index, delta) {
+    if (!App.cart[index]) return;
+    const item = App.cart[index];
+    const newQty = (parseInt(item.quantity, 10) || 1) + delta;
+    if (newQty <= 0) {
+      const ok = await App.confirm(`Hapus "${item.name}" dari keranjang belanja?`, 'Hapus Barang', 'Hapus', 'Batal');
+      if (ok) {
+        this.removeItem(index);
+      }
+      return;
+    }
+    const maxStock = parseInt(item.max_stock, 10) || 999;
+    if (newQty > maxStock) {
+      App.toast(`Stok produk "${item.name}" hanya tersedia ${maxStock} unit.`, 'warning');
+      return;
+    }
+    item.quantity = newQty;
+    App.saveCart();
+    this.initCheckout();
+  },
+
+  removeItem(index) {
+    App.cart.splice(index, 1);
+    App.saveCart();
+    this.initCheckout();
+  },
+
+  async submitCheckout(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-submit-order');
+    if (btn) btn.disabled = true;
+
+    const selectedItems = App.cart.filter(i => i.selected);
+    if (selectedItems.length === 0) {
+      App.toast('Silakan centang minimal 1 barang untuk diproses.', 'warning');
+      if (btn) btn.disabled = false;
+      return;
+    }
+
+    const recipientName = document.getElementById('co-name').value.trim();
+    const recipientPhone = document.getElementById('co-phone').value.trim();
+    const shippingAddress = document.getElementById('co-address').value.trim();
+    const shippingNotes = document.getElementById('co-notes').value.trim();
+
+    const payload = {
+      recipient_name: recipientName,
+      recipient_phone: recipientPhone,
+      shipping_address: shippingAddress,
+      shipping_notes: shippingNotes,
+      items: selectedItems.map(i => ({ 
+        product_id: i.product_id, 
+        quantity: i.quantity,
+        selected_variant: i.selected_variant || null,
+        selected_variant_id: i.selected_variant_id || null,
+        unit_price: i.price
+      }))
+    };
+
+    try {
+      const res = await App.api('api/orders.php?action=create', 'POST', payload);
+      App.toast(res.message, 'success');
+      // Hapus HANYA barang yang baru saja dibeli, barang toko lain tetap tersimpan di keranjang!
+      App.cart = App.cart.filter(i => !i.selected);
+      App.saveCart();
+      App.navigate('order_detail', { orderId: res.order_id });
+    } catch (err) {
+      App.toast(err.message, 'error');
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async loadOrderList() {
+    const container = document.getElementById('orders-list-container');
+    if (!container) return;
+
+    if (!App.currentUser) {
+      container.innerHTML = App.renderLoginPromptCard({
+        title: 'Masuk untuk Melihat Pesanan',
+        returnHash: 'index.html#orders'
+      });
+      return;
+    }
+
+    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
+      const isAdm = App.currentUser.role === 'admin';
+      container.innerHTML = `
+        <div class="empty-state">
+          <h3 class="empty-state-title">Pemesanan Pelanggan Tidak Tersedia untuk ${isAdm ? 'Admin' : 'Penjual'}</h3>
+          <p class="empty-state-desc">${isAdm ? 'Akun Admin Platform hanya memantau operasional dan komisi melalui CMS Admin.' : 'Untuk mengelola pesanan masuk toko Anda, gunakan ruang kerja CMS Penjual.'}</p>
+          ${isAdm
+            ? `<button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('admin')">Buka CMS Admin &rarr;</button>`
+            : `<a href="vendor.html" class="btn btn-primary" style="padding:10px 24px;">Kelola Pesanan di CMS Penjual &rarr;</a>`
+          }
+        </div>
+      `;
+      return;
+    }
+
+    if (!container.innerHTML || !container.innerHTML.trim()) {
+      container.innerHTML = '<div style="text-align:center; padding:32px;">Memuat riwayat pesanan...</div>';
+    }
+
+    try {
+      const res = await App.api('api/orders.php?action=list');
+      const orders = res.orders || [];
+
+      if (orders.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+            </div>
+            <h3 class="empty-state-title">Belum Ada Riwayat Pesanan</h3>
+            <p class="empty-state-desc">Anda belum pernah membuat transaksi pembelian di Prelovedia.</p>
+            <button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('catalog')">Mulai Belanja &rarr;</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = orders.map(o => {
+        let badgeClass = 'badge-muted';
+        if (o.order_status === 'menunggu_pembayaran') badgeClass = 'badge-warning';
+        if (o.order_status === 'menunggu_konfirmasi') badgeClass = 'badge-clay';
+        if (o.order_status === 'diproses') badgeClass = 'badge-forest';
+        if (o.order_status === 'dikirim') badgeClass = 'badge-forest';
+        if (o.order_status === 'mengajukan_retur') badgeClass = 'badge-danger';
+        if (o.order_status === 'retur') badgeClass = 'badge-danger';
+        if (o.order_status === 'selesai') badgeClass = 'badge-success';
+        if (o.order_status === 'dibatalkan') badgeClass = 'badge-muted';
+
+        return `
+          <div class="card" style="margin-bottom:16px; cursor:pointer;" onclick="App.navigate('order_detail', { orderId: ${o.id} })">
+            <div class="card-body">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+                <div>
+                  <span style="font-weight:700; font-size:15px; color:var(--color-ink);">#${App.escapeHtml(o.order_number)}</span>
+                  <div style="font-size:12px; color:var(--color-muted);">${App.formatDateTime(o.created_at)} • Toko: <strong>${App.escapeHtml(o.store_name)}</strong></div>
+                </div>
+                <span class="badge ${badgeClass}">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
+              </div>
+
+              <div style="font-size:14px; margin-bottom:8px;">
+                <strong>${App.escapeHtml(o.first_item_name)}</strong>
+                <span class="badge badge-forest" style="font-size:11px; margin-left:6px;">${o.total_quantity || o.item_count || 1} unit total</span>
+                ${(o.distinct_item_count || 1) > 1 ? `<span style="color:var(--color-muted); font-size:12px; margin-left:4px;">(+${(o.distinct_item_count || 1) - 1} jenis barang lainnya)</span>` : ''}
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #F0EFEA; padding-top:8px;">
+                <div style="font-size:13px; color:var(--color-muted);">Total Pembayaran:</div>
+                <div style="font-size:16px; font-weight:700; color:var(--color-forest);">${App.formatRupiah(o.total)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+    } catch (err) {
+      container.innerHTML = `<div style="color:var(--color-danger); text-align:center;">Gagal memuat pesanan: ${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
+  async loadOrderDetail(orderId) {
+    const container = document.getElementById('order-detail-container');
+    if (!container) return;
+
+    container.innerHTML = '<div style="text-align:center; padding:32px;">Memuat rincian pesanan...</div>';
+
+    try {
+      const res = await App.api(`api/orders.php?action=detail&id=${orderId}`);
+      const o = res.order;
+      this.currentOrder = o;
+
+      // Status Badge
+      let badgeClass = 'badge-muted';
+      if (o.order_status === 'menunggu_pembayaran') badgeClass = 'badge-warning';
+      if (o.order_status === 'menunggu_konfirmasi') badgeClass = 'badge-clay';
+      if (o.order_status === 'diproses') badgeClass = 'badge-forest';
+      if (o.order_status === 'dikirim') badgeClass = 'badge-forest';
+      if (o.order_status === 'mengajukan_retur') badgeClass = 'badge-danger';
+      if (o.order_status === 'retur') badgeClass = 'badge-danger';
+      if (o.order_status === 'selesai') badgeClass = 'badge-success';
+      if (o.order_status === 'dibatalkan') badgeClass = 'badge-muted';
+
+      // Items list
+      const itemsHtml = o.items.map(it => `
+        <div style="display:flex; align-items:center; gap:16px; padding:12px 0; border-bottom:1px solid var(--color-border);">
+          <img src="${App.escapeHtml(it.image_path)}" alt="${App.escapeHtml(it.product_name_snapshot)}" style="width:56px; height:56px; border-radius:6px; object-fit:cover; border:1px solid var(--color-border);">
+          <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">${App.escapeHtml(it.product_name_snapshot)}</div>
+            ${it.variant_name_snapshot ? `<div style="font-size:12px; color:var(--color-clay); font-weight:600; margin:2px 0;">Varian: ${App.escapeHtml(it.variant_name_snapshot)}</div>` : ''}
+            <div style="font-size:13px; color:var(--color-ink); margin-top:2px;">
+              <span class="badge badge-forest" style="font-size:11px; font-weight:700;">${it.quantity} unit</span> × ${App.formatRupiah(it.unit_price_snapshot)}
+            </div>
+          </div>
+          <div style="font-weight:700; font-size:14px; color:var(--color-ink);">${App.formatRupiah(it.line_total)}</div>
+        </div>
+      `).join('');
+
+      // Payment Instructions Card
+      let paymentInstrHtml = '';
+      if (o.vendor_payment_methods && o.vendor_payment_methods.length > 0) {
+        paymentInstrHtml = `
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-header">
+              <h3 class="card-title">Instruksi Pembayaran Manual</h3>
+            </div>
+            <div class="card-body">
+              <p style="font-size:13px; color:var(--color-muted); margin-bottom:12px;">
+                Silakan transfer sebesar <strong>${App.formatRupiah(o.total)}</strong> ke salah satu rekening toko berikut:
+              </p>
+              ${o.vendor_payment_methods.map(pm => `
+                <div style="padding:12px; background:var(--color-paper); border-radius:8px; margin-bottom:10px; border:1px solid var(--color-border);">
+                  <div style="font-weight:700; color:var(--color-forest);">${App.escapeHtml(pm.display_name)}</div>
+                  <div style="font-size:14px; margin:4px 0;">
+                    Nomor Rekening: <strong style="font-size:16px; color:var(--color-ink);">${App.escapeHtml(pm.account_number || '-')}</strong> 
+                    <span style="font-size:12px; color:var(--color-muted);">(a/n ${App.escapeHtml(pm.account_name)})</span>
+                  </div>
+                  ${pm.instructions ? `<div style="font-size:12px; color:#525B56;">${App.escapeHtml(pm.instructions)}</div>` : ''}
+                  ${pm.qr_image_path ? `
+                    <div style="margin-top:8px;">
+                      <img src="${App.escapeHtml(pm.qr_image_path)}" alt="QRIS" style="max-width:180px; border-radius:6px; border:1px solid var(--color-border);">
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // Proof Upload or Status Card
+      let proofSectionHtml = '';
+      const isBuyer = (App.currentUser && App.currentUser.id == o.buyer_user_id);
+      const isVendor = (App.currentUser && App.currentUser.role === 'vendor' && App.currentUser.vendor_id == o.vendor_id);
+
+      if (o.order_status === 'menunggu_pembayaran' && isBuyer) {
+        proofSectionHtml = `
+          <div class="card" style="margin-bottom:24px; border-color:var(--color-clay);">
+            <div class="card-header" style="background:#FAF6F2;">
+              <h3 class="card-title" style="color:var(--color-clay);">Unggah Bukti Pembayaran</h3>
+            </div>
+            <div class="card-body">
+              <form id="form-upload-proof" onsubmit="Order.submitPaymentProof(event, ${o.id})">
+                <div class="form-group">
+                  <label class="form-label" for="proof-file">Pilih File Bukti Transfer (JPG, PNG, PDF)</label>
+                  <input type="file" id="proof-file" class="form-control" accept="image/*,.pdf" required onchange="Order.previewProofFile(this)">
+                </div>
+                <div id="proof-preview-wrap" style="display:none; margin-bottom:16px;">
+                  <img id="proof-preview-img" style="max-height:200px; border-radius:6px; border:1px solid var(--color-border);">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="proof-notes">Catatan Tambahan (Opsional)</label>
+                  <input type="text" id="proof-notes" class="form-control" placeholder="Catatan transfer (opsional)...">
+                </div>
+                <button type="submit" id="btn-submit-proof" class="btn btn-accent btn-lg btn-block">
+                  Kirim Bukti Pembayaran &rarr;
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      } else if (o.payment_submissions && o.payment_submissions.length > 0) {
+        const latestSub = o.payment_submissions[0];
+        proofSectionHtml = `
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-header">
+              <h3 class="card-title">Status Bukti Pembayaran</h3>
+            </div>
+            <div class="card-body">
+              <div style="display:flex; gap:16px; align-items:flex-start;">
+                <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="width:120px; border-radius:8px; border:1px solid var(--color-border); cursor:pointer;" onclick="window.open('${App.escapeHtml(latestSub.proof_path)}', '_blank')">
+                <div style="flex:1;">
+                  <div style="font-weight:600; font-size:14px; margin-bottom:4px;">
+                    Status: <span class="badge ${latestSub.status === 'diterima' ? 'badge-success' : (latestSub.status === 'ditolak' ? 'badge-danger' : 'badge-warning')}">${latestSub.status}</span>
+                  </div>
+                  <div style="font-size:12px; color:var(--color-muted);">Metode: ${App.escapeHtml(latestSub.method_snapshot)}</div>
+                  <div style="font-size:12px; color:var(--color-muted);">Diunggah: ${App.formatDateTime(latestSub.created_at)}</div>
+                  ${latestSub.review_note ? `
+                    <div style="margin-top:8px; padding:8px; background:#FAF6F2; border-radius:4px; font-size:12px; color:var(--color-ink);">
+                      <strong>Catatan Penjual:</strong> ${App.escapeHtml(latestSub.review_note)}
+                    </div>
+                  ` : ''}
+
+                  ${latestSub.status === 'ditolak' && isBuyer ? `
+                    <button class="btn btn-accent btn-sm" style="margin-top:12px;" onclick="document.getElementById('retry-upload-box').style.display='block'">
+                      Unggah Ulang Bukti Pembayaran
+                    </button>
+                    <div id="retry-upload-box" style="display:none; margin-top:12px;">
+                      <input type="file" id="retry-file" class="form-control" accept="image/*,.pdf" style="margin-bottom:8px;">
+                      <button class="btn btn-primary btn-sm" onclick="Order.retryProof(${o.id})">Kirim Ulang</button>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Review Section for Completed Order
+      let reviewSectionHtml = '';
+      if (o.order_status === 'selesai' && isBuyer) {
+        reviewSectionHtml = `
+          <div class="card" style="margin-bottom:24px; border-color:var(--color-forest);">
+            <div class="card-header" style="background:#EBF3EF;">
+              <h3 class="card-title" style="color:var(--color-forest);">Beri Ulasan Barang Preloved</h3>
+            </div>
+            <div class="card-body">
+              <form onsubmit="Order.submitReview(event, ${o.id}, ${o.items[0]?.product_id})">
+                <div class="form-group">
+                  <label class="form-label">Rating Bintang *</label>
+                  <select id="rev-rating" class="form-control" required style="max-width:200px;">
+                    <option value="5">5 Bintang (Sangat Puas)</option>
+                    <option value="4">4 Bintang (Puas)</option>
+                    <option value="3">3 Bintang (Cukup)</option>
+                    <option value="2">2 Bintang (Kurang)</option>
+                    <option value="1">1 Bintang (Kecewa)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Ulasan Kejujuran Kondisi Barang *</label>
+                  <textarea id="rev-comment" class="form-control" placeholder="Tulis ulasan Anda..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Kirim Ulasan &rarr;</button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      // Actions and Status Banners for Buyer
+      let completeActionBtn = '';
+      if (isBuyer) {
+        if (o.order_status === 'dikirim') {
+          completeActionBtn = `
+            <div style="margin-bottom:24px; padding:16px; background:#E8F3ED; border:1px solid #C3E2D1; border-radius:8px;">
+              <div style="font-weight:700; color:var(--color-success); margin-bottom:4px;">Barang Sudah Sampai?</div>
+              <p style="font-size:13px; color:var(--color-ink); margin-bottom:12px;">
+                Jika paket telah Anda terima dengan baik, silakan konfirmasi pesanan selesai. Jika ada cacat atau ketidaksesuaian barang, Anda dapat mengajukan retur.
+              </p>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-primary" onclick="Order.markCompleted(${o.id})">Konfirmasi Barang Diterima (Selesai)</button>
+                <button class="btn btn-secondary" onclick="Order.openReturnModal(${o.id})" style="border-color:var(--color-clay); color:var(--color-clay); display:inline-flex; align-items:center; gap:5px;">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                  <span>Ajukan Komplain / Retur</span>
+                </button>
+              </div>
+            </div>
+          `;
+        } else if (o.order_status === 'mengajukan_retur') {
+          const ret = o.return_request || {};
+          completeActionBtn = `
+            <div style="margin-bottom:24px; padding:16px; background:#FAF2EF; border:1px solid #EDCEBF; border-radius:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <h4 style="font-weight:700; color:var(--color-clay); margin:0; font-size:15px; display:inline-flex; align-items:center; gap:6px;">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                  <span>Pengajuan Retur Sedang Ditinjau Toko</span>
+                </h4>
+                <span class="badge badge-danger">Menunggu Persetujuan Penjual</span>
+              </div>
+              <div style="font-size:13px; color:var(--color-ink); background:#FFFFFF; padding:10px 12px; border-radius:6px; border:1px solid #EDCEBF; margin-bottom:8px;">
+                <div><strong>Alasan Retur:</strong> ${App.escapeHtml(ret.reason || 'Barang tidak sesuai')}</div>
+                <div><strong>Keterangan Keluhan:</strong> <em>${App.escapeHtml(ret.notes || '-')}</em></div>
+                <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">Diajukan pada: ${App.formatDateTime(ret.requested_at)}</div>
+              </div>
+              <div style="font-size:12px; color:var(--color-muted);">
+                Penjual akan meninjau pengajuan retur Anda. Jika disetujui, Anda dapat mengembalikan barang untuk pengembalian dana.
+              </div>
+            </div>
+          `;
+        } else if (o.order_status === 'retur') {
+          completeActionBtn = `
+            <div style="margin-bottom:24px; padding:16px; background:#FDF0EF; border:1px solid #F7CBC8; border-radius:8px;">
+              <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px; font-size:15px;">✓ Pengajuan Retur Disetujui Penjual</div>
+              <p style="font-size:13px; color:var(--color-ink); margin-bottom:6px;">
+                Toko telah menyetujui pengembalian barang pesanan ini. Silakan hubungi penjual via WhatsApp resmi toko untuk konfirmasi alamat retur.
+              </p>
+              ${o.whatsapp_number ? `
+                <a href="https://wa.me/${App.escapeHtml(o.whatsapp_number)}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="background:#25D366; border-color:#25D366;">
+                  Hubungi Penjual via WhatsApp ↗
+                </a>
+              ` : ''}
+            </div>
+          `;
+        } else if (o.order_status === 'selesai') {
+          // Cek apakah dalam masa garansi 48 jam untuk retur
+          const isWithinReturnWindow = !o.completed_at || (Date.now() - new Date(o.completed_at).getTime() <= 48 * 60 * 60 * 1000);
+          if (isWithinReturnWindow && !o.return_request) {
+            completeActionBtn = `
+              <div style="margin-bottom:24px; padding:14px 16px; background:#E8F3ED; border:1px solid #C3E2D1; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                  <div style="font-weight:700; color:var(--color-success); font-size:14px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis)' : ''}</div>
+                  <div style="font-size:12px; color:var(--color-muted);">Masa garansi retur aktif (2 hari sejak pesanan selesai). Ada kendala barang?</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="Order.openReturnModal(${o.id})" style="border-color:var(--color-clay); color:var(--color-clay); display:inline-flex; align-items:center; gap:5px;">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                  <span>Ajukan Retur Barang</span>
+                </button>
+              </div>
+            `;
+          }
+        } else if (o.order_status === 'menunggu_pembayaran' || o.order_status === 'menunggu_konfirmasi') {
+          completeActionBtn = `
+            <div style="margin-bottom:24px; padding:12px 16px; background:#FAF6F2; border:1px solid var(--color-border); border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div style="font-size:13px; color:var(--color-muted);">Ingin membatalkan transaksi ini sebelum dikirim?</div>
+              <button class="btn btn-danger btn-sm" onclick="Order.cancelOrder(${o.id})">✕ Batalkan Pesanan</button>
+            </div>
+          `;
+        }
+      }
+
+      container.innerHTML = `
+        <div style="margin-bottom:24px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <a href="#orders" onclick="App.navigate('orders')" style="font-size:13px; font-weight:600;">&larr; Kembali ke Daftar Pesanan</a>
+            <h2 style="font-size:24px; margin-top:4px;">Pesanan #${App.escapeHtml(o.order_number)}</h2>
+            <div style="font-size:12px; color:var(--color-muted);">Dibuat pada: ${App.formatDateTime(o.created_at)}</div>
+          </div>
+          <span class="badge ${badgeClass}" style="font-size:14px; padding:6px 14px;">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
+        </div>
+
+        ${completeActionBtn}
+        ${proofSectionHtml}
+        ${paymentInstrHtml}
+        ${reviewSectionHtml}
+
+        <!-- Details Grid -->
+        <div class="input-row input-row-2">
+          <!-- Item Details -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Rincian Barang</h3>
+            </div>
+            <div class="card-body">
+              ${itemsHtml}
+              <div style="display:flex; justify-content:space-between; padding-top:12px; font-weight:700;">
+                <span>Total Pesanan</span>
+                <span style="color:var(--color-forest); font-size:16px;">${App.formatRupiah(o.total)}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shipping Details -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Pengiriman & Penerima</h3>
+            </div>
+            <div class="card-body" style="font-size:14px;">
+              <div style="margin-bottom:12px;">
+                <div style="font-size:12px; color:var(--color-muted);">Penerima:</div>
+                <div style="font-weight:700;">${App.escapeHtml(o.recipient_name)} (${App.escapeHtml(o.recipient_phone)})</div>
+              </div>
+              <div style="margin-bottom:12px;">
+                <div style="font-size:12px; color:var(--color-muted);">Alamat Pengiriman:</div>
+                <div>${App.escapeHtml(o.shipping_address)}</div>
+              </div>
+              ${o.shipping_notes ? `
+                <div style="margin-bottom:12px;">
+                  <div style="font-size:12px; color:var(--color-muted);">Catatan:</div>
+                  <div>${App.escapeHtml(o.shipping_notes)}</div>
+                </div>
+              ` : ''}
+              ${o.tracking_number ? `
+                <div style="margin-top:16px; padding:12px; background:var(--color-paper); border-radius:6px;">
+                  <div style="font-size:12px; color:var(--color-muted);">Ekspedisi & Nomor Resi:</div>
+                  <div style="font-weight:700; color:var(--color-forest); font-size:15px;">
+                    ${App.escapeHtml(o.courier_name)} : ${App.escapeHtml(o.tracking_number)}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+
+    } catch (err) {
+      container.innerHTML = `<div style="color:var(--color-danger); text-align:center;">Gagal memuat rincian pesanan: ${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
+  previewProofFile(input) {
+    if (input.files && input.files[0]) {
+      const file = input.files[0];
+      const previewWrap = document.getElementById('proof-preview-wrap');
+      const previewImg = document.getElementById('proof-preview-img');
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          previewImg.src = e.target.result;
+          previewWrap.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      } else {
+        previewWrap.style.display = 'none';
+      }
+    }
+  },
+
+  async submitPaymentProof(e, orderId) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-submit-proof');
+    if (btn) btn.disabled = true;
+
+    const fileInput = document.getElementById('proof-file');
+    const notesInput = document.getElementById('proof-notes');
+
+    const formData = new FormData();
+    formData.append('order_id', orderId);
+    if (fileInput.files[0]) {
+      formData.append('proof_file', fileInput.files[0]);
+    }
+    formData.append('notes', notesInput ? notesInput.value.trim() : '');
+
+    try {
+      const res = await App.api('api/payments.php?action=submit_proof', 'POST', formData);
+      App.toast(res.message, 'success');
+      this.loadOrderDetail(orderId);
+    } catch (err) {
+      App.toast(err.message, 'error');
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async markCompleted(orderId) {
+    if (!confirm('Pastikan barang sudah Anda terima dengan baik. Tandai pesanan sebagai selesai?')) return;
+    try {
+      const res = await App.api('api/orders.php?action=update_status', 'POST', {
+        id: orderId,
+        order_status: 'selesai'
+      });
+      App.toast(res.message, 'success');
+      this.loadOrderDetail(orderId);
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async submitReview(e, orderId, productId) {
+    e.preventDefault();
+    const rating = document.getElementById('rev-rating').value;
+    const comment = document.getElementById('rev-comment').value.trim();
+
+    try {
+      const res = await App.api('api/reviews.php?action=create', 'POST', {
+        order_id: orderId,
+        product_id: productId,
+        rating: parseInt(rating),
+        comment: comment
+      });
+      App.toast(res.message, 'success');
+      this.loadOrderDetail(orderId);
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async retryProof(orderId) {
+    const fileInput = document.getElementById('retry-file');
+    if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+      App.toast('Pilih file bukti pembayaran terlebih dahulu.', 'warning');
+      return;
+    }
+
+    const file = fileInput.files[0];
+
+    try {
+      const dataUrl = (file.type && file.type.startsWith('image/'))
+        ? await App.compressImageFile(file, {
+            keepOriginalBelowBytes: 1.2 * 1024 * 1024,
+            maxWidth: 1200,
+            maxHeight: 1600,
+            quality: 0.88
+          })
+        : 'assets/images/proof-sample.svg';
+      const res = await App.api('api/payments.php?action=submit_proof', 'POST', {
+        order_id: orderId,
+        proof_path: dataUrl,
+        notes: 'Unggah ulang bukti pembayaran'
+      });
+      App.toast(res.message, 'success');
+      this.loadOrderDetail(orderId);
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  openReturnModal(orderId) {
+    const hiddenInput = document.getElementById('return-order-id');
+    const reasonSelect = document.getElementById('return-reason');
+    const notesArea = document.getElementById('return-notes');
+    if (hiddenInput) hiddenInput.value = orderId;
+    if (reasonSelect) reasonSelect.value = '';
+    if (notesArea) notesArea.value = '';
+    App.showModal('modal-return-request');
+  },
+
+  async submitReturn(e) {
+    e.preventDefault();
+    const orderId = document.getElementById('return-order-id').value;
+    const reason = document.getElementById('return-reason').value;
+    const notes = document.getElementById('return-notes').value.trim();
+
+    try {
+      const res = await App.api('api/orders.php?action=request_return', 'POST', {
+        id: orderId,
+        reason: reason,
+        notes: notes
+      });
+      App.toast(res.message, 'success');
+      App.closeModal('modal-return-request');
+      this.loadOrderDetail(orderId);
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async cancelOrder(orderId) {
+    if (!confirm('Apakah Anda yakin ingin membatalkan pesanan ini?')) return;
+    try {
+      const res = await App.api('api/orders.php?action=update_status', 'POST', {
+        id: orderId,
+        order_status: 'dibatalkan',
+        reason: 'Dibatalkan oleh pembeli'
+      });
+      App.toast(res.message, 'success');
+      this.loadOrderDetail(orderId);
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  }
+};
+
+window.Order = Order;

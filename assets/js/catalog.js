@@ -1,0 +1,2346 @@
+/**
+ * ShopME Public Catalog & Product Detail Handler
+ */
+
+const Catalog = {
+  products: [],
+  categories: [],
+  heroBanners: [],
+  heroBannerIndex: 0,
+  _heroCarouselTimer: null,
+  _heroBannerPaused: false,
+  _catCarouselTimer: null,
+  _catCarouselPaused: false,
+  _catCarouselTransitioning: false,
+  activeCategory: 'Semua',
+  exploreVendorFilter: null,
+  exploreCategoryFilter: null,
+  searchQuery: '',
+  activeSort: 'newest',
+  activeQuickFilter: null,
+  displayLimit: 12,
+  selectedVariant: null,
+  _searchTimer: null,
+
+  async init() {
+    const hasWarmChrome = Boolean(
+      this.products
+      && this.products.length > 0
+      && document.getElementById('curated-carousel-track')
+      && document.getElementById('categories-carousel-track')
+    );
+    await this.loadCatalog({ preserveChrome: hasWarmChrome });
+  },
+
+  async loadCatalog(options = {}) {
+    const { preserveChrome = false } = options;
+    const track = document.getElementById('category-carousel-track');
+    if (!track) return;
+
+    // Render skeleton loading cards ONLY on initial cold load so switching tabs/categories never flashes
+    if ((!this.products || this.products.length === 0) && (!track.children || track.children.length === 0)) {
+      track.innerHTML = Array(6).fill(0).map(() => `
+        <div class="category-carousel-item" style="flex:0 0 200px; width:200px;">
+          <div class="product-card-skeleton" aria-hidden="true" style="height:320px; border-radius:16px;">
+            <div class="skeleton-image skeleton-shimmer" style="border-radius:12px;"></div>
+            <div class="skeleton-body">
+              <div class="skeleton-line-title skeleton-shimmer"></div>
+              <div class="skeleton-line skeleton-shimmer" style="width:40%;"></div>
+              <div class="skeleton-line-price skeleton-shimmer"></div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    try {
+      const params = new URLSearchParams();
+      if (this.activeCategory !== 'Semua') params.append('category', this.activeCategory);
+      if (this.activeSort) params.append('sort', this.activeSort);
+
+      const res = await App.api(`api/products.php?action=list&${params.toString()}`);
+      this.products = res.products || [];
+      if (Array.isArray(res.vendors)) this.vendors = res.vendors;
+      this.categories = res.categories || [];
+
+      if (!preserveChrome || !document.getElementById('curated-carousel-track')) {
+        await this.renderHeroBanner();
+      }
+      if (!preserveChrome) {
+        this.renderTrendingStores();
+      }
+      if (!preserveChrome || !document.getElementById('categories-carousel-track')) {
+        this.renderCategoriesFeatureGrid();
+      } else {
+        this.syncCategoryCardActiveState();
+      }
+      this.renderCategoryCarousel();
+    } catch (err) {
+      track.innerHTML = `
+        <div style="width:100%; text-align: center; padding: 48px; color: var(--color-danger);">
+          Gagal memuat katalog: ${App.escapeHtml(err.message)}
+        </div>
+      `;
+    }
+  },
+
+  async renderHeroBanner() {
+    const bannerEl = document.querySelector('.curated-feature-banner');
+    if (!bannerEl) return;
+
+    try {
+      const res = await App.api('api/banners.php?action=list');
+      const rawBanners = (res && res.banners && res.banners.length > 0) ? res.banners : [
+        {
+          id: 1,
+          title: 'Koleksi Preloved Pilihan',
+          subtitle: 'Terawat, jujur sesuai kondisi.',
+          image_url: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=1200&h=600&q=80',
+          cta_text: 'Belanja Sekarang',
+          target_action: 'category:Pakaian',
+          is_active: 1
+        }
+      ];
+
+      this.heroBanners = rawBanners;
+      if (this.heroBannerIndex >= rawBanners.length) {
+        this.heroBannerIndex = 0;
+      }
+      const activeIdx = this.heroBannerIndex;
+
+      bannerEl.style.background = '';
+      bannerEl.setAttribute('aria-roledescription', 'carousel');
+      bannerEl.setAttribute('aria-label', 'Banner koleksi unggulan');
+
+      const buildInlineControls = () => {
+        if (rawBanners.length <= 1) return '';
+        const isManualPaused = Boolean(this._heroUserPaused);
+        return `
+          <div class="curated-inline-controls">
+            <div class="curated-carousel-dots" role="tablist" aria-label="Pilih banner">
+              ${rawBanners.map((b, idx) => `
+                <button type="button" class="curated-dot ${idx === activeIdx ? 'active' : ''}" data-dot-idx="${idx}" onclick="Catalog.goToHeroBanner(${idx}); Catalog.restartHeroAutoplay();" title="${App.escapeHtml(b.title)}" aria-label="Tampilkan banner ${idx + 1}: ${App.escapeHtml(b.title)}" aria-current="${idx === activeIdx ? 'true' : 'false'}"></button>
+              `).join('')}
+            </div>
+            <button type="button" class="curated-pause-btn" onclick="Catalog.toggleHeroAutoplay()" aria-label="${isManualPaused ? 'Putar slide otomatis' : 'Jeda slide otomatis'}" title="${isManualPaused ? 'Putar' : 'Jeda'}" aria-pressed="${isManualPaused ? 'true' : 'false'}">
+              ${isManualPaused
+                ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
+                : '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>'
+              }
+            </button>
+          </div>
+        `;
+      };
+
+      const inlineControlsHtml = buildInlineControls();
+      const hasClones = rawBanners.length > 1;
+      this._heroHasClones = hasClones;
+      const loopList = hasClones
+        ? [
+            { banner: rawBanners[rawBanners.length - 1], realIdx: rawBanners.length - 1, isClone: true },
+            ...rawBanners.map((b, i) => ({ banner: b, realIdx: i, isClone: false })),
+            { banner: rawBanners[0], realIdx: 0, isClone: true }
+          ]
+        : rawBanners.map((b, i) => ({ banner: b, realIdx: i, isClone: false }));
+
+      const activeDomIdx = hasClones ? (activeIdx + 1) : activeIdx;
+      this._heroDomIndex = activeDomIdx;
+
+      const slidesHtml = loopList.map((item, domIdx) => {
+        const b = item.banner;
+        const isActive = domIdx === activeDomIdx;
+        const subtitleHtml = (b.subtitle && String(b.subtitle).trim())
+          ? `<p class="curated-banner-desc">${App.escapeHtml(b.subtitle)}</p>`
+          : '';
+        return `
+          <div class="curated-banner-slide ${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
+            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="lazy">
+            <div class="curated-banner-overlay">
+              <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
+              ${subtitleHtml}
+              <div class="curated-banner-actions">
+                <button type="button" class="curated-banner-btn" tabindex="${isActive ? '0' : '-1'}" onclick="event.stopPropagation(); Catalog.handleBannerAction('${App.escapeHtml(b.target_action || '')}')">
+                  ${App.escapeHtml(b.cta_text || 'Belanja Sekarang')}
+                </button>
+                ${inlineControlsHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      bannerEl.innerHTML = `
+        <div class="curated-carousel-track" id="curated-carousel-track">
+          ${slidesHtml}
+        </div>
+      `;
+
+      this.applyHeroTrackPosition(activeDomIdx, { instant: true });
+
+      if (!this._heroResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        this._heroResizeBound = true;
+        window.addEventListener('resize', () => {
+          if (this.heroBanners && this.heroBanners.length > 0) {
+            this.applyHeroTrackPosition(this._heroDomIndex || 0, { instant: true });
+          }
+        });
+      }
+
+      if (!bannerEl.dataset.carouselBound) {
+        bannerEl.dataset.carouselBound = 'true';
+        bannerEl.addEventListener('mouseenter', () => {
+          this._heroBannerPaused = true;
+        });
+        bannerEl.addEventListener('mouseleave', () => {
+          this._heroBannerPaused = false;
+        });
+        bannerEl.addEventListener('focusin', () => {
+          this._heroBannerPaused = true;
+        });
+        bannerEl.addEventListener('focusout', () => {
+          this._heroBannerPaused = false;
+        });
+
+        this.bindSwipeGesture(bannerEl, {
+          ignoreSelector: '.curated-inline-controls, .curated-banner-btn',
+          onStart: () => {
+            if (this._heroWrapTimer) {
+              clearTimeout(this._heroWrapTimer);
+              this._heroWrapTimer = null;
+              if (this._heroHasClones) {
+                this._heroDomIndex = this.heroBannerIndex + 1;
+                this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
+              }
+            }
+            this._heroBannerPaused = true;
+            const track = document.getElementById('curated-carousel-track');
+            if (track) track.style.transition = 'none';
+          },
+          onMove: (dx) => {
+            if (this.heroBanners.length <= 1) return;
+            this.applyHeroTrackPosition(this._heroDomIndex, { dragOffset: dx * 0.65 });
+          },
+          onEnd: (dx) => {
+            this._heroBannerPaused = false;
+            const track = document.getElementById('curated-carousel-track');
+            if (track) track.style.transition = '';
+            if (this.heroBanners.length > 1 && Math.abs(dx) > 38) {
+              if (dx < 0) this.nextHeroBanner();
+              else this.prevHeroBanner();
+              this.restartHeroAutoplay();
+            } else {
+              this.applyHeroTrackPosition(this._heroDomIndex, { instant: false });
+            }
+          }
+        });
+      }
+
+      this.startHeroAutoplay();
+    } catch (e) {
+      // Keep fallback
+    }
+  },
+
+  bindSwipeGesture(el, { ignoreSelector = '', mouseOnly = false, onStart, onMove, onEnd } = {}) {
+    if (!el || el.dataset.swipeBound) return;
+    el.dataset.swipeBound = 'true';
+
+    let active = false;
+    let startX = 0;
+    let startY = 0;
+    let lastDx = 0;
+    let isHorizontal = null;
+    let suppressNextClick = false;
+
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+
+    el.addEventListener('click', (e) => {
+      if (suppressNextClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressNextClick = false;
+      }
+    }, true);
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      if (mouseOnly && e.pointerType !== 'mouse') return;
+      if (ignoreSelector && e.target.closest && e.target.closest(ignoreSelector)) return;
+      active = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastDx = 0;
+      isHorizontal = null;
+      if (onStart) onStart(e);
+    });
+
+    const handleMove = (e) => {
+      if (!active) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (isHorizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+        isHorizontal = Math.abs(dx) >= Math.abs(dy);
+        if (!isHorizontal) {
+          active = false;
+          if (onEnd) onEnd(0, true);
+          return;
+        }
+        el.classList.add('is-dragging');
+      }
+
+      if (isHorizontal) {
+        lastDx = dx;
+        if (onMove) onMove(dx, e);
+      }
+    };
+
+    const handleUp = () => {
+      if (!active) return;
+      active = false;
+      el.classList.remove('is-dragging');
+      if (Math.abs(lastDx) > 8) {
+        suppressNextClick = true;
+        setTimeout(() => { suppressNextClick = false; }, 120);
+      }
+      if (onEnd) onEnd(lastDx, false);
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+  },
+
+  getHeroTrackTransform(domIdx, dragOffset = 0) {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 640;
+    if (isMobile) {
+      const bannerEl = document.querySelector('.curated-feature-banner');
+      const track = document.getElementById('curated-carousel-track');
+      const firstSlide = track ? track.querySelector('.curated-banner-slide') : null;
+      const bannerW = bannerEl ? bannerEl.clientWidth : (window.innerWidth || 375);
+      const slideW = (firstSlide && firstSlide.offsetWidth) ? firstSlide.offsetWidth : Math.round(bannerW * 0.76);
+      const gap = 10;
+      const centerOffset = (bannerW - slideW) / 2;
+      const px = Math.round(centerOffset - domIdx * (slideW + gap) + dragOffset);
+      return `translateX(${px}px)`;
+    }
+    if (dragOffset !== 0) {
+      return `translateX(calc(-${domIdx * 100}% + ${Math.round(dragOffset)}px))`;
+    }
+    return `translateX(-${domIdx * 100}%)`;
+  },
+
+  applyHeroTrackPosition(domIdx, { instant = false, dragOffset = 0 } = {}) {
+    const track = document.getElementById('curated-carousel-track');
+    if (!track) return;
+
+    if (instant) {
+      track.classList.add('is-instant');
+    }
+    track.style.transform = this.getHeroTrackTransform(domIdx, dragOffset);
+
+    if (dragOffset === 0) {
+      track.querySelectorAll('.curated-banner-slide').forEach((slide, idx) => {
+        const isActive = idx === domIdx;
+        slide.classList.toggle('is-active', isActive);
+        slide.setAttribute('aria-hidden', String(!isActive));
+        const cta = slide.querySelector('.curated-banner-btn');
+        if (cta) cta.setAttribute('tabindex', isActive ? '0' : '-1');
+      });
+    }
+
+    if (instant) {
+      void track.offsetWidth;
+      track.classList.remove('is-instant');
+    }
+  },
+
+  onHeroSlideClick(domIdx, event) {
+    if (event && event.target && event.target.closest && event.target.closest('button, a')) return;
+    if (domIdx === this._heroDomIndex) return;
+    if (domIdx < this._heroDomIndex) {
+      this.prevHeroBanner();
+      this.restartHeroAutoplay();
+    } else {
+      this.nextHeroBanner();
+      this.restartHeroAutoplay();
+    }
+  },
+
+  syncHeroDots(realIdx) {
+    document.querySelectorAll('.curated-carousel-dots .curated-dot').forEach((dot) => {
+      const idx = parseInt(dot.getAttribute('data-dot-idx'), 10);
+      const isActive = idx === realIdx;
+      dot.classList.toggle('active', isActive);
+      dot.setAttribute('aria-current', String(isActive));
+    });
+  },
+
+  goToHeroBanner(targetIdx) {
+    const total = this.heroBanners ? this.heroBanners.length : 0;
+    if (total === 0) return;
+    if (this._heroWrapTimer) {
+      clearTimeout(this._heroWrapTimer);
+      this._heroWrapTimer = null;
+    }
+    const nextIdx = ((targetIdx % total) + total) % total;
+    this.heroBannerIndex = nextIdx;
+    const domIdx = this._heroHasClones ? (nextIdx + 1) : nextIdx;
+    this._heroDomIndex = domIdx;
+
+    this.applyHeroTrackPosition(domIdx, { instant: false });
+    this.syncHeroDots(nextIdx);
+  },
+
+  stepHeroBanner(delta) {
+    const total = this.heroBanners ? this.heroBanners.length : 0;
+    if (total <= 1) return;
+
+    if (!this._heroHasClones) {
+      this.goToHeroBanner(this.heroBannerIndex + delta);
+      return;
+    }
+
+    if (this._heroWrapTimer) {
+      clearTimeout(this._heroWrapTimer);
+      this._heroWrapTimer = null;
+      this._heroDomIndex = this.heroBannerIndex + 1;
+      this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
+    }
+
+    const nextDom = this._heroDomIndex + delta;
+    const nextReal = ((this.heroBannerIndex + delta) % total + total) % total;
+    this._heroDomIndex = nextDom;
+    this.heroBannerIndex = nextReal;
+
+    this.applyHeroTrackPosition(nextDom, { instant: false });
+    this.syncHeroDots(nextReal);
+
+    if (nextDom === 0 || nextDom === total + 1) {
+      const snapDom = nextDom === 0 ? total : 1;
+      this._heroWrapTimer = setTimeout(() => {
+        this._heroWrapTimer = null;
+        this._heroDomIndex = snapDom;
+        this.applyHeroTrackPosition(snapDom, { instant: true });
+      }, 430);
+    }
+  },
+
+  toggleHeroAutoplay() {
+    this._heroUserPaused = !this._heroUserPaused;
+    const isPaused = Boolean(this._heroUserPaused);
+    if (isPaused) {
+      this.stopHeroAutoplay();
+    } else {
+      this.startHeroAutoplay();
+    }
+    const iconSvg = isPaused
+      ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
+      : '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>';
+    document.querySelectorAll('.curated-pause-btn').forEach(btn => {
+      btn.innerHTML = iconSvg;
+      btn.setAttribute('aria-pressed', String(isPaused));
+      btn.setAttribute('aria-label', isPaused ? 'Putar slide otomatis' : 'Jeda slide otomatis');
+      btn.setAttribute('title', isPaused ? 'Putar' : 'Jeda');
+    });
+  },
+
+  nextHeroBanner() {
+    this.stepHeroBanner(1);
+  },
+
+  prevHeroBanner() {
+    this.stepHeroBanner(-1);
+  },
+
+  startHeroAutoplay() {
+    this.stopHeroAutoplay();
+    if (this._heroUserPaused) return;
+    if (!this.heroBanners || this.heroBanners.length <= 1) return;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    this._heroCarouselTimer = setInterval(() => {
+      if (this._heroBannerPaused || this._heroUserPaused) return;
+      if (window.App && App.activeView !== 'catalog') return;
+      if (document.hidden) return;
+      this.nextHeroBanner();
+    }, 5000);
+  },
+
+  stopHeroAutoplay() {
+    if (this._heroCarouselTimer) {
+      clearInterval(this._heroCarouselTimer);
+      this._heroCarouselTimer = null;
+    }
+  },
+
+  restartHeroAutoplay() {
+    this.startHeroAutoplay();
+  },
+
+  async switchHeroBanner(bannerId) {
+    if (!this.heroBanners || this.heroBanners.length === 0) {
+      await this.renderHeroBanner();
+    }
+    const idx = this.heroBanners.findIndex(b => b.id === bannerId);
+    this.goToHeroBanner(idx >= 0 ? idx : 0);
+    this.restartHeroAutoplay();
+  },
+
+  handleBannerAction(targetAction) {
+    if (!targetAction) {
+      document.getElementById('category-carousel-section')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (targetAction === 'deals') {
+      App.navigate('deals');
+      return;
+    }
+    if (targetAction.startsWith('category:')) {
+      const cat = targetAction.replace('category:', '').trim();
+      this.setCategory(cat);
+      document.getElementById('category-carousel-section')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    document.getElementById('category-carousel-section')?.scrollIntoView({ behavior: 'smooth' });
+  },
+
+  resolveProductImage(db, prod) {
+    if (!prod) return 'assets/images/leather-bag.svg';
+    if (prod.primary_image) return prod.primary_image;
+    const fromCatalog = this.products.find(cp => cp.id === prod.id);
+    if (fromCatalog && fromCatalog.primary_image) return fromCatalog.primary_image;
+    const imgEntry = (db && db.product_images)
+      ? ((db.product_images.find(pi => pi.product_id === prod.id && pi.is_primary))
+        || db.product_images.find(pi => pi.product_id === prod.id))
+      : null;
+    return (imgEntry && imgEntry.image_path) || 'assets/images/leather-bag.svg';
+  },
+
+  setupInfiniteHorizontalLoop(scrollEl, originalCount, opts = {}) {
+    if (!scrollEl || originalCount < 2) return;
+    const trackEl = opts.trackEl || scrollEl;
+    const itemSelector = opts.itemSelector || ':scope > *';
+
+    const measureAndInit = () => {
+      const items = trackEl.querySelectorAll(itemSelector);
+      if (items.length < originalCount * 3) return;
+      const setWidth = items[originalCount].offsetLeft - items[0].offsetLeft;
+      if (setWidth <= 0) return;
+
+      scrollEl._loopSetWidth = setWidth;
+      scrollEl._isJumpingLoop = true;
+      const prevBehavior = scrollEl.style.scrollBehavior;
+      scrollEl.style.scrollBehavior = 'auto';
+      scrollEl.scrollLeft = setWidth;
+      scrollEl.style.scrollBehavior = prevBehavior || '';
+      requestAnimationFrame(() => {
+        scrollEl._isJumpingLoop = false;
+      });
+    };
+
+    requestAnimationFrame(() => requestAnimationFrame(measureAndInit));
+
+    if (!scrollEl._loopScrollBound) {
+      scrollEl._loopScrollBound = true;
+      let settleTimer = null;
+
+      const normalizeLoop = (tight = false) => {
+        const w = scrollEl._loopSetWidth;
+        if (!w || scrollEl._isJumpingLoop) return;
+        const low = tight ? w * 0.5 : w * 0.22;
+        const high = tight ? w * 1.5 : w * 1.78;
+        let nextLeft = null;
+
+        if (scrollEl.scrollLeft <= low) {
+          nextLeft = scrollEl.scrollLeft + w;
+        } else if (scrollEl.scrollLeft >= high) {
+          nextLeft = scrollEl.scrollLeft - w;
+        }
+
+        if (nextLeft !== null) {
+          scrollEl._isJumpingLoop = true;
+          const prevBehavior = scrollEl.style.scrollBehavior;
+          scrollEl.style.scrollBehavior = 'auto';
+          scrollEl.scrollLeft = nextLeft;
+          scrollEl.style.scrollBehavior = prevBehavior || '';
+          requestAnimationFrame(() => {
+            scrollEl._isJumpingLoop = false;
+          });
+        }
+      };
+
+      scrollEl.addEventListener('scroll', () => {
+        if (scrollEl._isJumpingLoop) return;
+        normalizeLoop(false);
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => normalizeLoop(true), 130);
+      }, { passive: true });
+    }
+  },
+
+  renderTrendingStores() {
+    const gridEl = document.querySelector('.trending-stores-grid');
+    if (!gridEl) return;
+
+    const db = window.DB ? window.DB.getData() : null;
+    const vendorsList = (Array.isArray(this.vendors) && this.vendors.length > 0)
+      ? this.vendors
+      : (db && Array.isArray(db.vendors) ? db.vendors : []);
+    if (!vendorsList.length) return;
+
+    const resolveImage = (prod) => {
+      if (prod && prod.primary_image) return prod.primary_image;
+      if (db && typeof this.resolveProductImage === 'function') return this.resolveProductImage(db, prod);
+      return 'assets/images/denim-jacket.svg';
+    };
+
+    const storeSpecialties = {
+      1: 'Fashion Kurasi',
+      2: 'Audio & Kamera',
+      3: 'Sepatu & Jam'
+    };
+
+    const storeCards = vendorsList.map((v, idx) => {
+      const liveVendorProds = (this.products || []).filter(p => p.vendor_id == v.id && p.is_active !== false);
+      const dbVendorProds = db ? db.products.filter(p => p.vendor_id == v.id && p.is_active !== false) : [];
+      const fallbackPreviews = Array.isArray(v.preview_products) ? v.preview_products : [];
+      const vendorProds = liveVendorProds.length ? liveVendorProds : (fallbackPreviews.length ? fallbackPreviews : dbVendorProds);
+      const topTwo = (fallbackPreviews.length ? fallbackPreviews : vendorProds).slice(0, 2);
+      const itemCount = v.product_count !== undefined ? v.product_count : vendorProds.length;
+      const coverImage = resolveImage(topTwo[0] || vendorProds[0]);
+      const rating = (4.7 + (v.id * 0.1)).toFixed(1);
+      const reviewCount = 50 + (v.id * 32);
+      const badgeLabel = v.specialty || storeSpecialties[v.id] || (vendorProds[0] && vendorProds[0].category) || 'Toko Kurasi';
+
+      return `
+        <div class="trending-store-card reveal-stagger" style="--stagger-i:${idx}; background:#0F172A;" onclick="Catalog.filterByVendor(${v.id}, '${App.escapeHtml(v.store_name)}')">
+          <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
+          <div class="trending-store-overlay">
+            <span class="trending-store-badge">${App.escapeHtml(badgeLabel)}</span>
+            <div class="trending-store-info">
+              <div class="trending-store-name">${App.escapeHtml(v.store_name)}</div>
+              <div class="trending-store-rating">${rating} ★ (${reviewCount}) &bull; ${itemCount} barang</div>
+              <div class="trending-store-previews">
+                ${topTwo.map(tp => `
+                  <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
+                    <img class="mini-preview-img" src="${App.escapeHtml(resolveImage(tp))}" alt="${App.escapeHtml(tp.name)}">
+                    <span class="mini-preview-pill">${App.formatRupiah(tp.price)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    storeCards.push(`
+      <div class="trending-store-card reveal-stagger" style="--stagger-i:${vendorsList.length}; background:#0F172A;" onclick="Catalog.toggleQuickFilter('like_new', null);">
+        <img class="trending-store-bg" src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&h=600&q=80" alt="Kurasi Pilihan" loading="lazy">
+        <div class="trending-store-overlay">
+          <span class="trending-store-badge">Kurasi Pilihan</span>
+          <div class="trending-store-info">
+            <div class="trending-store-name">Kondisi Seperti Baru</div>
+            <div class="trending-store-rating">Lolos Inspeksi Fisik &bull; Bergaransi</div>
+            <div class="trending-store-previews">
+              <div class="mini-preview-card">
+                <img class="mini-preview-img" src="https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&h=600&q=80" alt="Kemeja Linen">
+                <span class="mini-preview-pill">Rp 95.000</span>
+              </div>
+              <div class="mini-preview-card">
+                <img class="mini-preview-img" src="https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=600&h=600&q=80" alt="Piringan Hitam">
+                <span class="mini-preview-pill">Rp 350.000</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const storesLoopHtml = storeCards.length >= 2
+      ? [...storeCards, ...storeCards, ...storeCards].join('')
+      : storeCards.join('');
+    gridEl.innerHTML = storesLoopHtml;
+
+    let dragStartScrollLeft = 0;
+    this.bindSwipeGesture(gridEl, {
+      mouseOnly: true,
+      ignoreSelector: 'button, a',
+      onStart: () => {
+        dragStartScrollLeft = gridEl.scrollLeft || 0;
+      },
+      onMove: (dx) => {
+        gridEl.scrollLeft = dragStartScrollLeft - dx;
+      }
+    });
+
+    this.setupInfiniteHorizontalLoop(gridEl, storeCards.length, { itemSelector: '.trending-store-card' });
+    this.syncTrendingStoresNav();
+    if (!this._trendingResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      this._trendingResizeBound = true;
+      window.addEventListener('resize', () => this.syncTrendingStoresNav());
+    }
+  },
+
+  syncTrendingStoresNav() {
+    const gridEl = document.querySelector('.trending-stores-grid');
+    const arrows = document.getElementById('trending-stores-arrows');
+    if (!gridEl || !arrows) return;
+    const hasOverflow = gridEl.scrollWidth > gridEl.clientWidth + 6;
+    arrows.style.display = hasOverflow ? 'flex' : 'none';
+  },
+
+  scrollTrendingStores(direction = 1) {
+    const gridEl = document.querySelector('.trending-stores-grid');
+    if (!gridEl) return;
+    const card = gridEl.querySelector('.trending-store-card');
+    const step = card ? (card.getBoundingClientRect().width + 18) : 280;
+    if (typeof gridEl.scrollBy === 'function') {
+      gridEl.scrollBy({ left: direction * step, behavior: 'smooth' });
+    } else {
+      gridEl.scrollLeft = (gridEl.scrollLeft || 0) + direction * step;
+    }
+  },
+
+  filterByVendor(vendorId, storeName) {
+    this.searchQuery = '';
+    this.activeCategory = 'Semua';
+    this.activeQuickFilter = null;
+    this.displayLimit = 12;
+
+    const countEl = document.getElementById('catalog-product-count');
+    this.searchQuery = '';
+    this.syncSearchInputs('');
+
+    // Filter products from this vendor
+    const filtered = this.products.filter(p => p.vendor_id === vendorId);
+    if (countEl) countEl.textContent = `${filtered.length} barang dari toko "${storeName}"`;
+
+    const titleEl = document.getElementById('category-carousel-art-title');
+    if (titleEl) {
+      titleEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap;"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="var(--color-primary, #2563EB)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Toko: ${App.escapeHtml(storeName)}</span></span>`;
+    }
+
+    const track = document.getElementById('category-carousel-track');
+    const section = document.getElementById('category-carousel-section');
+    if (track) {
+      if (filtered.length === 0) {
+        track.innerHTML = `
+          <div class="empty-state" style="width:100%; text-align:center; padding:32px 16px;">
+            <h3 class="empty-state-title">Belum ada barang aktif dari toko ini</h3>
+            <p class="empty-state-desc"><button class="btn btn-secondary btn-sm" onclick="Catalog.setCategory('Semua')">Tampilkan Semua Barang</button></p>
+          </div>
+        `;
+      } else {
+        track.innerHTML = filtered.map((p, idx) => `
+          <div class="category-carousel-item reveal-stagger" style="--stagger-i:${Math.min(idx, 10)};">
+            ${this.renderProductCardHtml(p)}
+          </div>
+        `).join('');
+      }
+      section?.scrollIntoView({ behavior: 'smooth' });
+    }
+  },
+
+  getCategoryIconSvg(catName) {
+    switch (catName) {
+      case 'Pakaian':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path></svg>`;
+      case 'Tas & Aksesori':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>`;
+      case 'Elektronik & Gadget':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>`;
+      case 'Sepatu':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17h16a1.5 1.5 0 0 0 1.5-1.5c0-1.6-1.2-2.6-3.1-3.1l-3.9-1.1L11.5 7A2 2 0 0 0 9.8 6H7a1 1 0 0 0-1 1v3.5c0 1.1-.8 2-2 2.2V17z"></path><line x1="3" y1="20" x2="21" y2="20"></line></svg>`;
+      case 'Hobi & Koleksi':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3"></path><path d="M18.36 5.64l-2.12 2.12"></path></svg>`;
+      default:
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>`;
+    }
+  },
+
+  renderCategoriesFeatureGrid() {
+    let section = document.getElementById('categories-feature-section');
+    if (!section) {
+      const anchor = document.querySelector('.trending-stores-section');
+      if (!anchor) return;
+      section = document.createElement('div');
+      section.id = 'categories-feature-section';
+      section.className = 'categories-feature-section';
+      anchor.parentNode.insertBefore(section, anchor.nextSibling);
+    }
+
+    const cards = [
+      { name: 'Semua', label: 'Semua Pilihan' },
+      { name: 'Pakaian', label: 'Pakaian Vintage' },
+      { name: 'Tas & Aksesori', label: 'Tas & Aksesori' },
+      { name: 'Elektronik & Gadget', label: 'Audio & Kamera' },
+      { name: 'Sepatu', label: 'Sepatu & Boots' },
+      { name: 'Hobi & Koleksi', label: 'Hobi & Koleksi' }
+    ];
+
+    const isMobileCat = typeof window !== 'undefined' && window.innerWidth <= 639;
+    this._catMobileMode = isMobileCat;
+    const cardsToRender = isMobileCat ? [...cards, ...cards, ...cards] : cards;
+
+    section.innerHTML = `
+      <div class="categories-section-header">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h3 class="section-headline" style="margin:0;">Kategori Pilihan &rsaquo;</h3>
+          <span class="categories-active-pill" id="categories-active-pill" style="${this.activeCategory && this.activeCategory !== 'Semua' ? '' : 'display:none;'}">
+            Filter: <strong id="categories-active-pill-name">${App.escapeHtml(this.activeCategory || 'Semua')}</strong>
+            <button type="button" onclick="Catalog.selectCategoryFromCard('Semua')" aria-label="Reset filter kategori" title="Tampilkan Semua">&times;</button>
+          </span>
+        </div>
+        <div class="categories-header-controls">
+          <div class="showcase-carousel-arrows" aria-label="Geser carousel kategori">
+            <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(-1);" title="Geser kategori ke kiri" aria-label="Geser kategori sebelumnya">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(1);" title="Geser kategori ke kanan" aria-label="Geser kategori berikutnya">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('explore');">Lihat Semua &rarr;</button>
+        </div>
+      </div>
+      <div class="categories-carousel-viewport" id="categories-carousel-viewport">
+        <div class="categories-carousel-track" id="categories-carousel-track">
+          ${cardsToRender.map((c, idx) => {
+            const isActive = (this.activeCategory || 'Semua') === c.name;
+            return `
+              <button type="button" class="category-feature-card reveal-stagger ${isActive ? 'is-active' : ''}" data-cat-name="${App.escapeHtml(c.name)}" style="--stagger-i:${idx % cards.length};" onclick="Catalog.selectCategoryFromCard('${App.escapeHtml(c.name)}')" aria-pressed="${isActive ? 'true' : 'false'}">
+                <div class="category-feature-content">
+                  <span class="category-feature-title">${App.escapeHtml(c.label)}</span>
+                </div>
+                <div class="category-feature-icon-box" aria-hidden="true">
+                  ${this.getCategoryIconSvg(c.name)}
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    const viewport = document.getElementById('categories-carousel-viewport');
+    const track = document.getElementById('categories-carousel-track');
+    if (isMobileCat && viewport && track) {
+      this.setupInfiniteHorizontalLoop(viewport, cards.length, {
+        trackEl: track,
+        itemSelector: '.category-feature-card'
+      });
+    }
+
+    if (!this._catResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      this._catResizeBound = true;
+      window.addEventListener('resize', () => {
+        const nextMobile = window.innerWidth <= 639;
+        if (nextMobile !== this._catMobileMode) {
+          this.renderCategoriesFeatureGrid();
+        }
+      });
+    }
+    if (viewport && !viewport.dataset.carouselBound) {
+      viewport.dataset.carouselBound = 'true';
+      viewport.addEventListener('mouseenter', () => {
+        this._catCarouselPaused = true;
+      });
+      viewport.addEventListener('mouseleave', () => {
+        this._catCarouselPaused = false;
+      });
+      viewport.addEventListener('focusin', () => {
+        this._catCarouselPaused = true;
+      });
+      viewport.addEventListener('focusout', () => {
+        this._catCarouselPaused = false;
+      });
+
+      this.bindSwipeGesture(viewport, {
+        onStart: () => {
+          if (typeof window !== 'undefined' && window.innerWidth <= 640) return;
+          this._catCarouselPaused = true;
+          const tr = document.getElementById('categories-carousel-track');
+          if (tr && !this._catCarouselTransitioning) tr.style.transition = 'none';
+        },
+        onMove: (dx) => {
+          if (typeof window !== 'undefined' && window.innerWidth <= 640) return;
+          const tr = document.getElementById('categories-carousel-track');
+          if (tr && !this._catCarouselTransitioning) {
+            tr.style.transform = `translateX(${Math.round(dx * 0.65)}px)`;
+          }
+        },
+        onEnd: (dx) => {
+          if (typeof window !== 'undefined' && window.innerWidth <= 640) return;
+          this._catCarouselPaused = false;
+          const tr = document.getElementById('categories-carousel-track');
+          if (this._catCarouselTransitioning) return;
+
+          if (Math.abs(dx) > 45) {
+            if (tr) {
+              tr.style.transition = 'none';
+              tr.style.transform = 'translateX(0)';
+              void tr.offsetWidth;
+            }
+            this.rotateCategoryCarousel(dx < 0 ? 1 : -1);
+          } else if (tr) {
+            tr.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)';
+            tr.style.transform = 'translateX(0)';
+          }
+        }
+      });
+    }
+
+    this.stopCategoryCarouselAutoplay();
+  },
+
+  scrollToCategoriesShowcase() {
+    const section = document.getElementById('categories-feature-section');
+    if (!section) return;
+    const header = document.querySelector('.shop-top-header');
+    const headerHeight = header && header.getBoundingClientRect ? header.getBoundingClientRect().height : 74;
+    if (typeof window.scrollTo === 'function' && section.getBoundingClientRect) {
+      const targetTop = Math.max(0, window.scrollY + section.getBoundingClientRect().top - headerHeight - 14);
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+    } else if (typeof section.scrollIntoView === 'function') {
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  },
+
+  selectCategoryFromCard(catName) {
+    const nextCat = (this.activeCategory === catName && catName !== 'Semua') ? 'Semua' : catName;
+    this.setCategory(nextCat, { keepScroll: true });
+    this.scrollToCategoriesShowcase();
+  },
+
+  syncCategoryCardActiveState() {
+    const current = this.activeCategory || 'Semua';
+    document.querySelectorAll('#categories-carousel-track .category-feature-card').forEach(card => {
+      const isActive = card.getAttribute('data-cat-name') === current;
+      card.classList.toggle('is-active', isActive);
+      card.setAttribute('aria-pressed', String(isActive));
+    });
+
+    const pill = document.getElementById('categories-active-pill');
+    const pillName = document.getElementById('categories-active-pill-name');
+    if (pill && pillName) {
+      if (current && current !== 'Semua') {
+        pillName.textContent = current;
+        pill.style.display = 'inline-flex';
+      } else {
+        pill.style.display = 'none';
+      }
+    }
+  },
+
+  rotateCategoryCarousel(direction = 1) {
+    const track = document.getElementById('categories-carousel-track');
+    if (!track || track.children.length <= 1 || this._catCarouselTransitioning) return;
+
+    const firstCard = track.firstElementChild;
+    const gap = 14;
+    const step = (firstCard ? firstCard.getBoundingClientRect().width : 220) + gap;
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduced || !firstCard || firstCard.getBoundingClientRect().width === 0) {
+      if (direction > 0) {
+        track.appendChild(track.firstElementChild);
+      } else {
+        track.insertBefore(track.lastElementChild, track.firstElementChild);
+      }
+      return;
+    }
+
+    this._catCarouselTransitioning = true;
+
+    if (direction > 0) {
+      track.style.transition = 'transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)';
+      track.style.transform = `translateX(-${step}px)`;
+
+      const finishForward = () => {
+        track.removeEventListener('transitionend', finishForward);
+        clearTimeout(fallbackTimer);
+        track.style.transition = 'none';
+        if (track.firstElementChild) track.appendChild(track.firstElementChild);
+        track.style.transform = 'translateX(0)';
+        void track.offsetWidth;
+        this._catCarouselTransitioning = false;
+      };
+      const fallbackTimer = setTimeout(finishForward, 560);
+      track.addEventListener('transitionend', finishForward, { once: true });
+    } else {
+      track.style.transition = 'none';
+      if (track.lastElementChild) track.insertBefore(track.lastElementChild, track.firstElementChild);
+      track.style.transform = `translateX(-${step}px)`;
+      void track.offsetWidth;
+
+      track.style.transition = 'transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)';
+      track.style.transform = 'translateX(0)';
+
+      const finishBack = () => {
+        track.removeEventListener('transitionend', finishBack);
+        clearTimeout(fallbackTimer);
+        this._catCarouselTransitioning = false;
+      };
+      const fallbackTimer = setTimeout(finishBack, 560);
+      track.addEventListener('transitionend', finishBack, { once: true });
+    }
+  },
+
+  startCategoryCarouselAutoplay() {
+    this.stopCategoryCarouselAutoplay();
+  },
+
+  stopCategoryCarouselAutoplay() {
+    if (this._catCarouselTimer) {
+      clearInterval(this._catCarouselTimer);
+      this._catCarouselTimer = null;
+    }
+  },
+
+  restartCategoryCarouselAutoplay() {
+    this.stopCategoryCarouselAutoplay();
+  },
+
+  rotateProductCarousel(direction = 1) {
+    const track = document.getElementById('category-carousel-track');
+    if (!track || typeof track.scrollBy !== 'function') return;
+    const step = 440;
+    track.scrollBy({ left: direction * step, behavior: 'smooth' });
+  },
+
+  renderStoryChips() {
+    const bar = document.querySelector('.story-chips-bar');
+    if (!bar) return;
+
+    const chips = [
+      { name: 'Semua', label: 'Semua', icon: 'AL', bg: '#EFF6FF', action: "Catalog.setCategory('Semua')" },
+      { name: 'Diskon', label: 'Holiday Sale', icon: '%', bg: '#FEE2E2', action: "Catalog.toggleQuickFilter('discount', this)" },
+      { name: 'Pakaian', label: 'Pakaian Vintage', icon: 'PK', bg: '#DBEAFE', action: "Catalog.setCategory('Pakaian')" },
+      { name: 'Tas & Aksesori', label: 'Tas & Aksesori', icon: 'TA', bg: '#EFF6FF', action: "Catalog.setCategory('Tas & Aksesori')" },
+      { name: 'Elektronik & Gadget', label: 'Audio & Kamera', icon: 'EL', bg: '#DBEAFE', action: "Catalog.setCategory('Elektronik & Gadget')" },
+      { name: 'Sepatu', label: 'Sepatu & Boots', icon: 'SP', bg: '#EFF6FF', action: "Catalog.setCategory('Sepatu')" },
+      { name: 'Hobi & Koleksi', label: 'Hobi & Koleksi', icon: 'HB', bg: '#DBEAFE', action: "Catalog.setCategory('Hobi & Koleksi')" }
+    ];
+
+    bar.innerHTML = chips.map(c => {
+      const isActive = (c.name === 'Diskon' && this.activeQuickFilter === 'discount') || (c.name === this.activeCategory && !this.activeQuickFilter);
+      return `
+        <button type="button" class="story-chip ${isActive ? 'active' : ''}" onclick="${c.action}">
+          <span class="story-chip-thumb" style="background:${c.bg}; font-size:10px; font-weight:700; color:var(--color-ink-brand, #1E3A8A);">${c.icon}</span>
+          <span>${App.escapeHtml(c.label)}</span>
+        </button>
+      `;
+    }).join('') + `
+      <button type="button" class="story-chip" onclick="App.navigate('explore');" title="Jelajahi Semua Kategori">
+        <span class="story-chip-thumb" style="background:#EFF6FF; color:var(--color-primary, #2563EB);">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        </span>
+        <span>Explore</span>
+      </button>
+    `;
+  },
+
+  renderCategoryCarousel() {
+    const section = document.getElementById('category-carousel-section');
+    const titleEl = document.getElementById('category-carousel-art-title');
+    const track = document.getElementById('category-carousel-track');
+    if (!section || !titleEl || !track) return;
+
+    const currentCat = this.activeCategory || 'Semua';
+    const catLabel = currentCat === 'Semua' ? 'Semua Pilihan Kurasi' : currentCat;
+    titleEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:10px; justify-content:center;"><img src="assets/images/favicon.svg" alt="" width="30" height="30" style="flex-shrink:0;"><span>${App.escapeHtml(catLabel)}</span></span>`;
+
+    // Filter products for this carousel track
+    let trackProducts = [...this.products];
+    if (currentCat !== 'Semua') {
+      trackProducts = trackProducts.filter(p => p.category === currentCat);
+    }
+    if (this.activeQuickFilter === 'rating_4') {
+      trackProducts = trackProducts.filter(p => (p.avg_rating || 0) >= 4.0);
+    } else if (this.activeQuickFilter === 'like_new') {
+      trackProducts = trackProducts.filter(p => {
+        const c = (p.condition_desc || '').toLowerCase();
+        return c.includes('seperti baru') || c.includes('mulus') || c.includes('sangat baik');
+      });
+    } else if (this.activeQuickFilter === 'discount') {
+      trackProducts = trackProducts.filter(p => (p.discount_percent || 0) >= 15 || p.original_price > p.price);
+    } else if (this.activeQuickFilter === 'ready') {
+      trackProducts = trackProducts.filter(p => (p.stock_quantity || 0) > 0);
+    }
+
+    const countEl = document.getElementById('catalog-product-count');
+    if (countEl) {
+      countEl.textContent = `${trackProducts.length} barang ditemukan`;
+    }
+
+    if (trackProducts.length === 0) {
+      track.innerHTML = `
+        <div class="empty-state" style="width:100%; text-align:center; padding:32px 16px;">
+          <h3 class="empty-state-title">Belum ada barang yang cocok</h3>
+          <p class="empty-state-desc">Coba sesuaikan kata kunci pencarian atau ganti kategori.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const productCards = trackProducts.map((p, idx) => `
+      <div class="category-carousel-item reveal-stagger" style="--stagger-i:${Math.min(idx, 10)};">
+        ${this.renderProductCardHtml(p)}
+      </div>
+    `);
+
+    track.innerHTML = productCards.length >= 2
+      ? [...productCards, ...productCards, ...productCards].join('')
+      : productCards.join('');
+
+    let dragStartScrollLeft = 0;
+    this.bindSwipeGesture(track, {
+      mouseOnly: true,
+      ignoreSelector: 'button, a',
+      onStart: () => {
+        dragStartScrollLeft = track.scrollLeft || 0;
+      },
+      onMove: (dx) => {
+        track.scrollLeft = dragStartScrollLeft - dx;
+      }
+    });
+
+    if (productCards.length >= 2) {
+      this.setupInfiniteHorizontalLoop(track, productCards.length, { itemSelector: '.category-carousel-item' });
+    }
+  },
+
+  renderCategories() {
+    this.renderCategoryCarousel();
+  },
+
+  setCategory(cat, opts = {}) {
+    this.activeCategory = cat;
+    this.displayLimit = 12;
+    this.loadCatalog({ preserveChrome: Boolean(opts.keepScroll) || true });
+  },
+
+  setSort(sortValue) {
+    this.activeSort = sortValue;
+    this.displayLimit = 12;
+    this.loadCatalog({ preserveChrome: true });
+  },
+
+  toggleQuickFilter(filterKey, btnEl) {
+    if (this.activeQuickFilter === filterKey) {
+      this.activeQuickFilter = null;
+    } else {
+      this.activeQuickFilter = filterKey;
+    }
+
+    document.querySelectorAll('.quick-filter-chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.filter === this.activeQuickFilter);
+    });
+
+    this.renderCategoryCarousel();
+  },
+
+  syncSearchInputs(query) {
+    const cleanQuery = query || '';
+    const ids = ['hero-search-input', 'nav-search-input', 'nav-search-input-mobile', 'floating-search-input'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el && el.value !== cleanQuery) {
+        el.value = cleanQuery;
+      }
+    });
+
+    const showClear = cleanQuery.trim().length > 0;
+    ['nav-search-clear', 'floating-search-clear'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.style.display = showClear ? 'inline-flex' : 'none';
+    });
+  },
+
+  async runSearchNow(query, options = {}) {
+    const trimmed = (query || '').trim();
+    this.searchQuery = trimmed;
+    if (trimmed) {
+      this.exploreVendorFilter = null;
+      this.exploreCategoryFilter = null;
+    }
+
+    const viewExplore = document.getElementById('view-explore');
+    const isExploreVisible = viewExplore && viewExplore.style.display !== 'none';
+
+    if (trimmed && !isExploreVisible && typeof App !== 'undefined' && typeof App.navigate === 'function') {
+      const wasTypingTopNav = document.activeElement && document.activeElement.id === 'nav-search-input';
+      App.navigate('explore');
+      if (wasTypingTopNav) {
+        const floatInp = document.getElementById('floating-search-input');
+        if (floatInp) {
+          floatInp.value = query;
+          floatInp.focus();
+          try { floatInp.setSelectionRange(floatInp.value.length, floatInp.value.length); } catch (e) {}
+        }
+      }
+      return;
+    }
+
+    if (isExploreVisible) {
+      await this.renderExploreView();
+    } else if (options.refreshCatalog !== false) {
+      await this.loadCatalog({ preserveChrome: true });
+    }
+  },
+
+  quickSearch(term) {
+    const clean = term || '';
+    this.syncSearchInputs(clean);
+    this.submitSearch(clean);
+  },
+
+  submitSearch(query) {
+    const cleanQuery = query || '';
+    this.syncSearchInputs(cleanQuery);
+    if (this._searchTimer) clearTimeout(this._searchTimer);
+    return this.runSearchNow(cleanQuery, { refreshCatalog: false });
+  },
+
+  clearSearch() {
+    if (this._searchTimer) clearTimeout(this._searchTimer);
+    this.exploreVendorFilter = null;
+    this.exploreCategoryFilter = null;
+    this.syncSearchInputs('');
+    return this.runSearchNow('', { refreshCatalog: false });
+  },
+
+  // Sync input only while typing; actual search runs on submitSearch (button/Enter)
+  search(query) {
+    const cleanQuery = query || '';
+    this.syncSearchInputs(cleanQuery);
+  },
+
+    getConditionBadge(conditionDesc) {
+    const raw = (conditionDesc || 'Preloved').trim();
+    const shortText = raw.split('(')[0].trim() || 'Preloved';
+    const c = raw.toLowerCase();
+
+    let tagClass = 'tag-fair';
+    if (c.includes('seperti baru') || c.includes('mulus') || c.includes('sangat baik')) {
+      tagClass = 'tag-excellent';
+    } else if (c.includes('akurasi') || c.includes('vintage') || c.includes('klasik')) {
+      tagClass = 'tag-vintage';
+    } else if (c.includes('baik') || c.includes('normal') || c.includes('berfungsi')) {
+      tagClass = 'tag-good';
+    }
+
+    return `<span class="product-condition-tag ${tagClass}">${App.escapeHtml(shortText)}</span>`;
+  },
+
+  renderProductCardHtml(p) {
+    const price = App.formatRupiah(p.price);
+    const hasDiscount = Boolean((p.discount_percent && p.discount_percent >= 5) || (p.original_price && p.original_price > p.price));
+    const strikePrice = hasDiscount ? App.formatRupiah(p.original_price) : '';
+    const rating = parseFloat(p.avg_rating || 4.8).toFixed(1);
+    const sold = p.sold_count || 12;
+    const discountPercent = hasDiscount ? (p.discount_percent || Math.round((1 - p.price / p.original_price) * 100)) : 0;
+    const isNonBuyer = Boolean(App.currentUser && (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor'));
+
+    return `
+      <article class="product-card" onclick="Catalog.openDetail(${p.id})">
+        <div class="product-image-wrap">
+          <img class="product-image" src="${App.escapeHtml(p.primary_image)}" alt="${App.escapeHtml(p.name)}" loading="lazy">
+          ${hasDiscount ? `<span class="product-discount-pill">-${discountPercent}%</span>` : this.getConditionBadge(p.condition_desc)}
+          ${!isNonBuyer ? `
+            <button type="button" class="btn-favorite-card" onclick="event.stopPropagation(); Catalog.toggleFavorite(${p.id}, this);" title="Simpan ke favorit" aria-label="Simpan ${App.escapeHtml(p.name)} ke favorit">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            </button>
+          ` : ''}
+        </div>
+        <div class="product-card-body">
+          <div class="product-card-store">${App.escapeHtml(p.store_name)}</div>
+          <h3 class="product-name" title="${App.escapeHtml(p.name)}">${App.escapeHtml(p.name)}</h3>
+          <div class="product-card-rating">
+            <svg viewBox="0 0 24 24" width="11" height="11" fill="#FACC15" stroke="#EAB308" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+            <span>${rating}</span>
+            <span style="color:var(--color-muted, #4B5563);">(${sold})</span>
+          </div>
+          <div class="product-price-section">
+            <span class="product-price">${price}</span>
+            ${hasDiscount ? `<span class="product-price-strike">${strikePrice}</span>` : ''}
+          </div>
+        </div>
+      </article>
+    `;
+  },
+
+  renderProducts() {
+    const grid = document.getElementById('catalog-product-grid');
+    const countEl = document.getElementById('catalog-product-count');
+    const paginationContainer = document.getElementById('catalog-pagination-container');
+    if (!grid) return;
+
+    // Apply quick filter on top of current list
+    let currentList = [...this.products];
+    if (this.activeQuickFilter === 'rating_4') {
+      currentList = currentList.filter(p => (p.avg_rating || 0) >= 4.0);
+    } else if (this.activeQuickFilter === 'like_new') {
+      currentList = currentList.filter(p => {
+        const c = (p.condition_desc || '').toLowerCase();
+        return c.includes('seperti baru') || c.includes('mulus') || c.includes('sangat baik');
+      });
+    } else if (this.activeQuickFilter === 'discount') {
+      currentList = currentList.filter(p => (p.discount_percent || 0) >= 15);
+    } else if (this.activeQuickFilter === 'ready') {
+      currentList = currentList.filter(p => (p.stock_quantity || 0) > 0);
+    }
+
+    if (countEl) {
+      countEl.textContent = `${currentList.length} barang ditemukan`;
+    }
+
+    if (currentList.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <h3 class="empty-state-title">Belum ada barang yang cocok</h3>
+          <p class="empty-state-desc">Coba sesuaikan kata kunci pencarian atau hilangkan filter cepat yang sedang aktif.</p>
+        </div>
+      `;
+      if (paginationContainer) paginationContainer.innerHTML = '';
+      return;
+    }
+
+    // Slice products according to displayLimit
+    const visibleProducts = currentList.slice(0, this.displayLimit);
+    grid.innerHTML = visibleProducts.map(p => this.renderProductCardHtml(p)).join('');
+
+    // Render pagination / load more button
+    if (paginationContainer) {
+      if (currentList.length > visibleProducts.length) {
+        const remaining = currentList.length - visibleProducts.length;
+        paginationContainer.innerHTML = `
+          <div class="catalog-pagination-info">Menampilkan <strong>${visibleProducts.length}</strong> dari <strong>${currentList.length}</strong> barang</div>
+          <button type="button" class="btn btn-secondary btn-md" onclick="Catalog.loadMore()" style="min-width: 220px;">
+            + Muat Lebih Banyak (${remaining} tersisa)
+          </button>
+        `;
+      } else {
+        paginationContainer.innerHTML = `
+          <div class="catalog-pagination-info">Menampilkan seluruh <strong>${currentList.length}</strong> barang yang tersedia</div>
+        `;
+      }
+    }
+  },
+
+  loadMore() {
+    this.displayLimit += 12;
+    this.renderProducts();
+  },
+
+  async openDetail(productId) {
+    try {
+      const res = await App.api(`api/products.php?action=detail&id=${productId}`);
+      const p = res.product;
+      App.currentProduct = p;
+
+      const hasVars = p.has_variants && Array.isArray(p.variants) && p.variants.length > 0;
+      if (hasVars) {
+        // Default ke varian pertama yang memiliki stok > 0
+        this.selectedVariant = p.variants.find(v => v.stock > 0) || null;
+      } else {
+        this.selectedVariant = null;
+      }
+
+      const modal = document.getElementById('modal-product-detail');
+      if (!modal) return;
+
+      const titleEl = document.getElementById('detail-title');
+      const bodyEl = document.getElementById('detail-body');
+
+      titleEl.textContent = p.name;
+
+      const mainImg = (p.images && p.images[0]?.image_path) || 'assets/images/denim-jacket.svg';
+      const thumbsHtml = p.images.map((img, idx) => `
+        <img class="gallery-thumb ${idx === 0 ? 'active' : ''}" src="${App.escapeHtml(img.image_path)}" alt="Thumbnail" onclick="Catalog.switchDetailImage('${App.escapeHtml(img.image_path)}', this)">
+      `).join('');
+
+      let waChatBtn = '';
+      if (p.whatsapp_number) {
+        const cleanWa = p.whatsapp_number.replace(/\D/g, '');
+        const waMsg = encodeURIComponent(`Halo ${p.store_name}, saya tertarik dengan barang preloved "${p.name}" di Prelovedia.`);
+        waChatBtn = `
+          <a href="https://wa.me/${cleanWa}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="color:var(--color-success, #15803D); border-color:var(--color-success, #15803D);">
+            Chat Toko via WhatsApp
+          </a>
+        `;
+      }
+
+      // Review list
+      let reviewsHtml = '<p style="font-size:13px; color:var(--color-muted);">Belum ada ulasan untuk barang ini.</p>';
+      if (p.reviews && p.reviews.length > 0) {
+        reviewsHtml = p.reviews.map(r => `
+          <div style="padding: 10px 0; border-bottom: 1px solid var(--color-border); font-size:13px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span style="font-weight:600;">${App.escapeHtml(r.buyer_name)}</span>
+              <span style="color:var(--color-warning); display:inline-flex; align-items:center; gap:3px;">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" stroke="currentColor" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                <span>${r.rating}/5</span>
+              </span>
+            </div>
+            <div style="color:var(--color-ink);">${App.escapeHtml(r.comment)}</div>
+            <div style="font-size:11px; color:var(--color-muted); margin-top:2px;">${App.formatDate(r.created_at)}</div>
+          </div>
+        `).join('');
+      }
+
+      const activePrice = this.getVariantPrice(p, this.selectedVariant);
+      const activeStock = hasVars
+        ? (this.selectedVariant ? this.selectedVariant.stock : 0)
+        : (p.stock_quantity || 0);
+      const isProductOutOfStock = activeStock <= 0;
+
+      // Variants Selector Section
+      let variantsHtml = '';
+      if (hasVars) {
+        const variantLabel = this.selectedVariant 
+          ? App.escapeHtml(this.selectedVariant.name) 
+          : '<span style="color:var(--color-danger, #B91C1C);">(Semua Varian Habis)</span>';
+
+        variantsHtml = `
+          <div class="detail-variants-wrap" style="margin: 16px 0; padding: 12px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <span style="font-size:13px; font-weight:700; color:var(--color-ink);">
+                ${App.escapeHtml(p.variant_name || 'Pilihan Varian')}: <span id="detail-selected-variant-label" style="color:${this.selectedVariant ? 'var(--color-primary, #2563EB)' : 'var(--color-danger, #B91C1C)'}; font-weight:700;">${variantLabel}</span>
+              </span>
+              <span style="font-size:11px; color:var(--color-muted);">${p.variants.length} opsi</span>
+            </div>
+            <div class="variant-chips-grid" style="display:flex; flex-wrap:wrap; gap:8px;">
+              ${p.variants.map((v, vIdx) => {
+                const isSelected = this.selectedVariant && (this.selectedVariant.name === v.name || this.selectedVariant.id == v.id);
+                const isOutOfStock = v.stock <= 0;
+                const vFinalPrice = v.price !== undefined ? parseFloat(v.price) : (p.price + (parseFloat(v.price_diff) || 0));
+                const diffNum = vFinalPrice - p.price;
+                const diffText = diffNum > 0 
+                  ? `(+${App.formatRupiah(diffNum)})` 
+                  : (diffNum < 0 ? `(${App.formatRupiah(diffNum)})` : '');
+
+                return `
+                  <button type="button" 
+                    class="variant-chip-btn ${isSelected ? 'active' : ''} ${isOutOfStock ? 'disabled' : ''}" 
+                    data-variant-idx="${vIdx}"
+                    ${isOutOfStock ? 'disabled="disabled" aria-disabled="true" tabindex="-1" title="Stok varian habis (0 unit)"' : `onclick="Catalog.selectVariant(${vIdx})"`}>
+                    <span class="variant-chip-name">${App.escapeHtml(v.name)}</span>
+                    ${diffText ? `<span class="variant-chip-diff">${diffText}</span>` : ''}
+                    ${isOutOfStock ? `<span class="variant-chip-badge-out">Habis</span>` : `<span class="variant-chip-badge-stock">${v.stock} unit</span>`}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      bodyEl.innerHTML = `
+        <div class="detail-layout">
+          <div>
+            <div class="gallery-main">
+              <img id="detail-main-img" src="${App.escapeHtml(mainImg)}" alt="${App.escapeHtml(p.name)}">
+            </div>
+            <div class="gallery-thumbs">${thumbsHtml}</div>
+          </div>
+          <div>
+            <div style="font-size:12px; color:var(--color-muted); text-transform:uppercase; font-weight:700;">${App.escapeHtml(p.category)}</div>
+            <h2 style="font-size:24px; margin: 4px 0 12px; color:var(--color-ink);">${App.escapeHtml(p.name)}</h2>
+            <div id="detail-price-display" style="font-size:26px; font-weight:700; color:var(--color-ink-brand, #1E3A8A); margin-bottom:4px;">
+              ${App.formatRupiah(activePrice)}
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:13px; flex-wrap:wrap;">
+              ${(p.discount_percent && p.discount_percent > 0 && p.original_price > activePrice) ? `
+                <span style="color:var(--color-muted); text-decoration:line-through;">${App.formatRupiah(p.original_price)}</span>
+                <span style="background:#FFE4E6; color:#BE123C; font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px;">-${p.discount_percent}%</span>
+              ` : ''}
+              <span style="color:#B45309; font-weight:600; display:inline-flex; align-items:center; gap:3px;">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="#F59E0B" stroke="#F59E0B" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                <span>${parseFloat(p.avg_rating || 4.8).toFixed(1)}</span>
+              </span>
+              <span style="color:var(--color-muted);">• Terjual ${p.sold_count || 12}</span>
+              <span style="background:#ECFDF5; color:#047857; font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                <span>Bebas Ongkir</span>
+              </span>
+            </div>
+            
+            <div class="detail-condition-box">
+              <strong>Kondisi Barang:</strong> ${App.escapeHtml(p.condition_desc)}
+            </div>
+
+            ${variantsHtml}
+
+            <div style="margin: 16px 0;">
+              <h4 style="font-size:14px; margin-bottom:6px;">Deskripsi:</h4>
+              <p style="font-size:14px; color:var(--color-ink, #1F2937); line-height:1.6; white-space:pre-line;">${App.escapeHtml(p.description)}</p>
+            </div>
+
+            ${(App.currentUser && (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor')) ? `
+              <div style="margin-bottom:20px; padding:12px 14px; border-radius:12px; background:var(--color-primary-soft, #EFF6FF); border:1px solid var(--color-primary-line, #BFDBFE); font-size:13px; color:var(--color-ink-brand, #1E3A8A); font-weight:600;">
+                Mode Peninjauan ${App.currentUser.role === 'admin' ? 'Admin' : 'Penjual'}: Akun ${App.currentUser.role === 'admin' ? 'Admin Platform' : 'Penjual'} tidak dapat melakukan pemesanan atau menyimpan favorit.
+              </div>
+            ` : `
+              <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap;">
+                <span style="font-size:13px; font-weight:700; color:var(--color-ink);">Jumlah Pesanan:</span>
+                <div style="display:inline-flex; align-items:center; border:1px solid var(--color-border); border-radius:6px; overflow:hidden; background:var(--color-surface);">
+                  <button type="button" class="btn btn-sm" id="detail-qty-minus" style="border:none; border-radius:0; padding:6px 14px; background:var(--color-paper); font-weight:700; font-size:14px; cursor:pointer;" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.changeDetailQty(-1)">&minus;</button>
+                  <input type="number" id="detail-qty-input" value="${isProductOutOfStock ? 0 : 1}" min="${isProductOutOfStock ? 0 : 1}" max="${activeStock}" style="width:50px; text-align:center; border:none; font-weight:700; font-size:14px; background:transparent;" ${isProductOutOfStock ? 'disabled' : ''} onchange="Catalog.validateDetailQty(this, ${activeStock})">
+                  <button type="button" class="btn btn-sm" id="detail-qty-plus" style="border:none; border-radius:0; padding:6px 14px; background:var(--color-paper); font-weight:700; font-size:14px; cursor:pointer;" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.changeDetailQty(1, ${activeStock})">&plus;</button>
+                </div>
+                <span style="font-size:12px; color:var(--color-muted);">Tersedia: <strong id="detail-stock-count" style="color:${isProductOutOfStock ? 'var(--color-danger, #BE123C)' : 'var(--color-success, #047857)'};">${activeStock} unit${isProductOutOfStock ? ' (Habis)' : ''}</strong></span>
+              </div>
+
+              <div class="detail-sticky-actions">
+                <button id="detail-btn-cart" class="btn btn-secondary btn-lg" style="flex:1; min-width:140px; display:inline-flex; align-items:center; justify-content:center; gap:6px; ${isProductOutOfStock ? 'opacity:0.6; cursor:not-allowed;' : ''}" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.addToCartFromDetail()">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                  <span>${isProductOutOfStock ? 'Stok Habis' : '+ Keranjang'}</span>
+                </button>
+                <button id="detail-btn-buy" class="btn btn-primary btn-lg" style="flex:1.6; min-width:155px; ${isProductOutOfStock ? 'opacity:0.6; cursor:not-allowed;' : ''}" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.buyNow()">
+                  ${isProductOutOfStock ? 'Stok Habis' : 'Beli Sekarang &rarr;'}
+                </button>
+                <button class="btn btn-secondary btn-lg" onclick="Catalog.toggleFavorite(${p.id}, null)" title="Simpan ke favorit" aria-label="Simpan ke favorit" style="display:inline-flex; align-items:center; justify-content:center; padding:10px 14px; flex-shrink:0;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                </button>
+              </div>
+            `}
+
+            <div class="detail-store-card">
+              <div>
+                <div style="font-size:11px; color:var(--color-muted);">Penjual:</div>
+                <div style="font-weight:700; font-size:15px; color:var(--color-ink);">${App.escapeHtml(p.store_name)} <span style="font-size:12px; font-weight:500; color:var(--color-muted);">• ${App.escapeHtml(p.store_city || 'Kota Bandung')}</span></div>
+                <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(p.store_description || '')}</div>
+              </div>
+              <div>${waChatBtn}</div>
+            </div>
+
+            <div style="margin-top:24px;">
+              <h4 style="font-size:14px; margin-bottom:8px;">Ulasan Pembeli Terverifikasi</h4>
+              <div>${reviewsHtml}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      App.showModal('modal-product-detail');
+    } catch (err) {
+      App.toast('Gagal memuat detail produk: ' + err.message, 'error');
+    }
+  },
+
+  getVariantPrice(product, variant) {
+    if (!product) return 0;
+    if (variant) {
+      return variant.price !== undefined
+        ? parseFloat(variant.price)
+        : (parseFloat(product.price) + (parseFloat(variant.price_diff) || 0));
+    }
+    return parseFloat(product.price) || 0;
+  },
+
+  getActiveMaxStock() {
+    const p = App.currentProduct;
+    if (!p) return 99;
+    const hasVars = p.has_variants && Array.isArray(p.variants) && p.variants.length > 0;
+    if (hasVars) {
+      return this.selectedVariant ? Math.max(0, parseInt(this.selectedVariant.stock, 10) || 0) : 0;
+    }
+    return Math.max(0, parseInt(p.stock_quantity, 10) || 0);
+  },
+
+  selectVariant(vIdx) {
+    if (!App.currentProduct || !App.currentProduct.variants) return;
+    const v = App.currentProduct.variants[vIdx];
+    if (!v || v.stock <= 0) {
+      App.toast('Varian ini sudah habis dan tidak dapat dipilih.', 'warning');
+      return;
+    }
+    this.selectedVariant = v;
+
+    // Update active visual button
+    document.querySelectorAll('.variant-chip-btn').forEach(btn => {
+      const idx = parseInt(btn.getAttribute('data-variant-idx'));
+      btn.classList.toggle('active', idx === vIdx);
+    });
+
+    // Update text label
+    const labelEl = document.getElementById('detail-selected-variant-label');
+    if (labelEl) {
+      labelEl.textContent = v.name;
+      labelEl.style.color = 'var(--color-primary, #2563EB)';
+    }
+
+    // Update dynamic price
+    const finalPrice = this.getVariantPrice(App.currentProduct, v);
+    const priceEl = document.getElementById('detail-price-display');
+    if (priceEl) priceEl.textContent = App.formatRupiah(finalPrice);
+
+    // Update stock counter & max limits
+    const stockEl = document.getElementById('detail-stock-count');
+    if (stockEl) {
+      stockEl.textContent = `${v.stock} unit`;
+      stockEl.style.color = 'var(--color-primary, #2563EB)';
+    }
+
+    const qtyInput = document.getElementById('detail-qty-input');
+    const minusBtn = document.getElementById('detail-qty-minus');
+    const plusBtn = document.getElementById('detail-qty-plus');
+    if (qtyInput) {
+      qtyInput.disabled = false;
+      qtyInput.min = 1;
+      qtyInput.max = v.stock;
+      if (parseInt(qtyInput.value) < 1 || parseInt(qtyInput.value) > v.stock) {
+        qtyInput.value = 1;
+      }
+    }
+    if (minusBtn) minusBtn.disabled = false;
+    if (plusBtn) plusBtn.disabled = false;
+
+    // Aktifkan tombol keranjang & beli
+    const cartBtn = document.getElementById('detail-btn-cart');
+    const buyBtn = document.getElementById('detail-btn-buy');
+    if (cartBtn) {
+      cartBtn.disabled = false;
+      cartBtn.style.opacity = '1';
+      cartBtn.style.cursor = 'pointer';
+      const span = cartBtn.querySelector('span');
+      if (span) span.textContent = '+ Keranjang';
+    }
+    if (buyBtn) {
+      buyBtn.disabled = false;
+      buyBtn.style.opacity = '1';
+      buyBtn.style.cursor = 'pointer';
+      buyBtn.innerHTML = 'Beli Sekarang &rarr;';
+    }
+  },
+
+  changeDetailQty(delta) {
+    const input = document.getElementById('detail-qty-input');
+    if (!input) return;
+    const maxStock = this.getActiveMaxStock();
+    let val = (parseInt(input.value, 10) || 1) + delta;
+    if (val < 1) val = 1;
+    if (val > maxStock) {
+      val = maxStock;
+      App.toast(`Maksimal pesanan sesuai sisa stok (${maxStock} unit).`, 'warning');
+    }
+    input.value = val;
+  },
+
+  validateDetailQty(input) {
+    const maxStock = this.getActiveMaxStock();
+    let val = parseInt(input.value, 10) || 1;
+    if (val < 1) val = 1;
+    if (val > maxStock) {
+      val = maxStock;
+      App.toast(`Maksimal pesanan sesuai sisa stok (${maxStock} unit).`, 'warning');
+    }
+    input.value = val;
+  },
+
+  switchDetailImage(path, thumbEl) {
+    const mainImg = document.getElementById('detail-main-img');
+    if (mainImg && mainImg.getAttribute('src') !== path) {
+      mainImg.classList.add('is-switching');
+      setTimeout(() => {
+        mainImg.src = path;
+        const reveal = () => mainImg.classList.remove('is-switching');
+        if (mainImg.complete) {
+          setTimeout(reveal, 20);
+        } else {
+          mainImg.onload = reveal;
+          mainImg.onerror = reveal;
+        }
+      }, 90);
+    }
+    document.querySelectorAll('.gallery-thumb').forEach(el => el.classList.remove('active'));
+    if (thumbEl) thumbEl.classList.add('active');
+  },
+
+  quickAddToCart(productId) {
+    if (!App.currentUser) {
+      App.toast('Silakan masuk (login) terlebih dahulu untuk menambahkan barang ke keranjang.', 'warning');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
+      return;
+    }
+    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
+      App.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan.', 'warning');
+      return;
+    }
+    const p = this.products.find(item => item.id === productId);
+    if (!p) return;
+    if (p.stock_quantity <= 0) {
+      App.toast('Maaf, stok produk ini sedang habis.', 'warning');
+      return;
+    }
+    // Jika produk memiliki varian, buka detail produk agar pembeli memilih varian yang diinginkan
+    if (p.has_variants && Array.isArray(p.variants) && p.variants.length > 0) {
+      this.openDetail(productId);
+      App.toast(`Produk ini memiliki pilihan ${p.variant_name || 'varian'}. Silakan pilih varian yang diinginkan.`, 'info');
+      return;
+    }
+    App.addToCart(p, 1);
+  },
+
+  addToCartFromDetail() {
+    if (!App.currentUser) {
+      App.toast('Silakan masuk (login) terlebih dahulu untuk menambahkan barang ke keranjang.', 'warning');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
+      return;
+    }
+    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
+      App.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan.', 'warning');
+      return;
+    }
+    const p = App.currentProduct;
+    if (!p) return;
+
+    if (p.has_variants && Array.isArray(p.variants) && p.variants.length > 0) {
+      if (!this.selectedVariant) {
+        App.toast(`Silakan pilih salah satu ${p.variant_name || 'varian'} terlebih dahulu.`, 'warning');
+        return;
+      }
+      if (this.selectedVariant.stock <= 0) {
+        App.toast('Maaf, stok varian ini sedang habis.', 'warning');
+        return;
+      }
+    } else {
+      if (p.stock_quantity <= 0) {
+        App.toast('Maaf, stok produk ini sedang habis.', 'warning');
+        return;
+      }
+    }
+
+    const qtyInput = document.getElementById('detail-qty-input');
+    const qty = parseInt(qtyInput ? qtyInput.value : 1) || 1;
+
+    const finalPrice = (this.selectedVariant && p.has_variants)
+      ? this.getVariantPrice(p, this.selectedVariant)
+      : p.price;
+    const finalStock = (this.selectedVariant && p.has_variants)
+      ? this.selectedVariant.stock
+      : p.stock_quantity;
+
+    const options = {
+      selected_variant: this.selectedVariant ? this.selectedVariant.name : null,
+      selected_variant_id: this.selectedVariant ? this.selectedVariant.id : null,
+      variant_name: p.variant_name || 'Varian',
+      price: finalPrice,
+      stock: finalStock
+    };
+
+    App.addToCart(p, qty, options);
+  },
+
+  buyNow() {
+    if (!App.currentUser) {
+      App.toast('Silakan masuk (login) terlebih dahulu untuk melanjutkan pembelian.', 'warning');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html#checkout');
+      return;
+    }
+    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
+      App.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan.', 'warning');
+      return;
+    }
+    const p = App.currentProduct;
+    if (!p) return;
+
+    if (p.has_variants && Array.isArray(p.variants) && p.variants.length > 0) {
+      if (!this.selectedVariant) {
+        App.toast(`Silakan pilih salah satu ${p.variant_name || 'varian'} terlebih dahulu.`, 'warning');
+        return;
+      }
+      if (this.selectedVariant.stock <= 0) {
+        App.toast('Maaf, stok varian ini sedang habis.', 'warning');
+        return;
+      }
+    } else {
+      if (p.stock_quantity <= 0) {
+        App.toast('Maaf, stok produk ini sedang habis.', 'warning');
+        return;
+      }
+    }
+
+    const qtyInput = document.getElementById('detail-qty-input');
+    const qty = parseInt(qtyInput ? qtyInput.value : 1) || 1;
+
+    const finalPrice = (this.selectedVariant && p.has_variants)
+      ? this.getVariantPrice(p, this.selectedVariant)
+      : p.price;
+    const finalStock = (this.selectedVariant && p.has_variants)
+      ? this.selectedVariant.stock
+      : p.stock_quantity;
+
+    const options = {
+      selected_variant: this.selectedVariant ? this.selectedVariant.name : null,
+      selected_variant_id: this.selectedVariant ? this.selectedVariant.id : null,
+      variant_name: p.variant_name || 'Varian',
+      price: finalPrice,
+      stock: finalStock,
+      select_only_this: true
+    };
+
+    const added = App.addToCart(p, qty, options);
+    if (added) {
+      App.closeModal('modal-product-detail');
+      App.navigate('checkout');
+    }
+  },
+
+  async toggleFavorite(productId, btnEl) {
+    if (!App.currentUser) {
+      App.toast('Silakan masuk terlebih dahulu untuk menyimpan barang ke favorit.', 'warning');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html#favorites');
+      return;
+    }
+    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
+      App.toast('Akun Penjual/Admin tidak dapat menyimpan barang favorit.', 'warning');
+      return;
+    }
+
+    try {
+      const res = await App.api('api/favorites.php?action=toggle', 'POST', { product_id: productId });
+      App.toast(res.message, 'success');
+      if (btnEl) {
+        btnEl.classList.toggle('active', res.is_favorite);
+      }
+      if (App.activeView === 'favorites') {
+        await this.loadFavorites();
+      }
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async loadFavorites() {
+    const container = document.getElementById('favorites-grid');
+    if (!container) return;
+
+    if (!App.currentUser) {
+      container.innerHTML = App.renderLoginPromptCard({
+        title: 'Login Diperlukan untuk Favorit',
+        returnHash: 'index.html#favorites'
+      });
+      return;
+    }
+
+    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
+      const isAdm = App.currentUser.role === 'admin';
+      container.innerHTML = `
+        <div class="empty-state">
+          <h3 class="empty-state-title">Fitur Favorit Khusus Pelanggan</h3>
+          <p class="empty-state-desc">Akun ${isAdm ? 'Admin Platform' : 'Penjual'} dikhususkan untuk pengelolaan operasional toko dan sistem, bukan untuk daftar belanja.</p>
+          ${isAdm
+            ? `<button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('admin')">Buka CMS Admin &rarr;</button>`
+            : `<a href="vendor.html" class="btn btn-primary" style="padding:10px 24px;">Buka CMS Penjual &rarr;</a>`
+          }
+        </div>
+      `;
+      return;
+    }
+
+    if (!container.innerHTML || !container.innerHTML.trim()) {
+      container.innerHTML = '<div style="grid-column:1 / -1; text-align:center; padding:48px;">Memuat favorit...</div>';
+    }
+
+    try {
+      const res = await App.api('api/favorites.php?action=list');
+      const favs = res.favorites || [];
+
+      if (favs.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            </div>
+            <h3 class="empty-state-title">Daftar Favorit Masih Kosong</h3>
+            <p class="empty-state-desc">Jelajahi katalog dan klik ikon hati untuk menyimpan barang preloved yang Anda minati.</p>
+            <button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('catalog')">Jelajahi Katalog &rarr;</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = favs.map((p, idx) => {
+        const price = App.formatRupiah(p.price);
+        return `
+          <article class="product-card reveal-stagger" style="--stagger-i:${Math.min(idx, 10)};" onclick="Catalog.openDetail(${p.id})">
+            <div class="product-image-wrap">
+              <img class="product-image" src="${App.escapeHtml(p.primary_image)}" alt="${App.escapeHtml(p.name)}" loading="lazy">
+              ${this.getConditionBadge(p.condition_desc)}
+              <button type="button" class="btn-favorite-card active" onclick="event.stopPropagation(); Catalog.toggleFavorite(${p.id}, this);" title="Hapus dari favorit" aria-label="Hapus ${App.escapeHtml(p.name)} dari favorit">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="#B91C1C" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+              </button>
+            </div>
+            <div class="product-card-body">
+              <h3 class="product-name" title="${App.escapeHtml(p.name)}">${App.escapeHtml(p.name)}</h3>
+              <div class="product-price-section">
+                <div class="product-price">${price}</div>
+              </div>
+              <div class="product-meta-location" title="${App.escapeHtml(p.store_name)}">
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                <span class="store-name-text">${App.escapeHtml(p.store_name)}</span>
+              </div>
+              <div class="product-card-action-wrap">
+                <button type="button" class="btn-cart-compact" onclick="event.stopPropagation(); Catalog.quickAddToCart(${p.id});" aria-label="Tambah ${App.escapeHtml(p.name)} ke keranjang">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                  <span>+ Keranjang</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+    } catch (err) {
+      container.innerHTML = `<div style="color:var(--color-danger); text-align:center;">Gagal memuat favorit: ${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
+  selectExploreStore(vendorId, storeName) {
+    this.exploreVendorFilter = { id: parseInt(vendorId, 10), name: storeName };
+    this.exploreCategoryFilter = null;
+    this.searchQuery = '';
+    this.syncSearchInputs('');
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return window.App && App.withViewTransition
+      ? App.withViewTransition(() => this.renderExploreView())
+      : this.renderExploreView();
+  },
+
+  clearExploreStoreFilter() {
+    this.exploreVendorFilter = null;
+    return window.App && App.withViewTransition
+      ? App.withViewTransition(() => this.renderExploreView())
+      : this.renderExploreView();
+  },
+
+  selectExploreCategory(catName) {
+    this.exploreCategoryFilter = catName || null;
+    this.exploreVendorFilter = null;
+    this.searchQuery = '';
+    this.syncSearchInputs('');
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return window.App && App.withViewTransition
+      ? App.withViewTransition(() => this.renderExploreView())
+      : this.renderExploreView();
+  },
+
+  clearExploreCategoryFilter() {
+    this.exploreCategoryFilter = null;
+    return window.App && App.withViewTransition
+      ? App.withViewTransition(() => this.renderExploreView())
+      : this.renderExploreView();
+  },
+
+  renderExploreStoreCardHtml(v, db, allProds) {
+    const storeProds = allProds.filter(p => parseInt(p.vendor_id, 10) === parseInt(v.id, 10));
+    const coverImg = this.resolveProductImage(db, storeProds[0]);
+    const rating = (4.7 + (v.id * 0.1)).toFixed(1);
+    const cityMap = { 1: 'Bandung', 2: 'Jakarta', 3: 'Surabaya' };
+    const storeCity = v.city || cityMap[v.id] || 'Indonesia';
+
+    return `
+      <button type="button" class="explore-store-card" onclick="Catalog.selectExploreStore(${v.id}, '${App.escapeHtml(v.store_name)}')">
+        <div style="min-width:0; flex:1;">
+          <span class="explore-store-meta">${storeProds.length} barang &bull; ${rating} ★</span>
+          <div class="explore-store-title">${App.escapeHtml(v.store_name)}</div>
+          <div class="explore-store-sub">${App.escapeHtml(storeCity)}</div>
+        </div>
+        <img class="explore-store-avatar" src="${App.escapeHtml(coverImg)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
+      </button>
+    `;
+  },
+
+  scrollExploreStores(direction = 1) {
+    const track = document.getElementById('explore-stores-track');
+    if (!track) return;
+    const card = track.querySelector('.explore-store-card');
+    const step = card ? (card.getBoundingClientRect().width + 14) : 260;
+    if (typeof track.scrollBy === 'function') {
+      track.scrollBy({ left: direction * step, behavior: 'smooth' });
+    } else {
+      track.scrollLeft = (track.scrollLeft || 0) + direction * step;
+    }
+  },
+
+  async renderExploreView() {
+    const container = document.getElementById('explore-view-container');
+    if (!container) return;
+
+    if (window.App && typeof App.setFloatingOmniboxVisible === 'function') {
+      App.setFloatingOmniboxVisible(true);
+    } else {
+      const btmOmnibox = document.getElementById('floating-bottom-omnibox-wrap');
+      if (btmOmnibox) btmOmnibox.style.display = 'flex';
+    }
+
+    if (!container.innerHTML || !container.innerHTML.trim()) {
+      container.innerHTML = '<div style="text-align:center; padding:48px;">Memuat eksplorasi kategori &amp; toko...</div>';
+    }
+
+    try {
+      const res = await App.api('api/products.php?action=list');
+      const allProds = res.products || [];
+      if (!this.products || this.products.length === 0) {
+        this.products = allProds;
+      }
+
+      if (Array.isArray(res.vendors)) {
+        this.vendors = res.vendors;
+      }
+      const db = window.DB ? window.DB.getData() : null;
+      const activeVendors = (Array.isArray(res.vendors) && res.vendors.length > 0)
+        ? res.vendors
+        : ((db && Array.isArray(db.vendors))
+          ? db.vendors.filter(v => v.status === 'aktif' || !v.status)
+          : []);
+
+      const pByCat = {};
+      allProds.forEach(p => {
+        if (!pByCat[p.category]) pByCat[p.category] = [];
+        pByCat[p.category].push(p);
+      });
+
+      const categoriesList = ['Pakaian', 'Tas & Aksesori', 'Elektronik & Gadget', 'Sepatu', 'Hobi & Koleksi'];
+      const catColors = {
+        'Pakaian': 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
+        'Tas & Aksesori': 'linear-gradient(135deg, #78350F 0%, #92400E 100%)',
+        'Elektronik & Gadget': 'linear-gradient(135deg, #0F172A 0%, #334155 100%)',
+        'Sepatu': 'linear-gradient(135deg, #115E59 0%, #0F766E 100%)',
+        'Hobi & Koleksi': 'linear-gradient(135deg, #4C1D95 0%, #4338CA 100%)'
+      };
+
+      // 1. Optional Explore Search / Store / Category Focused Band
+      let searchBandHtml = '';
+      const q = (this.searchQuery || '').trim();
+      if (q) {
+        const ql = q.toLowerCase();
+        const matchedStores = activeVendors.filter(v =>
+          ((v.store_name || '') + ' ' + (v.description || '')).toLowerCase().includes(ql)
+        );
+        const matchedProducts = allProds.filter(p => {
+          const hay = [
+            p.name || '',
+            p.description || '',
+            p.condition_desc || '',
+            p.category || '',
+            p.store_name || ''
+          ].join(' ').toLowerCase();
+          return hay.includes(ql);
+        });
+
+        searchBandHtml = `
+          <div id="explore-search-results" class="explore-search-band">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px;">
+              <div>
+                <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-primary, #2563EB); letter-spacing:0.04em;">Hasil Pencarian di Jelajahi</div>
+                <h2 style="font-family:var(--font-display); font-size:22px; color:var(--color-ink-brand, #1E3A8A); margin:4px 0 2px;">"${App.escapeHtml(q)}"</h2>
+                <div style="font-size:13px; color:var(--color-muted, #4B5563);">${matchedProducts.length} produk &bull; ${matchedStores.length} toko ditemukan</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Catalog.clearSearch()">Hapus Pencarian &times;</button>
+            </div>
+            ${matchedStores.length > 0 ? `
+              <div style="margin-bottom:20px;">
+                <div style="font-size:13px; font-weight:700; color:var(--color-ink-brand, #1E3A8A); margin-bottom:10px;">Toko yang Cocok</div>
+                <div class="explore-stores-carousel">
+                  ${matchedStores.map(v => this.renderExploreStoreCardHtml(v, db, allProds)).join('')}
+                </div>
+              </div>
+            ` : ''}
+            ${matchedProducts.length > 0 ? `
+              <div class="product-grid">
+                ${matchedProducts.map(p => this.renderProductCardHtml(p)).join('')}
+              </div>
+            ` : (matchedStores.length === 0 ? `
+              <div class="empty-state empty-state-mascot-card" style="margin:12px auto;">
+                <div class="empty-state-mascot-wrap">
+                  <img class="empty-state-mascot" src="assets/images/mascot-search-empty.jpg" alt="Pencarian tidak ditemukan">
+                </div>
+                <h3 class="empty-state-title" style="margin-bottom:18px;">Tidak ada hasil untuk "${App.escapeHtml(q)}"</h3>
+                <button type="button" class="btn btn-primary" style="padding:10px 24px;" onclick="Catalog.clearSearch()">Tampilkan Semua Jelajahi</button>
+              </div>
+            ` : '')}
+          </div>
+        `;
+      } else if (this.exploreVendorFilter) {
+        const selectedStore = activeVendors.find(v => parseInt(v.id, 10) === this.exploreVendorFilter.id);
+        const storeProds = allProds.filter(p => parseInt(p.vendor_id, 10) === this.exploreVendorFilter.id);
+        searchBandHtml = `
+          <div id="explore-store-showcase" class="explore-search-band">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px;">
+              <div>
+                <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-primary, #2563EB); letter-spacing:0.04em;">Etalase Toko</div>
+                <h2 style="font-family:var(--font-display); font-size:24px; color:var(--color-ink-brand, #1E3A8A); margin:4px 0 2px;">${App.escapeHtml(this.exploreVendorFilter.name)}</h2>
+                <div style="font-size:13px; color:var(--color-muted, #4B5563);">${storeProds.length} barang aktif${selectedStore && selectedStore.description ? ' &bull; ' + App.escapeHtml(selectedStore.description) : ''}</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Catalog.clearExploreStoreFilter()">Kembali ke Semua Jelajahi &times;</button>
+            </div>
+            ${storeProds.length > 0 ? `
+              <div class="product-grid">
+                ${storeProds.map(p => this.renderProductCardHtml(p)).join('')}
+              </div>
+            ` : `
+              <div class="empty-state" style="margin:12px auto;">
+                <h3 class="empty-state-title">Belum ada barang aktif di toko ini</h3>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Catalog.clearExploreStoreFilter()">Lihat Toko Lainnya</button>
+              </div>
+            `}
+          </div>
+        `;
+      } else if (this.exploreCategoryFilter) {
+        const catProds = pByCat[this.exploreCategoryFilter] || [];
+        searchBandHtml = `
+          <div id="explore-category-showcase" class="explore-search-band">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px;">
+              <div>
+                <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-primary, #2563EB); letter-spacing:0.04em;">Kategori Kurasi</div>
+                <h2 style="font-family:var(--font-display); font-size:24px; color:var(--color-ink-brand, #1E3A8A); margin:4px 0 2px;">${App.escapeHtml(this.exploreCategoryFilter)}</h2>
+                <div style="font-size:13px; color:var(--color-muted, #4B5563);">${catProds.length} barang preloved lolos kurasi</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Catalog.clearExploreCategoryFilter()">Kembali ke Semua Jelajahi &times;</button>
+            </div>
+            ${catProds.length > 0 ? `
+              <div class="product-grid">
+                ${catProds.map(p => this.renderProductCardHtml(p)).join('')}
+              </div>
+            ` : `
+              <div class="empty-state" style="margin:12px auto;">
+                <h3 class="empty-state-title">Belum ada barang di kategori ini</h3>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Catalog.clearExploreCategoryFilter()">Telusuri Kategori Lain</button>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      const isFocusedMode = Boolean(searchBandHtml);
+      const discoveryHtml = isFocusedMode ? '' : `
+        <!-- 3 Editorial Spotlight Banners -->
+        <div class="explore-editorial-grid">
+          <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Pakaian');">
+            <img class="explore-editorial-bg" src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=600&h=400&q=80" alt="Gaya Kasual Vintage Pilihan">
+            <div class="explore-editorial-overlay">
+              <span class="explore-tag-pill">Pilihan Kurator</span>
+              <div class="explore-editorial-bottom">
+                <div>
+                  <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">Gaya Kasual Vintage Pilihan</h3>
+                  <div style="font-size:12px; color:rgba(255,255,255,0.85);">Kurasi jaket denim &amp; kemeja linen terawat.</div>
+                </div>
+                <div class="explore-arrow-circle">&rarr;</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Elektronik & Gadget');">
+            <img class="explore-editorial-bg" src="https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=600&h=400&q=80" alt="Kamera dan Audio Analog Klasik">
+            <div class="explore-editorial-overlay">
+              <span class="explore-tag-pill">Pilihan Kurator</span>
+              <div class="explore-editorial-bottom">
+                <div>
+                  <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">Kamera &amp; Audio Analog Klasik</h3>
+                  <div style="font-size:12px; color:rgba(255,255,255,0.85);">Kamera Canonet QL17 &amp; Walkman klasik.</div>
+                </div>
+                <div class="explore-arrow-circle">&rarr;</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Tas & Aksesori');">
+            <img class="explore-editorial-bg" src="https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=600&h=400&q=80" alt="Kulit Patina dan Jam Mekanik">
+            <div class="explore-editorial-overlay">
+              <span class="explore-tag-pill">Sorotan Koleksi</span>
+              <div class="explore-editorial-bottom">
+                <div>
+                  <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">Kulit Patina &amp; Jam Mekanik</h3>
+                  <div style="font-size:12px; color:rgba(255,255,255,0.85);">Tas kulit asli &amp; jam tangan Seiko otomatis.</div>
+                </div>
+                <div class="explore-arrow-circle">&rarr;</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Browse Categories (5 Product Categories + Toko Pilihan Card) -->
+        <div style="margin-bottom:36px;">
+          <h2 class="section-headline">Telusuri Kategori</h2>
+          <div class="browse-categories-grid">
+            ${categoriesList.map(cat => {
+              const catProds = pByCat[cat] || [];
+              const p1 = catProds[0];
+              const p2 = catProds[1];
+              return `
+                <div class="browse-cat-card" style="background:${catColors[cat] || '#1E3A8A'};" onclick="Catalog.selectExploreCategory('${App.escapeHtml(cat)}');">
+                  <div class="browse-cat-title">${App.escapeHtml(cat)}</div>
+                  <div class="browse-cat-swatches">
+                    <img class="browse-cat-swatch-img" src="${(p1 && p1.primary_image) || 'assets/images/leather-bag.svg'}" alt="Item">
+                    <img class="browse-cat-swatch-img" src="${(p2 && p2.primary_image) || (p1 && p1.primary_image) || 'assets/images/denim-jacket.svg'}" alt="Item">
+                  </div>
+                </div>
+              `;
+            }).join('')}
+            <div class="browse-cat-card" style="background:linear-gradient(135deg, #1E293B 0%, #1E3A8A 100%);" onclick="document.getElementById('explore-stores-section')?.scrollIntoView({behavior:'smooth'});">
+              <div class="browse-cat-title">Toko Pilihan (${activeVendors.length})</div>
+              <div class="browse-cat-swatches">
+                <img class="browse-cat-swatch-img" src="${(allProds[0] && allProds[0].primary_image) || 'assets/images/denim-jacket.svg'}" alt="Toko 1">
+                <img class="browse-cat-swatch-img" src="${(allProds[6] && allProds[6].primary_image) || (allProds[1] && allProds[1].primary_image) || 'assets/images/leather-bag.svg'}" alt="Toko 2">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Toko-Toko Terpercaya (Simple Swipe Carousel) -->
+        <div id="explore-stores-section" class="explore-stores-section">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
+            <h2 class="section-headline" style="margin:0;">Toko Pilihan &rsaquo;</h2>
+            <div class="showcase-carousel-arrows" aria-label="Geser toko pilihan">
+              <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.scrollExploreStores(-1)" title="Toko sebelumnya" aria-label="Geser toko ke kiri">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.scrollExploreStores(1)" title="Toko berikutnya" aria-label="Geser toko ke kanan">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+          </div>
+          <div id="explore-stores-track" class="explore-stores-carousel">
+            ${activeVendors.map(v => this.renderExploreStoreCardHtml(v, db, allProds)).join('')}
+          </div>
+        </div>
+
+        <!-- Section: Multi-Category Horizontal Product Carousels -->
+        ${categoriesList.map(cat => {
+          const catProds = pByCat[cat] || [];
+          if (catProds.length === 0) return '';
+          return `
+            <div class="category-carousel-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <h3 class="section-headline" style="margin:0; cursor:pointer;" onclick="Catalog.selectExploreCategory('${App.escapeHtml(cat)}');">
+                  Terpopuler di ${App.escapeHtml(cat)} &rsaquo;
+                </h3>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Catalog.selectExploreCategory('${App.escapeHtml(cat)}');">
+                  Lihat Semua &rarr;
+                </button>
+              </div>
+              <div class="category-carousel-track">
+                ${catProds.map(p => `
+                  <div class="category-carousel-item">
+                    ${this.renderProductCardHtml(p)}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+
+      container.innerHTML = `
+        <div style="margin-bottom:18px;">
+          <h1 style="font-family:var(--font-display); font-size:clamp(24px, 5vw, 38px); font-weight:800; color:var(--color-ink-brand, #1E3A8A); letter-spacing:-0.04em;">Jelajahi</h1>
+        </div>
+
+        ${searchBandHtml}
+        ${discoveryHtml}
+      `;
+
+      const storesTrack = document.getElementById('explore-stores-track');
+      if (storesTrack) {
+        let dragStartX = 0;
+        this.bindSwipeGesture(storesTrack, {
+          mouseOnly: true,
+          onStart: () => {
+            dragStartX = storesTrack.scrollLeft || 0;
+          },
+          onMove: (dx) => {
+            storesTrack.scrollLeft = dragStartX - dx;
+          }
+        });
+      }
+
+    } catch (e) {
+      container.innerHTML = `<div style="color:var(--color-danger); text-align:center;">Gagal memuat halaman explore: ${App.escapeHtml(e.message)}</div>`;
+    }
+  },
+
+  async renderDealsView() {
+    const container = document.getElementById('deals-view-container');
+    if (!container) return;
+
+    if (window.App && typeof App.setFloatingOmniboxVisible === 'function') {
+      App.setFloatingOmniboxVisible(true);
+    } else {
+      const btmOmnibox = document.getElementById('floating-bottom-omnibox-wrap');
+      if (btmOmnibox) btmOmnibox.style.display = 'flex';
+    }
+
+    if (!container.innerHTML || !container.innerHTML.trim()) {
+      container.innerHTML = '<div style="text-align:center; padding:48px;">Memuat penawaran diskon...</div>';
+    }
+
+    try {
+      if (!this.products || this.products.length === 0) {
+        const res = await App.api('api/products.php?action=list');
+        this.products = res.products || [];
+      }
+
+      // Fetch deals banner
+      let currentBan = {
+        title: 'Diskon Pilihan s/d 25%',
+        subtitle: 'Harga spesial stok terbatas.',
+        image_url: 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=1200&h=600&q=80',
+        cta_text: 'Lihat Promo',
+        target_action: 'deals'
+      };
+
+      try {
+        const banRes = await App.api('api/banners.php?action=list&placement=deals');
+        if (banRes && banRes.banners && banRes.banners.length > 0) {
+          const found = banRes.banners.find(b => b.placement === 'deals') || banRes.banners[0];
+          if (found) currentBan = found;
+        }
+      } catch (e) {}
+
+      const discounted = this.products
+        .filter(p => (p.discount_percent || 0) > 0 || (p.original_price && p.original_price > p.price))
+        .sort((a, b) => ((b.original_price || b.price) - b.price) - ((a.original_price || a.price) - a.price));
+
+      const maxSaving = discounted.reduce((acc, p) => Math.max(acc, (p.original_price || p.price) - p.price), 0);
+
+      container.innerHTML = `
+        <!-- Deals Curved Hero Feature Banner (Configured via CMS Admin) -->
+        <div class="curated-feature-banner deals-hero-banner">
+          <img class="curated-banner-bg" src="${App.escapeHtml(currentBan.image_url)}" alt="${App.escapeHtml(currentBan.title)}" loading="lazy">
+          <div class="curated-banner-overlay deals-banner-overlay">
+            <h1 class="curated-banner-title deals-banner-title">${App.escapeHtml(currentBan.title)}</h1>
+            ${currentBan.subtitle ? `<p class="curated-banner-desc" style="margin-bottom:0;">${App.escapeHtml(currentBan.subtitle)}</p>` : ''}
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h2 class="section-headline" style="margin:0; font-size:22px;">Promo Kurasi Eksklusif</h2>
+            <span style="font-size:13px; color:var(--color-muted, #4B5563);">${discounted.length} barang pilihan sedang turun harga${maxSaving > 0 ? ` &bull; Hemat hingga ${App.formatRupiah(maxSaving)}` : ''}</span>
+          </div>
+          <span style="background:#FFE4E6; color:#BE123C; font-size:12px; font-weight:700; padding:6px 14px; border-radius:999px;">Stok Terbatas (1-3 Unit)</span>
+        </div>
+
+        <div class="product-grid">
+          ${discounted.map(p => this.renderProductCardHtml(p)).join('')}
+        </div>
+      `;
+    } catch (e) {
+      container.innerHTML = `<div style="color:var(--color-danger); text-align:center;">Gagal memuat halaman deals: ${App.escapeHtml(e.message)}</div>`;
+    }
+  }
+};
+
+window.Catalog = Catalog;

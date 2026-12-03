@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <rect width="400" height="400" fill="#F7F4EC"/>
+  <rect x="20" y="20" width="360" height="360" rx="16" fill="#FFFFFF" stroke="#D8D8CF" stroke-width="2"/>
+  <!-- Vinyl Sleeve behind -->
+  <rect x="70" y="90" width="160" height="160" rx="8" fill="#C66B4E" stroke="#26322E" stroke-width="3"/>
+  <text x="150" y="150" font-family="'Fraunces', serif" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">CHRISYE</text>
+  <text x="150" y="170" font-family="'DM Sans', sans-serif" font-size="9" fill="#E9DFC9" text-anchor="middle">Badai Pasti Berlalu</text>
+  <!-- Vinyl Disc popping out -->
+  <circle cx="250" cy="180" r="85" fill="#1B1E1D" stroke="#26322E" stroke-width="4"/>
+  <circle cx="250" cy="180" r="70" fill="none" stroke="#343A38" stroke-width="2"/>
+  <circle cx="250" cy="180" r="55" fill="none" stroke="#343A38" stroke-width="2"/>
+  <circle cx="250" cy="180" r="40" fill="none" stroke="#343A38" stroke-width="2"/>
+  <!-- Vinyl Center Label -->
+  <circle cx="250" cy="180" r="28" fill="#315E4B" stroke="#26322E" stroke-width="2"/>
+  <circle cx="250" cy="180" r="5" fill="#F7F4EC"/>
+  <text x="200" y="360" font-family="'DM Sans', sans-serif" font-size="14" font-weight="600" fill="#26322E" text-anchor="middle">Piringan Hitam Vinyl</text>
+</svg>

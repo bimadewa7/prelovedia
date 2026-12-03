@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prelovedia : Mode CMS Penjual &amp; Operasional Toko</title>
+  <meta name="description" content="Dashboard CMS Penjual Prelovedia: kelola katalog produk preloved, crop foto persegi (1:1), verifikasi pembayaran manual, dan pantau persediaan stok.">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+
+  <!-- Typography from Google Fonts (Plus Jakarta Sans Display + DM Sans UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS Play CDN & Five Mart Light Palette Theme Configuration -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              blueHover: '#1D4ED8',
+              darkblue: '#1E3A8A',
+              lightblue: '#EFF6FF',
+              tint: '#DBEAFE',
+              line: '#BFDBFE',
+              yellow: '#FACC15',
+              yellowHover: '#EAB308'
+            },
+            ui: {
+              page: '#F9FAFB',
+              line: '#F3F4F6',
+              lineStrong: '#E5E7EB',
+              text: '#1F2937',
+              text2: '#4B5563',
+              muted: '#6B7280',
+              icon: '#9CA3AF'
+            },
+            status: {
+              successText: '#15803D', successBg: '#DCFCE7',
+              warningText: '#92400E', warningBg: '#FEF3C7',
+              dangerText: '#B91C1C',  dangerBg: '#FEE2E2',
+              infoText: '#1D4ED8',    infoBg: '#DBEAFE'
+            },
+            forest: {
+              DEFAULT: '#2563EB',
+              dark: '#1E3A8A',
+              light: '#3B82F6',
+              soft: '#EFF6FF',
+              tint: '#DBEAFE',
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              200: '#BFDBFE',
+              500: '#3B82F6',
+              600: '#2563EB',
+              700: '#1D4ED8',
+              800: '#1E40AF',
+              900: '#1E3A8A'
+            },
+            clay: {
+              DEFAULT: '#FACC15',
+              dark: '#EAB308',
+              light: '#FDE047',
+              tint: '#FEF9C3',
+              50: '#FEFCE8',
+              100: '#FEF9C3',
+              200: '#FEF08A',
+              500: '#FACC15',
+              700: '#EAB308'
+            },
+            sand: {
+              DEFAULT: '#DBEAFE',
+              light: '#EFF6FF',
+              dark: '#BFDBFE'
+            },
+            paper: '#F9FAFB',
+            surface: '#FFFFFF',
+            ink: {
+              DEFAULT: '#1F2937',
+              muted: '#6B7280',
+              light: '#4B5563',
+              dark: '#111827',
+              brand: '#1E3A8A'
+            },
+            accent: '#FACC15',
+            'accent-warm': '#FACC15',
+            sky: '#2563EB'
+          },
+          fontFamily: {
+            sans: ['DM Sans', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+            serif: ['Fraunces', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Core CSS Tokens & Modules -->
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/marketplace.css">
+  <link rel="stylesheet" href="assets/css/erp.css">
+</head>
+<body class="erp-app">
+
+  <!-- Mobile Drawer Backdrop -->
+  <div id="workbench-backdrop" class="workbench-backdrop" onclick="Vendor.closeDrawer()" aria-hidden="true"></div>
+
+  <!-- ==========================================================
+       CMS WORKSPACE: Tampil jika terautentikasi sebagai vendor
+       ========================================================== -->
+  <div id="vendor-main-content" class="workbench-layout" style="display:none;">
+    <!-- Workbench Sidebar (Desktop Persistent / Mobile Drawer) -->
+    <aside id="workbench-sidebar" class="workbench-sidebar" aria-label="Navigasi Operasional Toko">
+      <div class="workbench-sidebar-header">
+        <a href="vendor.html" class="workbench-brand" aria-label="Prelovedia CMS" style="align-items:center; gap:9px;">
+          <span style="width:30px; height:30px; border-radius:9px; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; padding:3px; flex-shrink:0;">
+            <img src="assets/images/favicon.svg" alt="" width="23" height="23">
+          </span>
+          <span class="workbench-brand-title" style="text-transform:lowercase; line-height:1;">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:1px; left:50%; transform:translateX(-50%); width:4.5px; height:4.5px; border-radius:50%; background:#FACC15;"></span></span>a</span>
+          <span class="workbench-brand-badge cms">CMS</span>
+        </a>
+        <button type="button" class="btn btn-sm workbench-drawer-close" style="color:#EFF6FF; border:none; background:none; font-size:20px; cursor:pointer;" onclick="Vendor.closeDrawer()" aria-label="Tutup Menu">&times;</button>
+      </div>
+
+      <!-- Navigation Section -->
+      <nav class="workbench-nav-section" role="navigation" aria-label="Menu Utama Penjual">
+        <div class="workbench-nav-label">Operasional Toko</div>
+        <ul class="workbench-nav-list">
+          <li>
+            <button type="button" class="workbench-nav-link active erp-tab" data-tab="summary" onclick="Vendor.switchTab('summary')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg></span> Ringkasan</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab" data-tab="products" onclick="Vendor.switchTab('products')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span> Produk</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab" data-tab="orders" onclick="Vendor.switchTab('orders')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg></span> Pesanan</span>
+              <span id="nav-order-badge" class="workbench-nav-badge" style="display:none;">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab" data-tab="inventory" onclick="Vendor.switchTab('inventory')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg></span> Persediaan</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab" data-tab="settings" onclick="Vendor.switchTab('settings')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span> Pengaturan</span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="workbench-nav-divider" role="separator" aria-hidden="true"></div>
+        <div class="workbench-nav-label">Pindah Ruang Kerja</div>
+        <ul class="workbench-nav-list">
+          <li>
+            <a href="erp.html" class="workbench-nav-link workbench-nav-link-external" title="Pindah ke ME Akuntansi">
+              <span class="nav-link-left">
+                <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></span>
+                <span>ME Akuntansi</span>
+              </span>
+              <span class="nav-external-icon" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+          <li>
+            <a href="index.html" class="workbench-nav-link workbench-nav-link-external" title="Kembali ke Katalog Marketplace Prelovedia">
+              <span class="nav-link-left">
+                <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></span>
+                <span>Etalase Katalog</span>
+              </span>
+              <span class="nav-external-icon" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Sidebar User Footer -->
+      <div class="workbench-sidebar-footer">
+        <div class="workbench-user-info">
+          <div id="vendor-sidebar-user-name" class="workbench-user-name">Penjual Prelovedia</div>
+          <div id="vendor-sidebar-store-name" class="workbench-user-role">Toko Aktif</div>
+        </div>
+        <button type="button" class="workbench-logout-btn" onclick="App.logout()" title="Keluar">
+          Keluar
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Work Area -->
+    <main class="workbench-main" role="main">
+      <!-- Workbench Topbar -->
+      <header class="workbench-topbar no-print">
+        <div class="workbench-topbar-left">
+          <button type="button" id="btn-toggle-drawer" class="workbench-drawer-toggle" onclick="Vendor.toggleDrawer()" aria-label="Buka Menu Navigasi" aria-expanded="false" aria-controls="workbench-sidebar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="workbench-topbar-title">
+            <span id="workbench-current-title">Ringkasan Operasional</span>
+            <span class="badge badge-forest workbench-mode-badge">CMS Penjual</span>
+          </div>
+        </div>
+        <div class="workbench-topbar-actions">
+          <div class="workspace-segmented" role="navigation" aria-label="Beralih Ruang Kerja">
+            <a href="index.html" class="workspace-seg-item">Katalog</a>
+            <span class="workspace-seg-item active" aria-current="page">CMS Toko</span>
+            <a href="erp.html" class="workspace-seg-item">Akuntansi</a>
+          </div>
+        </div>
+      </header>
+
+      <!-- Panes -->
+      <div class="workbench-content-wrap">
+        <div id="erp-pane-summary" class="erp-tab-pane"></div>
+        <div id="erp-pane-products" class="erp-tab-pane" style="display:none;"></div>
+        <div id="erp-pane-orders" class="erp-tab-pane" style="display:none;"></div>
+        <div id="erp-pane-inventory" class="erp-tab-pane" style="display:none;"></div>
+        <div id="erp-pane-settings" class="erp-tab-pane" style="display:none;"></div>
+      </div>
+
+      <!-- Mobile Floating Capsule Bottom Tab Bar for CMS -->
+      <nav class="workbench-mobile-bottom-nav no-print" aria-label="Navigasi Cepat CMS Mobile">
+        <button type="button" class="workbench-bottom-tab active" data-tab="summary" onclick="Vendor.switchTab('summary')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+          <span>Ringkasan</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="products" onclick="Vendor.switchTab('products')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+          <span>Produk</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="orders" onclick="Vendor.switchTab('orders')">
+          <span class="mobile-bottom-icon-wrap">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+            <span id="bottom-cms-order-badge" class="mobile-bottom-nav-badge" style="display:none;">0</span>
+          </span>
+          <span>Pesanan</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="inventory" onclick="Vendor.switchTab('inventory')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+          <span>Stok</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="settings" onclick="Vendor.switchTab('settings')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Toko</span>
+        </button>
+      </nav>
+    </main>
+  </div>
+
+  <!-- ============================================================
+       MODAL DIALOGS (Vendor CMS)
+       ============================================================ -->
+
+  <!-- Modal: Vendor Product Form (CMS) -->
+  <div id="modal-vendor-product-form" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-product-form-title" class="modal-title">Kelola Produk Preloved</h3>
+          <div style="font-size:12px; color:var(--color-muted);">Form ringkas input kilat barang &amp; konfigurasi varian toko.</div>
+        </div>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-vendor-product-form')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-vendor-product" onsubmit="Vendor.submitProductForm(event)">
+          <input type="hidden" id="vprod-id">
+          
+          <div class="form-group">
+            <label class="form-label" for="vprod-name">Nama Barang Preloved *</label>
+            <input type="text" id="vprod-name" class="form-control" placeholder="Contoh: Jaket Kulit Biker Vintage 90s, Kamera Olympus Trip 35..." required>
+          </div>
+
+          <div class="input-row input-row-3">
+            <div class="form-group">
+              <label class="form-label" for="vprod-category">Kategori *</label>
+              <select id="vprod-category" class="form-control" required>
+                <option value="Pakaian">Pakaian</option>
+                <option value="Tas & Aksesori">Tas & Aksesori</option>
+                <option value="Sepatu">Sepatu</option>
+                <option value="Elektronik & Gadget">Elektronik & Gadget</option>
+                <option value="Hobi & Koleksi">Hobi & Koleksi</option>
+                <option value="Umum">Umum</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="vprod-condition">Kondisi Barang *</label>
+              <input type="text" id="vprod-condition" class="form-control" placeholder="Kondisi barang..." required>
+              <!-- Quick Auto-Fill Chips -->
+              <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" style="font-size:10.5px; padding:2px 7px; border-radius:999px;" onclick="Vendor.fillCondition('Seperti Baru (Like New 98%)')">Like New</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="font-size:10.5px; padding:2px 7px; border-radius:999px;" onclick="Vendor.fillCondition('Mulus 90% (Terawat, minim lecet)')">Mulus 90%</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="font-size:10.5px; padding:2px 7px; border-radius:999px;" onclick="Vendor.fillCondition('Bekas Wajar (Fading vintage alami)')">Bekas Wajar</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="vprod-status">Status Tayang</label>
+              <select id="vprod-status" class="form-control">
+                <option value="aktif">Aktif (Tampil di Katalog)</option>
+                <option value="draft">Draft (Disimpan Sementara)</option>
+                <option value="diarsipkan">Diarsipkan</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-row input-row-2">
+            <div class="form-group">
+              <label class="form-label" for="vprod-price">Harga Barang Dasar (Rp) *</label>
+              <input type="number" id="vprod-price" class="form-control" min="0" step="500" placeholder="0" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="vprod-stock">Stok Fisik Barang *</label>
+              <input type="number" id="vprod-stock" class="form-control" min="0" step="1" placeholder="1" required>
+              <span id="vprod-stock-helper" style="font-size:11px; color:var(--color-muted); display:none;">Dihitung otomatis dari akumulasi stok varian.</span>
+            </div>
+          </div>
+
+          <!-- Customizable Operational Variant Builder -->
+          <div class="form-group" style="padding:14px; background:var(--color-paper); border:1px solid var(--color-border); border-radius:8px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <div>
+                <label style="font-weight:700; font-size:13px; color:var(--color-ink); cursor:pointer; display:flex; align-items:center; gap:8px; margin:0;">
+                  <input type="checkbox" id="vprod-has-variants" onchange="Vendor.toggleVariantSection(this.checked)" style="width:16px; height:16px; cursor:pointer;">
+                  <span>Aktifkan Varian Produk (Model, Ukuran, Tipe Lensa, Edisi, dll.)</span>
+                </label>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">
+                  Bebas kustomisasi nama kelompok varian (misal: "Model Lensa", "Ukuran", "Warna") dan stok per opsi.
+                </div>
+              </div>
+              <span class="badge badge-forest" id="vprod-variant-status-badge" style="display:none;">Varian Aktif</span>
+            </div>
+
+            <div id="vprod-variants-container" style="display:none; margin-top:14px; border-top:1px dashed var(--color-border); padding-top:14px;">
+              <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label" for="vprod-variant-name" style="font-size:12px;">Nama Kelompok Varian (Bisa diedit bebas) *</label>
+                <input type="text" id="vprod-variant-name" class="form-control" placeholder="Contoh: Pilihan Model, Ukuran, Paket Kelengkapan, Tipe Strap..." value="Pilihan Model / Ukuran">
+              </div>
+
+              <div style="font-size:12px; font-weight:700; color:var(--color-ink); margin-bottom:8px;">Daftar Opsi Varian (Isi harga jual penuh per opsi):</div>
+              <table class="table variant-options-table" style="font-size:12px; margin-bottom:10px;">
+                <thead>
+                  <tr style="background:var(--color-table-header);">
+                    <th>Nama Opsi Varian</th>
+                    <th style="width:165px;" class="number-cell">Harga Jual Varian (Rp)</th>
+                    <th style="width:110px;" class="number-cell">Stok (Unit)</th>
+                    <th style="width:64px; text-align:center;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="vprod-variant-rows-tbody"></tbody>
+              </table>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.addVariantRow()">
+                + Tambah Opsi Varian
+              </button>
+            </div>
+          </div>
+
+          <!-- Product Photos & Cropper Trigger -->
+          <div class="form-group" style="padding:14px; background:var(--color-surface); border-radius:8px; border:1px solid var(--color-border);">
+            <label class="form-label">Foto Produk (Multi-Foto dengan Fitur Crop 1:1) *</label>
+            <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                <span>Pilih &amp; Crop Foto Baru...</span>
+                <input type="file" accept="image/*" style="display:none;" onchange="Vendor.handlePhotoFileSelect(this)">
+              </label>
+              <span style="font-size:12px; color:var(--color-muted);">Rasio 1:1 persegi, preview langsung sebelum disimpan.</span>
+            </div>
+            <div id="vprod-images-preview" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+          </div>
+
+          <div class="form-group">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label class="form-label" for="vprod-desc" style="margin:0;">Deskripsi Lengkap &amp; Catatan Minus *</label>
+              <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 8px; display:inline-flex; align-items:center; gap:4px;" onclick="Vendor.insertDescTemplate()">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                <span>Sisipkan Format Cepat</span>
+              </button>
+            </div>
+            <textarea id="vprod-desc" class="form-control" style="min-height:90px;" placeholder="Deskripsi barang, material, ukuran, kelengkapan, dan catatan minus..." required></textarea>
+          </div>
+
+          <div class="modal-footer" style="padding: 16px 0 0; background:none;">
+            <button type="button" class="btn btn-secondary" onclick="App.closeModal('modal-vendor-product-form')">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan Produk &rarr;</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Canvas Image Cropper -->
+  <div id="modal-image-cropper" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Sesuaikan &amp; Crop Foto (1:1)</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-image-cropper')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <p style="font-size:12px; color:var(--color-muted); margin-bottom:8px;">
+          Geser gambar untuk memposisikan dan gunakan tombol zoom di bawah.
+        </p>
+        <div class="cropper-stage">
+          <canvas id="cropper-canvas" width="400" height="340"></canvas>
+        </div>
+        <div class="cropper-controls">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.cropperInstance.zoom(0.15)">Zoom In (+)</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.cropperInstance.zoom(-0.15)">Zoom Out (-)</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.cropperInstance.resetView()">Reset Ukuran</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="App.closeModal('modal-image-cropper')">Batal</button>
+        <button type="button" class="btn btn-primary" onclick="Vendor.applyCropAndSave()">Gunakan Foto Ini &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Vendor Order Action (Review Payment & Fulfillment) -->
+  <div id="modal-vendor-order" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-lg">
+      <div class="modal-header">
+        <h3 class="modal-title">Kelola Pesanan Toko</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-vendor-order')" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="modal-vendor-order-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Stock Adjustment -->
+  <div id="modal-stock-adjustment" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Penyesuaian Stok Manual</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-stock-adjustment')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="Vendor.submitStockAdjustment(event)">
+          <div class="form-group">
+            <label class="form-label" for="adj-product-id">Pilih Produk</label>
+            <select id="adj-product-id" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="adj-quantity">Jumlah Perubahan (+ penambahan, - pengurangan)</label>
+            <input type="number" id="adj-quantity" class="form-control" placeholder="Jumlah (misal 1 / -1)" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="adj-reason">Alasan Penyesuaian (Wajib untuk Kepatuhan Audit)</label>
+            <input type="text" id="adj-reason" class="form-control" placeholder="Alasan penyesuaian..." required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Simpan Penyesuaian &rarr;</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Payment Method Config -->
+  <div id="modal-payment-method" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Tambah Rekening Pembayaran Toko</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-payment-method')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="Vendor.submitPaymentMethod(event)">
+          <div class="form-group">
+            <label class="form-label" for="pm-type">Tipe Pembayaran</label>
+            <select id="pm-type" class="form-control">
+              <option value="bank_transfer">Transfer Bank</option>
+              <option value="ewallet">E-Wallet (GoPay, OVO, Dana)</option>
+              <option value="qris">QRIS Barcode</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pm-display-name">Nama Metode (Contoh: Bank BCA, Gopay)</label>
+            <input type="text" id="pm-display-name" class="form-control" placeholder="Nama metode..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pm-account-name">Atas Nama Pemilik Rekening</label>
+            <input type="text" id="pm-account-name" class="form-control" placeholder="Nama pemilik..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pm-account-number">Nomor Rekening / No. HP E-Wallet</label>
+            <input type="text" id="pm-account-number" class="form-control" placeholder="Nomor rekening / HP...">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pm-instructions">Petunjuk Transfer Tambahan</label>
+            <input type="text" id="pm-instructions" class="form-control" placeholder="Petunjuk transfer (opsional)...">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pm-qr-file">Upload Gambar QRIS / Barcode (Opsional)</label>
+            <input type="hidden" id="pm-qr-data" value="">
+            <input type="file" id="pm-qr-file" accept="image/*" style="display:none;" onchange="Vendor.handlePaymentQrUpload(this)">
+            <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px dashed #BFDBFE; border-radius:12px; background:#EFF6FF;">
+              <div id="pm-qr-preview-wrap" style="width:52px; height:52px; border-radius:8px; background:#FFFFFF; border:1px solid #E5E7EB; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                <img id="pm-qr-preview" src="" alt="Preview QRIS" style="display:none; width:100%; height:100%; object-fit:cover;">
+                <svg id="pm-qr-placeholder" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+              </div>
+              <div style="flex:1; min-width:0;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('pm-qr-file')?.click()">Pilih Foto QRIS</button>
+                <div id="pm-qr-file-name" style="font-size:11px; color:var(--color-muted); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Belum ada gambar QRIS dipilih</div>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Simpan Metode Pembayaran &rarr;</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Login -->
+  <div id="modal-login" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Masuk ke Akun Penjual</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-login')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Panel Demo One-Click Vendor -->
+        <div style="background:var(--color-paper); border:1px solid var(--color-border); border-radius:8px; padding:12px; margin-bottom:16px;">
+          <div style="font-size:12px; font-weight:700; color:var(--color-forest); margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <span>Masuk Cepat Vendor Demo (1-Klik)</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('dina@shopme.test')">
+              <strong>Dina Kartika</strong> &bull; Dina Vintage Wardrobe
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('budi@shopme.test')">
+              <strong>Budi Santoso</strong> &bull; Retro Budi Corner
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('anita@shopme.test')">
+              <strong>Anita Wijaya</strong> &bull; Langkah Klasik &amp; Co.
+            </button>
+          </div>
+        </div>
+
+        <div style="text-align:center; font-size:11px; color:var(--color-muted); margin-bottom:12px;">atau masukkan email & kata sandi</div>
+
+        <form id="form-login" onsubmit="event.preventDefault(); App.login(document.getElementById('login-email').value, document.getElementById('login-password').value);">
+          <div class="form-group">
+            <label class="form-label" for="login-email">Email Terdaftar</label>
+            <input type="email" id="login-email" class="form-control" placeholder="Email" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="login-password">Kata Sandi</label>
+            <input type="password" id="login-password" class="form-control" placeholder="Kata sandi" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:16px;">Masuk &rarr;</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message Notification Outlet -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Frontend Javascript Modules -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/env.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/supabase-api.js"></script>
+  <script src="assets/js/db.js"></script>
+  <script src="assets/js/cropper.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/vendor.js"></script>
+
+  <script>
+    window.onAuthChanged = () => {
+      if (window.Vendor) Vendor.init();
+    };
+    document.addEventListener('DOMContentLoaded', async () => {
+      await App.init();
+      await Vendor.init();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1618 @@
+/**
+ * ShopME & ME Core Application
+ * State Store, API Fetcher, UI Helpers & Navigation
+ */
+
+const App = {
+  currentUser: null,
+  cart: [],
+  activeView: 'catalog',
+  currentOrder: null,
+  currentProduct: null,
+
+  isStandalonePage() {
+    const pathname = (window.location.pathname || '').toLowerCase();
+    return pathname.includes('vendor.html') ||
+           pathname.includes('cms.html') ||
+           pathname.includes('erp.html') ||
+           pathname.includes('mini-erp.html') ||
+           pathname.includes('login.html') ||
+           pathname.includes('register.html');
+  },
+
+  async init() {
+    if (window.DB && typeof window.DB.init === 'function') {
+      window.DB.init();
+    }
+    await this.checkAuth();
+    this.loadCart();
+    this.bindEvents();
+    if (!this.isStandalonePage()) {
+      this.navigateFromHash();
+    }
+  },
+
+  // -------------------------------------------------------------
+  // API Fetch Wrapper (Supports LocalStorage DB & Live Fetch)
+  // -------------------------------------------------------------
+  async api(endpoint, method = 'GET', data = null) {
+    const useSupabase = Boolean(window.SupabaseAPI && typeof window.SupabaseAPI.isEnabled === 'function' && window.SupabaseAPI.isEnabled());
+    const useMockDb = Boolean(window.DB && typeof window.DB.handleRequest === 'function');
+
+    if (useSupabase || useMockDb) {
+      let reqData = data;
+      if (data instanceof FormData) {
+        reqData = {};
+        for (const [key, value] of data.entries()) {
+          if (value instanceof File) {
+            if (value.type && value.type.startsWith('image/')) {
+              const dataUrl = await this.compressImageFile(value, {
+                keepOriginalBelowBytes: 1.2 * 1024 * 1024,
+                maxWidth: 1200,
+                maxHeight: 1600,
+                quality: 0.88
+              });
+              reqData[key] = dataUrl;
+              reqData['proof_path'] = dataUrl;
+            } else {
+              reqData[key] = value.name || 'assets/images/proof-sample.svg';
+              reqData['proof_path'] = 'assets/images/proof-sample.svg';
+            }
+          } else {
+            reqData[key] = value;
+          }
+        }
+      }
+      if (useSupabase) {
+        return await window.SupabaseAPI.handleRequest(endpoint, method, reqData);
+      }
+      return await window.DB.handleRequest(endpoint, method, reqData);
+    }
+
+    const options = {
+      method,
+      headers: {}
+    };
+
+    if (data !== null) {
+      if (data instanceof FormData) {
+        options.body = data;
+      } else {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(data);
+      }
+    }
+
+    try {
+      const res = await fetch(endpoint, options);
+      const json = await res.json();
+      if (!res.ok && !json.success) {
+        throw new Error(json.message || `Terjadi kesalahan (Kode: ${res.status})`);
+      }
+      return json;
+    } catch (err) {
+      console.error('API Error:', err);
+      throw err;
+    }
+  },
+
+  // -------------------------------------------------------------
+  // Authentication & Session
+  // -------------------------------------------------------------
+  async checkAuth() {
+    try {
+      const res = await this.api('api/auth.php?action=me');
+      this.currentUser = res.user;
+    } catch (e) {
+      this.currentUser = null;
+    }
+    this.renderHeader();
+    if (this.currentUser) {
+      this.loadNotifications();
+    }
+  },
+
+  async login(identifier, password, options = {}) {
+    try {
+      const res = await this.api('api/auth.php?action=login', 'POST', {
+        email: identifier,
+        identifier,
+        password,
+        expected_role: options.expectedRole || ''
+      });
+      this.currentUser = res.user;
+      this.loadCart();
+      this.renderHeader();
+      this.closeModal('modal-login');
+      this.toast(`Selamat datang kembali, ${this.currentUser.name}!`, 'success');
+
+      if (options.silentRedirect) {
+        return res.user;
+      }
+
+      if (typeof window.onAuthChanged === 'function') {
+        window.onAuthChanged();
+      } else if (this.isStandalonePage()) {
+        const pathname = (window.location.pathname || '').toLowerCase();
+        if (pathname.includes('vendor.html') || pathname.includes('cms.html')) {
+          if (window.Vendor) Vendor.init();
+        } else if (pathname.includes('erp.html') || pathname.includes('mini-erp.html')) {
+          if (window.Accounting) Accounting.init();
+        }
+      } else if (this.activeView === 'checkout') {
+        if (window.Order) Order.initCheckout();
+      } else {
+        this.navigate(this.activeView || 'catalog');
+      }
+      return res.user;
+    } catch (err) {
+      if (options.rethrow) {
+        throw err;
+      }
+      this.toast(err.message, 'error');
+      return null;
+    }
+  },
+
+  async quickLogin(email) {
+    return this.login(email, 'password123', { expectedRole: '' });
+  },
+
+  async register(formData, options = {}) {
+    try {
+      const res = await this.api('api/auth.php?action=register', 'POST', formData);
+      this.currentUser = res.user;
+      this.loadCart();
+      this.renderHeader();
+      this.closeModal('modal-register');
+      this.toast(res.message || 'Pendaftaran akun berhasil!', 'success');
+
+      if (options.silentRedirect) {
+        return res;
+      }
+
+      if (typeof window.onAuthChanged === 'function') {
+        window.onAuthChanged();
+      } else if (this.currentUser && this.currentUser.role === 'vendor') {
+        window.location.href = 'vendor.html';
+      } else {
+        this.navigate('catalog');
+      }
+      return res;
+    } catch (err) {
+      if (options.rethrow) {
+        throw err;
+      }
+      this.toast(err.message, 'error');
+      return null;
+    }
+  },
+
+  async logout() {
+    try {
+      await this.api('api/auth.php?action=logout');
+      this.currentUser = null;
+      this.cart = [];
+      this.updateCartBadge();
+      this.renderHeader();
+      this.toast('Anda telah keluar dari akun.', 'info');
+      if (typeof window.onAuthChanged === 'function') {
+        window.onAuthChanged();
+      } else if (this.isStandalonePage()) {
+        window.location.href = 'index.html#catalog';
+      } else {
+        this.navigate('catalog');
+      }
+    } catch (err) {
+      this.toast(err.message, 'error');
+    }
+  },
+
+  // -------------------------------------------------------------
+  // Cart Management (Login Required & Single-Vendor Enforcement)
+  // -------------------------------------------------------------
+  loadCart() {
+    if (!this.currentUser) {
+      this.cart = [];
+      this.updateCartBadge();
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`shopme_cart_${this.currentUser.id}`);
+      this.cart = saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      this.cart = [];
+    }
+    this.updateCartBadge();
+  },
+
+  saveCart() {
+    if (!this.currentUser) {
+      this.cart = [];
+      this.updateCartBadge();
+      return;
+    }
+    localStorage.setItem(`shopme_cart_${this.currentUser.id}`, JSON.stringify(this.cart));
+    this.updateCartBadge();
+  },
+
+  async addToCart(product, quantity = 1, options = {}) {
+    if (!this.currentUser) {
+      this.toast('Silakan masuk (login) terlebih dahulu untuk menambahkan barang ke keranjang belanja.', 'warning');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
+      return false;
+    }
+
+    if (this.currentUser.role === 'admin' || this.currentUser.role === 'vendor') {
+      this.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan atau belanja.', 'warning');
+      return false;
+    }
+
+    if (!product) return false;
+
+    const addQty = parseInt(quantity) || 1;
+    const selectedVariant = options.selected_variant || product.selected_variant || null;
+    const selectedVariantId = options.selected_variant_id || product.selected_variant_id || null;
+    const variantGroupName = options.variant_name || product.variant_name || null;
+    const itemPrice = options.price !== undefined ? parseFloat(options.price) : parseFloat(product.price);
+    const maxStock = options.stock !== undefined ? parseInt(options.stock) : (parseInt(product.stock_quantity) || 1);
+
+    // Grouping item berdasarkan product_id DAN varian terpilih
+    const existing = this.cart.find(item => 
+      String(item.product_id) === String(product.id) &&
+      (item.selected_variant || '') === (selectedVariant || '')
+    );
+
+    if (options.select_only_this) {
+      this.cart.forEach(it => it.selected = false);
+    } else {
+      // Pastikan hanya item dari toko yang sama yang tercentang aktif
+      this.cart.forEach(it => {
+        if (it.vendor_id !== product.vendor_id) {
+          it.selected = false;
+        }
+      });
+    }
+
+    if (existing) {
+      if (existing.quantity + addQty > maxStock) {
+        this.toast(`Stok produk tidak mencukupi (tersisa ${maxStock} unit).`, 'warning');
+        return false;
+      }
+      existing.quantity += addQty;
+      existing.max_stock = maxStock;
+      existing.selected = true;
+    } else {
+      this.cart.push({
+        product_id: parseInt(product.id),
+        name: product.name,
+        price: itemPrice,
+        quantity: addQty,
+        max_stock: maxStock,
+        selected_variant: selectedVariant,
+        selected_variant_id: selectedVariantId,
+        variant_name: variantGroupName,
+        vendor_id: product.vendor_id,
+        store_name: product.store_name,
+        image_path: product.primary_image || (product.images && product.images[0]?.image_path) || 'assets/images/denim-jacket.svg',
+        selected: true
+      });
+    }
+
+    this.saveCart();
+    const currentTotalQty = existing ? existing.quantity : addQty;
+    const variantTag = selectedVariant ? ` [${selectedVariant}]` : '';
+    this.toast(`"${product.name}${variantTag}" (${currentTotalQty} unit) berhasil disimpan di keranjang belanja.`, 'success');
+    return true;
+  },
+
+  updateCartBadge() {
+    const totalCount = (this.currentUser && Array.isArray(this.cart))
+      ? this.cart.reduce((sum, item) => sum + item.quantity, 0)
+      : 0;
+    ['nav-cart-badge', 'nav-drawer-cart-badge', 'drawer-dock-cart-badge'].forEach(id => {
+      const badge = document.getElementById(id);
+      if (badge) {
+        const prevCount = parseInt(badge.textContent || '0', 10);
+        badge.textContent = totalCount;
+        badge.style.display = totalCount > 0 ? 'inline-flex' : 'none';
+        if (id === 'nav-cart-badge' && totalCount > 0 && totalCount !== prevCount) {
+          badge.classList.remove('is-bumping');
+          void badge.offsetWidth;
+          badge.classList.add('is-bumping');
+        }
+      }
+    });
+  },
+
+  // -------------------------------------------------------------
+  // Navigation & View Routing
+  // -------------------------------------------------------------
+  prefersReducedMotion() {
+    return typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  },
+
+  withViewTransition(mutateFn) {
+    if (
+      typeof document !== 'undefined'
+      && typeof document.startViewTransition === 'function'
+      && !this.prefersReducedMotion()
+    ) {
+      try {
+        const vt = document.startViewTransition(() => {
+          const res = mutateFn();
+          if (res && typeof res.then === 'function') {
+            return Promise.race([
+              res,
+              new Promise(resolve => setTimeout(resolve, 160))
+            ]);
+          }
+          return res;
+        });
+        if (vt && vt.finished && typeof vt.finished.catch === 'function') {
+          vt.finished.catch(() => {});
+        }
+        return vt;
+      } catch (e) {
+        return mutateFn();
+      }
+    }
+    return mutateFn();
+  },
+
+  setFloatingOmniboxVisible(visible) {
+    const btmOmnibox = document.getElementById('floating-bottom-omnibox-wrap');
+    if (!btmOmnibox) return;
+    if (this._omniboxHideTimer) {
+      clearTimeout(this._omniboxHideTimer);
+      this._omniboxHideTimer = null;
+    }
+    const shouldShow = Boolean(visible) && (typeof window === 'undefined' || window.innerWidth >= 900);
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+    if (shouldShow) {
+      btmOmnibox.style.display = 'flex';
+      btmOmnibox.classList.remove('is-leaving');
+      raf(() => btmOmnibox.classList.add('is-visible'));
+    } else if (btmOmnibox.style.display !== 'none') {
+      btmOmnibox.classList.remove('is-visible');
+      btmOmnibox.classList.add('is-leaving');
+      this._omniboxHideTimer = setTimeout(() => {
+        btmOmnibox.style.display = 'none';
+        btmOmnibox.classList.remove('is-leaving');
+      }, 200);
+    }
+  },
+
+  navigate(viewName, params = {}) {
+    const isOtherHtml = this.isStandalonePage();
+
+    if (isOtherHtml) {
+      const pathname = (window.location.pathname || '').toLowerCase();
+      if (viewName === 'vendor_erp') {
+        if (!pathname.includes('vendor.html') && !pathname.includes('cms.html')) {
+          window.location.href = 'vendor.html';
+        }
+        return;
+      }
+      if (viewName === 'accounting') {
+        if (!pathname.includes('erp.html') && !pathname.includes('mini-erp.html')) {
+          window.location.href = 'erp.html';
+        }
+        return;
+      }
+      if (['catalog', 'checkout', 'orders', 'order_detail', 'favorites', 'admin', 'explore', 'deals', 'login'].includes(viewName)) {
+        window.location.href = `index.html#${viewName}`;
+        return;
+      }
+      return;
+    }
+
+    if (viewName === 'vendor_erp') {
+      window.location.href = 'vendor.html';
+      return;
+    }
+    if (viewName === 'accounting') {
+      window.location.href = 'erp.html';
+      return;
+    }
+
+    if (viewName === 'login') {
+      try { history.replaceState(null, '', 'index.html#catalog'); } catch (e) {}
+      window.location.href = `login.html?returnTo=${encodeURIComponent(params.returnTo || 'index.html')}`;
+      return;
+    }
+
+    this.closeMobileMenu();
+    this.closeProfileDropdown();
+
+    const targetEl = document.getElementById(`view-${viewName}`);
+    if (
+      this.activeView === viewName
+      && viewName !== 'order_detail'
+      && !params.forceReload
+      && targetEl
+      && targetEl.style.display === 'block'
+    ) {
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: this.prefersReducedMotion() ? 'auto' : 'smooth' });
+      }
+      return;
+    }
+
+    const prevView = this.activeView;
+    this.activeView = viewName;
+    if (window.location.hash !== `#${viewName}` && viewName !== 'order_detail') {
+      try {
+        history.pushState(null, '', `#${viewName}`);
+      } catch (e) {
+        window.location.hash = viewName;
+      }
+    }
+
+    // Sync left rail active button states
+    document.querySelectorAll('.shop-rail-btn').forEach(btn => btn.classList.remove('active'));
+    if (viewName === 'catalog') {
+      const btn = document.getElementById('rail-btn-home');
+      if (btn) btn.classList.add('active');
+    } else if (viewName === 'explore') {
+      const btn = document.getElementById('rail-btn-categories');
+      if (btn) btn.classList.add('active');
+    } else if (viewName === 'checkout') {
+      const btn = document.getElementById('rail-btn-cart');
+      if (btn) btn.classList.add('active');
+    } else if (viewName === 'deals') {
+      const btn = document.getElementById('rail-btn-deals');
+      if (btn) btn.classList.add('active');
+    } else if (viewName === 'orders' || viewName === 'order_detail') {
+      const btn = document.getElementById('rail-btn-orders');
+      if (btn) btn.classList.add('active');
+    } else if (viewName === 'favorites') {
+      const btn = document.getElementById('rail-btn-favorites');
+      if (btn) btn.classList.add('active');
+    } else if (viewName === 'admin') {
+      const btn = document.getElementById('rail-btn-admin');
+      if (btn) btn.classList.add('active');
+    }
+
+    // Sync Mobile Bottom Tab Bar & Drawer active highlight
+    const normalizedDrawerView = viewName === 'order_detail' ? 'orders' : viewName;
+    document.querySelectorAll('#nav-mobile-menu-drawer [data-drawer-view]').forEach(link => {
+      link.classList.toggle('active', link.getAttribute('data-drawer-view') === normalizedDrawerView);
+    });
+    document.querySelectorAll('.mobile-bottom-nav [data-bottom-view]').forEach(tab => {
+      tab.classList.toggle('active', tab.getAttribute('data-bottom-view') === normalizedDrawerView);
+    });
+    const dockLabels = {
+      catalog: 'Beranda',
+      explore: 'Jelajahi',
+      checkout: 'Keranjang',
+      deals: 'Promo',
+      favorites: 'Favorit',
+      orders: 'Pesanan',
+      admin: 'Admin'
+    };
+    const dockLabelEl = document.getElementById('mobile-drawer-dock-label');
+    if (dockLabelEl) {
+      dockLabelEl.textContent = dockLabels[normalizedDrawerView] || 'Menu';
+    }
+
+    // Toggle top header search vs bottom floating omnibox smoothly (desktop >= 900px only)
+    const headerOmnibox = document.querySelector('.shop-header-omnibox');
+    const isDesktopNav = typeof window !== 'undefined' && window.innerWidth >= 900;
+    if ((viewName === 'explore' || viewName === 'deals') && isDesktopNav) {
+      if (headerOmnibox) headerOmnibox.style.display = 'none';
+      this.setFloatingOmniboxVisible(true);
+    } else {
+      if (headerOmnibox) headerOmnibox.style.display = 'flex';
+      this.setFloatingOmniboxVisible(false);
+    }
+
+    const performSwitch = () => {
+      document.querySelectorAll('.view-container').forEach(el => {
+        el.style.display = 'none';
+        el.classList.remove('view-entering');
+      });
+
+      if (targetEl) {
+        targetEl.style.display = 'block';
+        if (typeof document.startViewTransition !== 'function') {
+          void targetEl.offsetWidth;
+          targetEl.classList.add('view-entering');
+        }
+      }
+
+      if (prevView && prevView !== viewName && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      switch (viewName) {
+        case 'catalog':
+          return window.Catalog ? Catalog.init() : undefined;
+        case 'explore':
+          return window.Catalog ? Catalog.renderExploreView() : undefined;
+        case 'deals':
+          return window.Catalog ? Catalog.renderDealsView() : undefined;
+        case 'checkout':
+          return window.Order ? Order.initCheckout() : undefined;
+        case 'orders':
+          return window.Order ? Order.loadOrderList() : undefined;
+        case 'order_detail':
+          return (window.Order && params.orderId) ? Order.loadOrderDetail(params.orderId) : undefined;
+        case 'favorites':
+          return window.Catalog ? Catalog.loadFavorites() : undefined;
+        case 'admin':
+          return window.Admin ? Admin.init() : undefined;
+      }
+    };
+
+    if (prevView && prevView !== viewName) {
+      this.withViewTransition(performSwitch);
+    } else {
+      performSwitch();
+    }
+  },
+
+  navigateFromHash() {
+    const hash = window.location.hash.replace('#', '') || 'catalog';
+    if (hash.startsWith('order/')) {
+      const orderId = hash.split('/')[1];
+      this.navigate('order_detail', { orderId });
+    } else {
+      this.navigate(hash);
+    }
+  },
+
+  // -------------------------------------------------------------
+  // UI Helpers: Notifications, Modals, Formatters
+  // -------------------------------------------------------------
+  dismissToast(el) {
+    if (!el || el.classList.contains('is-leaving')) return;
+    el.classList.add('is-leaving');
+    setTimeout(() => {
+      if (el.parentNode) el.remove();
+    }, 220);
+  },
+
+  toast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.innerHTML = `
+      <span>${this.escapeHtml(message)}</span>
+      <button type="button" style="background:none; border:none; color:inherit; cursor:pointer; font-size:16px; line-height:1; padding:2px 4px;" aria-label="Tutup notifikasi">&times;</button>
+    `;
+    const closeBtn = el.querySelector('button');
+    if (closeBtn) closeBtn.onclick = () => this.dismissToast(el);
+
+    container.appendChild(el);
+    setTimeout(() => {
+      this.dismissToast(el);
+    }, 3800);
+  },
+
+  _activeModals: [],
+  _previousActiveElement: null,
+  _focusTrapBound: false,
+
+  showModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+
+    if (!this._previousActiveElement) {
+      this._previousActiveElement = document.activeElement;
+    }
+
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+
+    if (!this._activeModals.includes(modalId)) {
+      this._activeModals.push(modalId);
+    }
+
+    // Set aria-hidden on main content to prevent screen readers from leaking focus
+    const mainContent = document.getElementById('main-content') || document.querySelector('main');
+    if (mainContent) mainContent.setAttribute('aria-hidden', 'true');
+
+    // Focus the first focusable element inside modal (Item C2)
+    const focusables = modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (focusables.length > 0) {
+      setTimeout(() => focusables[0].focus(), 50);
+    }
+
+    // Focus trap keyboard event listener
+    if (!this._focusTrapBound) {
+      this._focusTrapBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (this._activeModals.length === 0) return;
+        const currentModalId = this._activeModals[this._activeModals.length - 1];
+        const currentModal = document.getElementById(currentModalId);
+        if (!currentModal) return;
+
+        // Escape closes top modal
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this.closeModal(currentModalId);
+          return;
+        }
+
+        // Tab focus trap loop
+        if (e.key === 'Tab') {
+          const elements = Array.from(currentModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+          if (elements.length === 0) return;
+          const first = elements[0];
+          const last = elements[elements.length - 1];
+
+          if (e.shiftKey) {
+            if (document.activeElement === first || !currentModal.contains(document.activeElement)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else {
+            if (document.activeElement === last || !currentModal.contains(document.activeElement)) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        }
+      });
+    }
+  },
+
+  closeModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+
+    this._activeModals = this._activeModals.filter(id => id !== modalId);
+
+    if (this._activeModals.length === 0) {
+      const mainContent = document.getElementById('main-content') || document.querySelector('main');
+      if (mainContent) mainContent.removeAttribute('aria-hidden');
+
+      if (this._previousActiveElement && typeof this._previousActiveElement.focus === 'function') {
+        this._previousActiveElement.focus();
+        this._previousActiveElement = null;
+      }
+    }
+  },
+
+  // Custom Accessible Confirmation Modal (Item C15)
+  confirm(message, title = 'Konfirmasi Tindakan', confirmText = 'Lanjutkan', cancelText = 'Batal') {
+    return new Promise((resolve) => {
+      let confirmModal = document.getElementById('modal-app-confirm');
+      if (!confirmModal) {
+        confirmModal = document.createElement('div');
+        confirmModal.id = 'modal-app-confirm';
+        confirmModal.className = 'modal-backdrop';
+        confirmModal.setAttribute('role', 'dialog');
+        confirmModal.setAttribute('aria-modal', 'true');
+        confirmModal.setAttribute('aria-hidden', 'true');
+        confirmModal.innerHTML = `
+          <div class="modal-dialog" style="max-width: 420px;">
+            <div class="modal-header">
+              <h3 id="app-confirm-title" class="modal-title" style="font-size:16px;">Konfirmasi</h3>
+              <button type="button" class="modal-close" id="app-confirm-close-btn" aria-label="Tutup dialog">&times;</button>
+            </div>
+            <div class="modal-body">
+              <p id="app-confirm-message" style="font-size:14px; color:var(--color-ink); line-height:1.5; margin:0 0 20px;"></p>
+              <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" id="app-confirm-cancel" class="btn btn-secondary btn-sm">Batal</button>
+                <button type="button" id="app-confirm-ok" class="btn btn-primary btn-sm">Lanjutkan</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(confirmModal);
+      }
+
+      const titleEl = document.getElementById('app-confirm-title');
+      const msgEl = document.getElementById('app-confirm-message');
+      const okBtn = document.getElementById('app-confirm-ok');
+      const cancelBtn = document.getElementById('app-confirm-cancel');
+      const closeBtn = document.getElementById('app-confirm-close-btn');
+
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
+      if (okBtn) okBtn.textContent = confirmText;
+      if (cancelBtn) cancelBtn.textContent = cancelText;
+
+      const cleanup = (result) => {
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        closeBtn.onclick = null;
+        this.closeModal('modal-app-confirm');
+        resolve(result);
+      };
+
+      okBtn.onclick = () => cleanup(true);
+      cancelBtn.onclick = () => cleanup(false);
+      closeBtn.onclick = () => cleanup(false);
+
+      this.showModal('modal-app-confirm');
+    });
+  },
+
+  prompt(message, { title = 'Masukkan Keterangan', placeholder = 'Tulis keterangan...', confirmText = 'Simpan', cancelText = 'Batal', defaultValue = '' } = {}) {
+    return new Promise((resolve) => {
+      let promptModal = document.getElementById('modal-app-prompt');
+      if (!promptModal) {
+        promptModal = document.createElement('div');
+        promptModal.id = 'modal-app-prompt';
+        promptModal.className = 'modal-backdrop';
+        promptModal.setAttribute('role', 'dialog');
+        promptModal.setAttribute('aria-modal', 'true');
+        promptModal.setAttribute('aria-hidden', 'true');
+        promptModal.innerHTML = `
+          <div class="modal-dialog" style="max-width: 440px;">
+            <div class="modal-header">
+              <h3 id="app-prompt-title" class="modal-title" style="font-size:16px;">Masukkan Keterangan</h3>
+              <button type="button" class="modal-close" id="app-prompt-close-btn" aria-label="Tutup dialog">&times;</button>
+            </div>
+            <div class="modal-body">
+              <form id="app-prompt-form">
+                <label id="app-prompt-message" for="app-prompt-input" style="display:block; font-size:13.5px; font-weight:600; color:var(--color-ink); line-height:1.45; margin:0 0 10px;"></label>
+                <input type="text" id="app-prompt-input" class="form-control" required style="margin-bottom:18px;">
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                  <button type="button" id="app-prompt-cancel" class="btn btn-secondary btn-sm">Batal</button>
+                  <button type="submit" id="app-prompt-ok" class="btn btn-primary btn-sm">Simpan</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(promptModal);
+      }
+
+      const titleEl = document.getElementById('app-prompt-title');
+      const msgEl = document.getElementById('app-prompt-message');
+      const inputEl = document.getElementById('app-prompt-input');
+      const formEl = document.getElementById('app-prompt-form');
+      const okBtn = document.getElementById('app-prompt-ok');
+      const cancelBtn = document.getElementById('app-prompt-cancel');
+      const closeBtn = document.getElementById('app-prompt-close-btn');
+
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
+      if (inputEl) {
+        inputEl.placeholder = placeholder;
+        inputEl.value = defaultValue;
+      }
+      if (okBtn) okBtn.textContent = confirmText;
+      if (cancelBtn) cancelBtn.textContent = cancelText;
+
+      const cleanup = (result) => {
+        if (formEl) formEl.onsubmit = null;
+        cancelBtn.onclick = null;
+        closeBtn.onclick = null;
+        this.closeModal('modal-app-prompt');
+        resolve(result);
+      };
+
+      formEl.onsubmit = (e) => {
+        e.preventDefault();
+        const val = (inputEl.value || '').trim();
+        if (!val) return;
+        cleanup(val);
+      };
+      cancelBtn.onclick = () => cleanup(null);
+      closeBtn.onclick = () => cleanup(null);
+
+      this.showModal('modal-app-prompt');
+      setTimeout(() => { if (inputEl) inputEl.focus(); }, 60);
+    });
+  },
+
+  // Mobile Navigation Helpers (Item C1 & C6)
+  toggleMobileSearch() {
+    const bar = document.getElementById('nav-mobile-search-bar');
+    const btn = document.getElementById('btn-toggle-mobile-search');
+    if (!bar) return;
+    const isHidden = (bar.style.display === 'none' || !bar.style.display);
+    bar.style.display = isHidden ? 'block' : 'none';
+    if (btn) btn.setAttribute('aria-expanded', String(isHidden));
+    if (isHidden) {
+      const inp = document.getElementById('nav-search-input-mobile');
+      if (inp) {
+        inp.value = (document.getElementById('nav-search-input') || {}).value || '';
+        inp.focus();
+      }
+    }
+  },
+
+  toggleMobileMenu() {
+    const drawer = document.getElementById('nav-mobile-menu-drawer');
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    const btn = document.getElementById('btn-toggle-mobile-menu');
+    if (!drawer) return;
+
+    const isHidden = (drawer.style.display === 'none' || !drawer.style.display || drawer.classList.contains('is-closing'));
+    if (!isHidden) {
+      this.closeMobileMenu();
+      return;
+    }
+
+    if (this._mobileMenuTimer) {
+      clearTimeout(this._mobileMenuTimer);
+      this._mobileMenuTimer = null;
+    }
+    drawer.classList.remove('is-closing');
+    if (backdrop) backdrop.classList.remove('is-closing');
+    drawer.style.display = 'block';
+    if (backdrop) backdrop.style.display = 'block';
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+    raf(() => {
+      drawer.classList.add('is-open');
+      if (backdrop) backdrop.classList.add('is-open');
+    });
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  },
+
+  closeMobileMenu() {
+    const drawer = document.getElementById('nav-mobile-menu-drawer');
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    const btn = document.getElementById('btn-toggle-mobile-menu');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (!drawer || drawer.style.display === 'none' || !drawer.style.display || drawer.classList.contains('is-closing')) return;
+
+    drawer.classList.remove('is-open');
+    drawer.classList.add('is-closing');
+    if (backdrop) {
+      backdrop.classList.remove('is-open');
+      backdrop.classList.add('is-closing');
+    }
+
+    if (this._mobileMenuTimer) clearTimeout(this._mobileMenuTimer);
+    this._mobileMenuTimer = setTimeout(() => {
+      drawer.style.display = 'none';
+      drawer.classList.remove('is-closing');
+      if (backdrop) {
+        backdrop.style.display = 'none';
+        backdrop.classList.remove('is-closing');
+      }
+      this._mobileMenuTimer = null;
+    }, 200);
+  },
+
+  formatRupiah(number) {
+    return 'Rp ' + Number(number || 0).toLocaleString('id-ID');
+  },
+
+  formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  },
+
+  formatDateTime(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }) + ' WIB';
+  },
+
+  escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  },
+
+  renderHeader() {
+    const authActions = document.getElementById('nav-auth-actions');
+    const authActionsMobile = document.getElementById('nav-auth-actions-mobile');
+    const railAuthLabel = document.getElementById('rail-auth-label');
+    const railAvatarIcon = document.getElementById('rail-avatar-icon');
+
+    if (!authActions && !authActionsMobile && !railAvatarIcon) return;
+
+    if (this.currentUser) {
+      if (railAuthLabel) {
+        const firstName = this.currentUser.name.split(' ')[0] || 'User';
+        railAuthLabel.textContent = firstName;
+        railAuthLabel.title = this.currentUser.name;
+      }
+      if (railAvatarIcon) {
+        const initials = this.currentUser.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        railAvatarIcon.textContent = initials;
+        railAvatarIcon.style.background = 'var(--color-primary, #2563EB)';
+        railAvatarIcon.style.color = '#FFFFFF';
+      }
+
+      let roleBadge = '';
+      if (this.currentUser.role === 'vendor') {
+        const storeLabel = this.currentUser.store_name ? ` • ${this.currentUser.store_name}` : '';
+        roleBadge = `<span class="badge badge-forest nav-user-badge" title="Penjual${this.escapeHtml(storeLabel)}">Penjual${this.escapeHtml(storeLabel)}</span>`;
+      } else if (this.currentUser.role === 'admin') {
+        roleBadge = `<span class="badge badge-warning nav-user-badge">Admin Platform</span>`;
+      } else {
+        roleBadge = `<span class="badge badge-secondary nav-user-badge">Pembeli</span>`;
+      }
+
+      if (authActions) {
+        authActions.innerHTML = `
+          <div class="nav-user-block">
+            <div class="nav-user-info">
+              <div class="nav-user-name" title="${this.escapeHtml(this.currentUser.name)}">${this.escapeHtml(this.currentUser.name)}</div>
+              ${roleBadge}
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="App.logout()">Keluar</button>
+          </div>
+        `;
+      }
+
+      const isVendor = (this.currentUser.role === 'vendor');
+      const isAdmin = (this.currentUser.role === 'admin');
+      const isNonBuyer = (isVendor || isAdmin);
+
+      ['rail-btn-cart', 'rail-btn-favorites', 'rail-btn-orders', 'bottom-btn-cart', 'bottom-btn-orders'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = isNonBuyer ? 'none' : '';
+      });
+      ['checkout', 'favorites', 'orders'].forEach(v => {
+        const el = document.querySelector(`#nav-mobile-menu-drawer [data-drawer-view="${v}"]`);
+        if (el) el.style.display = isNonBuyer ? 'none' : '';
+      });
+
+      const railVendor = document.getElementById('rail-btn-vendor');
+      const railErp = document.getElementById('rail-btn-erp');
+      const railAdmin = document.getElementById('rail-btn-admin');
+      if (railVendor) railVendor.style.display = isVendor ? '' : 'none';
+      if (railErp) railErp.style.display = isVendor ? '' : 'none';
+      if (railAdmin) railAdmin.style.display = isAdmin ? '' : 'none';
+
+      const drawerVendor = document.getElementById('drawer-btn-vendor');
+      const drawerErp = document.getElementById('drawer-btn-erp');
+      const drawerAdmin = document.getElementById('drawer-btn-admin');
+      if (drawerVendor) drawerVendor.style.display = isVendor ? '' : 'none';
+      if (drawerErp) drawerErp.style.display = isVendor ? '' : 'none';
+      if (drawerAdmin) drawerAdmin.style.display = isAdmin ? '' : 'none';
+
+      const bottomVendor = document.getElementById('bottom-btn-vendor');
+      const bottomErp = document.getElementById('bottom-btn-erp');
+      const bottomAdmin = document.getElementById('bottom-btn-admin');
+      if (bottomVendor) bottomVendor.style.display = isVendor ? '' : 'none';
+      if (bottomErp) bottomErp.style.display = isVendor ? '' : 'none';
+      if (bottomAdmin) bottomAdmin.style.display = isAdmin ? '' : 'none';
+
+      if (authActionsMobile) {
+        authActionsMobile.innerHTML = `
+          <div style="padding: 10px; background: var(--color-paper); border-radius: var(--radius-sm); border: 1px solid var(--color-border); margin-bottom: 8px;">
+            <div style="font-weight: 700; font-size: 14px;">${this.escapeHtml(this.currentUser.name)}</div>
+            <div style="margin-top: 4px;">${roleBadge}</div>
+          </div>
+          <button class="btn btn-secondary btn-block btn-sm" onclick="App.closeMobileMenu(); App.logout();">Keluar dari Akun</button>
+        `;
+      }
+    } else {
+      ['rail-btn-cart', 'rail-btn-favorites', 'rail-btn-orders', 'bottom-btn-cart', 'bottom-btn-orders'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = '';
+      });
+      ['checkout', 'favorites', 'orders'].forEach(v => {
+        const el = document.querySelector(`#nav-mobile-menu-drawer [data-drawer-view="${v}"]`);
+        if (el) el.style.display = '';
+      });
+      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'bottom-btn-vendor', 'bottom-btn-erp', 'bottom-btn-admin'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+
+      if (railAuthLabel) railAuthLabel.textContent = 'Sign in';
+      if (railAvatarIcon) {
+        railAvatarIcon.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
+        railAvatarIcon.style.background = 'var(--color-canvas-mist, #F2F4F5)';
+        railAvatarIcon.style.color = 'var(--color-ink-black, #000000)';
+      }
+
+      if (authActions) {
+        authActions.innerHTML = `
+          <a href="login.html" class="btn btn-secondary btn-sm">Masuk</a>
+          <a href="register.html" class="btn btn-primary btn-sm">Daftar Akun</a>
+        `;
+      }
+      if (authActionsMobile) {
+        authActionsMobile.innerHTML = `
+          <a href="login.html" class="btn btn-primary btn-block btn-sm" onclick="App.closeMobileMenu();">Masuk ke Akun</a>
+          <a href="register.html" class="btn btn-secondary btn-block btn-sm" onclick="App.closeMobileMenu();">Daftar Akun Baru</a>
+        `;
+      }
+    }
+  },
+
+  async loadNotifications() {
+    try {
+      const res = await this.api('api/notifications.php?action=list');
+      const badge = document.getElementById('nav-notif-badge');
+      if (badge) {
+        const parent = badge.closest('.nav-action-btn, .workbench-nav-link, .workbench-topbar-actions');
+        if (parent && res.unread_count > 0) {
+          badge.textContent = res.unread_count;
+          badge.style.display = 'inline-flex';
+          badge.classList.add('has-anchor');
+        } else {
+          badge.style.display = 'none';
+          badge.classList.remove('has-anchor');
+        }
+      }
+    } catch (e) {
+      // Quiet fail
+    }
+  },
+
+  bindEvents() {
+    window.addEventListener('hashchange', () => {
+      if (!this.isStandalonePage()) {
+        this.navigateFromHash();
+      }
+    });
+
+    // Subtle elevation shadow on floating header when scrolled
+    const topHeader = document.querySelector('.shop-top-header');
+    if (topHeader) {
+      const syncScrollState = () => {
+        topHeader.classList.toggle('is-scrolled', (window.scrollY || 0) > 12);
+      };
+      window.addEventListener('scroll', syncScrollState, { passive: true });
+      syncScrollState();
+    }
+
+    // Close modals on Escape key (delegate to closeModal so aria-hidden & focus restore stay synced)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!this._focusTrapBound) {
+          document.querySelectorAll('.modal-backdrop.active').forEach(modal => {
+            this.closeModal(modal.id);
+          });
+        }
+        this.closeProfileDropdown();
+        this.closeMobileMenu();
+      }
+    });
+
+    // Close modal when backdrop clicked
+    document.querySelectorAll('.modal-backdrop').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          this.closeModal(modal.id);
+        }
+      });
+    });
+
+    // Close profile dropdown or mobile bottom drawer when clicking outside
+    document.addEventListener('click', (e) => {
+      const wrap = document.querySelector('.shop-top-user-wrap');
+      if (wrap && !wrap.contains(e.target)) {
+        this.closeProfileDropdown();
+      }
+      const drawer = document.getElementById('nav-mobile-menu-drawer');
+      const dockBtn = document.getElementById('btn-toggle-mobile-menu');
+      if (drawer && drawer.style.display !== 'none' && !drawer.contains(e.target) && (!dockBtn || !dockBtn.contains(e.target))) {
+        this.closeMobileMenu();
+      }
+    });
+  },
+
+  renderLoginPromptCard({ title = 'Login Diperlukan', returnHash = 'index.html', ctaText = 'Masuk Sekarang &rarr;' } = {}) {
+    return `
+      <div class="empty-state empty-state-mascot-card">
+        <div class="empty-state-mascot-wrap">
+          <img class="empty-state-mascot" src="assets/images/mascot-login-prompt.jpg" alt="Masuk ke Prelovedia">
+        </div>
+        <h3 class="empty-state-title" style="margin-bottom:18px;">${this.escapeHtml(title)}</h3>
+        <button type="button" class="btn btn-primary" style="padding:10px 26px;" onclick="window.location.href='login.html?returnTo=' + encodeURIComponent('${returnHash}');">${ctaText}</button>
+      </div>
+    `;
+  },
+
+  toggleProfileDropdown(e) {
+    if (e) e.stopPropagation();
+
+    const dropdown = document.getElementById('shop-profile-dropdown');
+    if (!dropdown) return;
+
+    const isOpen = dropdown.style.display === 'block' && !dropdown.classList.contains('is-closing');
+    if (isOpen) {
+      this.closeProfileDropdown();
+    } else {
+      if (this._profileDropdownTimer) {
+        clearTimeout(this._profileDropdownTimer);
+        this._profileDropdownTimer = null;
+      }
+      this.renderProfileDropdown();
+      dropdown.classList.remove('is-closing');
+      dropdown.style.display = 'block';
+      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+      raf(() => dropdown.classList.add('is-open'));
+    }
+  },
+
+  closeProfileDropdown() {
+    const dropdown = document.getElementById('shop-profile-dropdown');
+    if (!dropdown || dropdown.style.display === 'none' || !dropdown.style.display || dropdown.classList.contains('is-closing')) return;
+
+    dropdown.classList.remove('is-open');
+    dropdown.classList.add('is-closing');
+    if (this._profileDropdownTimer) clearTimeout(this._profileDropdownTimer);
+    this._profileDropdownTimer = setTimeout(() => {
+      dropdown.style.display = 'none';
+      dropdown.classList.remove('is-closing');
+      this._profileDropdownTimer = null;
+    }, 160);
+  },
+
+  renderProfileDropdown() {
+    const dropdown = document.getElementById('shop-profile-dropdown');
+    if (!dropdown) return;
+
+    if (!this.currentUser) {
+      const currentHash = (window.location.hash || '').trim();
+      const returnTarget = currentHash ? `index.html${currentHash}` : 'index.html';
+      dropdown.innerHTML = `
+        <div class="dropdown-user-header">
+          <div class="dropdown-user-avatar" style="background:var(--color-primary-soft, #EFF6FF); color:var(--color-primary, #2563EB);">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          </div>
+          <div class="dropdown-user-meta">
+            <div class="dropdown-user-name">Tamu Prelovedia</div>
+            <div class="dropdown-user-email">Masuk untuk mulai berbelanja</div>
+          </div>
+        </div>
+        <div style="padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
+          <button type="button" class="btn btn-primary btn-block btn-sm" onclick="App.closeProfileDropdown(); window.location.href='login.html?returnTo=' + encodeURIComponent('${returnTarget}');">
+            Masuk / Sign In &rarr;
+          </button>
+          <a href="register.html?returnTo=${encodeURIComponent(returnTarget)}" class="btn btn-secondary btn-block btn-sm" onclick="App.closeProfileDropdown();">
+            Buat Akun Baru
+          </a>
+        </div>
+        <div class="dropdown-menu-divider" style="margin:0;"></div>
+        <div class="dropdown-menu-list">
+          <a href="register.html?role=vendor" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
+            <span>Buka Toko Preloved</span>
+          </a>
+          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('checkout');">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+            <span>Keranjang Belanja</span>
+          </button>
+          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('favorites');">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            <span>Barang Favorit</span>
+          </button>
+          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('orders');">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            <span>Pesanan Saya</span>
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    const u = this.currentUser;
+    const isVendor = u.role === 'vendor';
+    const isAdmin = u.role === 'admin';
+    const initials = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+    let roleBadgeText = 'Pembeli';
+    let roleBadgeClass = 'badge-secondary';
+    if (isVendor) {
+      roleBadgeText = `Penjual (${u.store_name || 'Toko'})`;
+      roleBadgeClass = 'badge-forest';
+    } else if (isAdmin) {
+      roleBadgeText = 'Admin';
+      roleBadgeClass = 'badge-warning';
+    }
+
+    dropdown.innerHTML = `
+      <div class="dropdown-user-header">
+        <div class="dropdown-user-avatar">${initials}</div>
+        <div class="dropdown-user-meta">
+          <div class="dropdown-user-name">${this.escapeHtml(u.name)}</div>
+          <div class="dropdown-user-email">${this.escapeHtml(u.email)}</div>
+          <div style="margin-top:4px;"><span class="badge ${roleBadgeClass}" style="font-size:10px;">${roleBadgeText}</span></div>
+        </div>
+      </div>
+
+      <div class="dropdown-menu-list">
+        ${isVendor ? `
+          <a href="vendor.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
+            <span>Mode CMS Penjual &rarr;</span>
+          </a>
+          <a href="erp.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            <span>ME Akuntansi UMKM &rarr;</span>
+          </a>
+          <div class="dropdown-menu-divider"></div>
+        ` : ''}
+
+        ${isAdmin ? `
+          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('admin');">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span>CMS Admin Platform &rarr;</span>
+          </button>
+          <div class="dropdown-menu-divider"></div>
+        ` : (!isVendor ? `
+          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('orders');">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            <span>Pesanan Saya</span>
+          </button>
+          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('favorites');">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            <span>Barang Favorit</span>
+          </button>
+          <div class="dropdown-menu-divider"></div>
+        ` : '')}
+
+        <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.openUserProfile();">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Ubah Profil Akun</span>
+        </button>
+
+        <button type="button" class="dropdown-menu-item" style="color:var(--color-danger);" onclick="App.closeProfileDropdown(); App.logout();">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          <span>Keluar (Logout)</span>
+        </button>
+      </div>
+    `;
+  },
+
+  async resetDemoData() {
+    const ok = await this.confirm(
+      'Kembalikan seluruh data ke dataset demo terlengkap (14 barang preloved, 3 toko, 6 pesanan dengan seluruh status, & akuntansi seimbang)?',
+      'Muat Ulang Data Demo',
+      'Muat Ulang',
+      'Batal'
+    );
+    if (ok) {
+      if (window.DB && typeof window.DB.resetToDefault === 'function') {
+        window.DB.resetToDefault();
+        this.cart = [];
+        this.updateCartBadge();
+        this.toast('Dataset demo lengkap berhasil dimuat ulang!', 'success');
+        setTimeout(() => {
+          window.location.reload();
+        }, 600);
+      }
+    }
+  },
+
+  openUserProfile() {
+    if (!this.currentUser) {
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
+      return;
+    }
+    this.renderUserProfileModal();
+    this.showModal('modal-user-profile');
+  },
+
+  renderUserProfileModal() {
+    const body = document.getElementById('modal-user-profile-body');
+    if (!body || !this.currentUser) return;
+
+    const u = this.currentUser;
+    const isVendor = u.role === 'vendor';
+    const isAdmin = u.role === 'admin';
+    const initials = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+    let roleBadgeText = 'Pembeli Terdaftar';
+    let roleBadgeClass = 'badge-secondary';
+    if (isVendor) {
+      roleBadgeText = `Penjual (${u.store_name || 'Toko Preloved'})`;
+      roleBadgeClass = 'badge-forest';
+    } else if (isAdmin) {
+      roleBadgeText = 'Administrator Platform';
+      roleBadgeClass = 'badge-warning';
+    }
+
+    body.innerHTML = `
+      <!-- User Summary Card -->
+      <div style="display:flex; align-items:center; gap:16px; padding:16px; background:var(--color-bg, #F9FAFB); border:1px solid var(--color-border, #E5E7EB); border-radius:var(--radius-lg, 16px); margin-bottom:20px;">
+        <div style="width:52px; height:52px; border-radius:50%; background:var(--color-primary, #2563EB); color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700;">
+          ${initials}
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:16px; font-weight:700; color:var(--color-ink, #111827);">${this.escapeHtml(u.name)}</div>
+          <div style="font-size:13px; color:var(--color-muted, #4B5563);">${this.escapeHtml(u.email)}</div>
+          <div style="margin-top:4px;"><span class="badge ${roleBadgeClass}">${roleBadgeText}</span></div>
+        </div>
+      </div>
+
+      <!-- Quick Workspaces Access Hub -->
+      <div style="margin-bottom:24px;">
+        <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:10px;">Akses Ruang Kerja</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          ${isVendor ? `
+            <a href="vendor.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
+              CMS Penjual &rarr;
+            </a>
+            <a href="erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
+              ME Akuntansi &rarr;
+            </a>
+          ` : ''}
+          ${isAdmin ? `
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px; grid-column:1 / -1;" onclick="App.closeModal('modal-user-profile'); App.navigate('admin');">
+              CMS Admin Platform &rarr;
+            </button>
+          ` : (!isVendor ? `
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); App.navigate('orders');">
+              Pesanan Saya &rarr;
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); App.navigate('favorites');">
+              Barang Favorit &rarr;
+            </button>
+          ` : '')}
+        </div>
+      </div>
+
+      <!-- Edit Profile Section -->
+      <div style="margin-bottom:20px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:18px;">
+        <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:12px;">Ubah Informasi Profil</div>
+        <form onsubmit="App.updateProfile(event)">
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" for="edit-profile-name" style="font-size:12px;">Nama Lengkap</label>
+            <input type="text" id="edit-profile-name" class="form-control" value="${this.escapeHtml(u.name)}" required style="font-size:13px; padding:8px 14px;">
+          </div>
+          ${isVendor ? `
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="edit-profile-store" style="font-size:12px;">Nama Toko</label>
+              <input type="text" id="edit-profile-store" class="form-control" value="${this.escapeHtml(u.store_name || '')}" style="font-size:13px; padding:8px 14px;">
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="edit-profile-wa" style="font-size:12px;">Nomor WhatsApp Toko</label>
+              <input type="text" id="edit-profile-wa" class="form-control" value="${this.escapeHtml(u.whatsapp_number || '')}" placeholder="628..." style="font-size:13px; padding:8px 14px;">
+            </div>
+          ` : ''}
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi (Kosongkan jika tidak diganti)</label>
+            <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 6 karakter)" minlength="6" style="font-size:13px; padding:8px 14px;">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block btn-sm">Simpan Perubahan Profil</button>
+        </form>
+      </div>
+
+      <!-- Quick Switch Demo Account Section -->
+      <div style="margin-bottom:20px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:16px;">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:8px;">Beralih Akun Demo (1-Klik)</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('raka@shopme.test')">Raka</button>
+          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('dina@shopme.test')">Dina</button>
+          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('budi@shopme.test')">Budi</button>
+          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('anita@shopme.test')">Anita</button>
+          <button type="button" class="btn-demo-chip" onclick="App.closeModal('modal-user-profile'); App.quickLogin('admin@shopme.test')">Admin</button>
+        </div>
+      </div>
+
+      <!-- Logout Button -->
+      <div style="border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:16px;">
+        <button type="button" class="btn btn-danger btn-block btn-sm" onclick="App.closeModal('modal-user-profile'); App.logout();">
+          Keluar dari Akun (${this.escapeHtml(u.name)})
+        </button>
+      </div>
+    `;
+  },
+
+  async updateProfile(e) {
+    e.preventDefault();
+    const nameInput = document.getElementById('edit-profile-name');
+    const storeInput = document.getElementById('edit-profile-store');
+    const waInput = document.getElementById('edit-profile-wa');
+    const pwdInput = document.getElementById('edit-profile-pwd');
+
+    const payload = {
+      name: nameInput ? nameInput.value.trim() : '',
+      store_name: storeInput ? storeInput.value.trim() : undefined,
+      whatsapp_number: waInput ? waInput.value.trim() : undefined,
+      password: pwdInput && pwdInput.value.trim() ? pwdInput.value.trim() : undefined
+    };
+
+    try {
+      const res = await this.api('api/auth.php?action=update_profile', 'POST', payload);
+      this.currentUser = res.user;
+      this.toast('Profil berhasil diperbarui.', 'success');
+      this.closeModal('modal-user-profile');
+      this.renderHeader();
+    } catch (err) {
+      this.toast(err.message, 'error');
+    }
+  },
+
+  /**
+   * Read an uploaded image file and resize/compress on Canvas into a DataURL
+   * so uploaded CMS assets fit safely inside localStorage quotas.
+   */
+  compressImageFile(file, options = {}) {
+    const maxWidth = options.maxWidth || 1200;
+    const maxHeight = options.maxHeight || 1200;
+    const quality = options.quality || 0.84;
+    const mimeType = options.mimeType || 'image/jpeg';
+    const maxSizeBytes = options.maxSizeBytes || (10 * 1024 * 1024);
+
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error('File foto tidak ditemukan.'));
+        return;
+      }
+      if (!file.type || !file.type.startsWith('image/')) {
+        reject(new Error('Format file harus berupa gambar (JPG, PNG, WEBP, atau SVG).'));
+        return;
+      }
+      if (file.size > maxSizeBytes) {
+        reject(new Error('Ukuran file terlalu besar (maksimal 10 MB).'));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onload = (ev) => {
+        const rawDataUrl = ev.target && ev.target.result ? String(ev.target.result) : '';
+        if (!rawDataUrl) {
+          reject(new Error('File gambar kosong atau rusak.'));
+          return;
+        }
+        // Keep vector SVGs or original HD photos below threshold untouched to preserve native crispness
+        if (file.type === 'image/svg+xml' || (options.keepOriginalBelowBytes && file.size <= options.keepOriginalBelowBytes)) {
+          resolve(rawDataUrl);
+          return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let width = img.naturalWidth || img.width || maxWidth;
+            let height = img.naturalHeight || img.height || maxHeight;
+
+            if (width > maxWidth || height > maxHeight) {
+              const ratio = Math.min(maxWidth / width, maxHeight / height);
+              width = Math.max(1, Math.round(width * ratio));
+              height = Math.max(1, Math.round(height * ratio));
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(rawDataUrl);
+              return;
+            }
+            if (mimeType === 'image/jpeg') {
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, width, height);
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL(mimeType, quality));
+          } catch (canvasErr) {
+            resolve(rawDataUrl);
+          }
+        };
+        img.onerror = () => reject(new Error('Gambar tidak dapat diproses oleh browser.'));
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  LOGIN_MASCOT_IMAGES: [
+    'assets/images/login-mascot-1.jpg',
+    'assets/images/login-mascot-2.jpg',
+    'assets/images/login-mascot-3.jpg'
+  ],
+
+  /**
+   * Cycles cleanly through the 3 Prelovedia mascot illustrations on every visit
+   * to a login view unless an Admin explicitly uploaded a custom photo.
+   */
+  getNextLoginShowcaseImage(configuredImage) {
+    const imgs = this.LOGIN_MASCOT_IMAGES;
+    if (configuredImage && configuredImage !== 'mascot:rotate' && !configuredImage.includes('photo-1526170375885-4d8ecf77b99f')) {
+      return configuredImage;
+    }
+    let nextIdx = 0;
+    try {
+      const prev = parseInt(localStorage.getItem('prelovedia_login_mascot_idx') || '-1', 10);
+      nextIdx = Number.isFinite(prev) ? ((prev + 1) % imgs.length) : 0;
+      localStorage.setItem('prelovedia_login_mascot_idx', String(nextIdx));
+    } catch (e) {
+      nextIdx = Math.floor(Math.random() * imgs.length);
+    }
+    return imgs[nextIdx];
+  },
+
+  renderLoginView(returnTo = 'catalog') {
+    const container = document.getElementById('login-view-container');
+    if (!container) return;
+
+    if (this.currentUser) {
+      this.navigate(returnTo || 'catalog');
+      return;
+    }
+
+    const titleText = (returnTo === 'checkout') ? 'Masuk untuk lihat keranjang Anda' : 'Masuk ke akun Prelovedia';
+    const configuredShowcase = (window.DB && window.DB.getData && window.DB.getData().marketplace_config)
+      ? window.DB.getData().marketplace_config.login_showcase_image
+      : 'mascot:rotate';
+    const showcaseSrc = this.getNextLoginShowcaseImage(configuredShowcase);
+
+    container.innerHTML = `
+      <div class="login-split-layout">
+        <!-- Left Side: Editorial Preloved Showcase (Clean Half Page, no floating overlay icon) -->
+        <div class="login-left-showcase">
+          <img class="login-showcase-img" src="${this.escapeHtml(showcaseSrc)}" alt="Prelovedia Mascot Showcase">
+        </div>
+
+        <!-- Right Side: Clean Centered Sign In Form -->
+        <div class="login-right-pane">
+          <div class="login-glyph-mark" style="flex-direction:column; gap:6px;">
+            <img src="assets/images/favicon.svg" alt="Prelovedia" width="56" height="56">
+            <span style="font-family:var(--font-display); font-size:26px; font-weight:800; letter-spacing:-0.03em; line-height:1; color:var(--color-ink-brand, #1E3A8A); text-transform:lowercase;">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:1px; left:50%; transform:translateX(-50%); width:5.5px; height:5.5px; border-radius:50%; background:#FACC15;"></span></span>a</span>
+          </div>
+
+          <h1 class="login-view-title">${titleText}</h1>
+          <div class="login-view-subtitle">
+            Atau <a href="register.html?returnTo=${encodeURIComponent(returnTo ? `index.html#${returnTo}` : 'index.html')}">buat akun baru</a>
+          </div>
+
+          <form style="width:100%;" onsubmit="App.handleInlineLogin(event, '${returnTo || 'catalog'}')">
+            <input type="email" id="inline-login-email" class="login-pill-input" placeholder="Masukkan email Anda" required autocomplete="email">
+            <input type="password" id="inline-login-password" class="login-pill-input" placeholder="Masukkan kata sandi" required autocomplete="current-password">
+            <button type="submit" class="login-pill-submit">Lanjutkan &rarr;</button>
+          </form>
+
+          <!-- 1-Click Demo Buttons inside Login Page -->
+          <div style="margin-top:24px; width:100%;">
+            <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:8px;">1-Klik Masuk Akun Demo</div>
+            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px;">
+              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('raka@shopme.test', '${returnTo}')">Raka</button>
+              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('dina@shopme.test', '${returnTo}')">Dina</button>
+              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('budi@shopme.test', '${returnTo}')">Budi</button>
+              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('anita@shopme.test', '${returnTo}')">Anita</button>
+              <button type="button" class="btn-demo-chip" onclick="App.quickLoginInline('admin@shopme.test', '${returnTo}')">Admin</button>
+            </div>
+          </div>
+
+          <div class="login-terms-note">
+            Dengan melanjutkan, Anda menyetujui <a href="#catalog" onclick="return false;">Ketentuan Layanan</a> dan <a href="#catalog" onclick="return false;">Kebijakan Privasi</a> Prelovedia.
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  async handleInlineLogin(e, returnTo = 'catalog') {
+    e.preventDefault();
+    const email = document.getElementById('inline-login-email').value;
+    const pwd = document.getElementById('inline-login-password').value;
+    await this.login(email, pwd);
+    if (this.currentUser) {
+      this.navigate(returnTo || 'catalog');
+    }
+  },
+
+  async quickLoginInline(email, returnTo = 'catalog') {
+    await this.quickLogin(email);
+    if (this.currentUser) {
+      this.navigate(returnTo || 'catalog');
+    }
+  }
+};
+
+window.App = App;

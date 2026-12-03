@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prelovedia Akuntansi : Pembukuan Privat UMKM</title>
+  <meta name="description" content="Sistem pembukuan dan akuntansi Prelovedia untuk UMKM preloved: Jurnal manual berimbang seketika, COA, Buku Besar, Neraca Saldo, Laba Rugi, dan Neraca.">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+
+  <!-- Typography from Google Fonts (Plus Jakarta Sans Display + DM Sans UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS Play CDN & Five Mart Light Palette Theme Configuration -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              blueHover: '#1D4ED8',
+              darkblue: '#1E3A8A',
+              lightblue: '#EFF6FF',
+              tint: '#DBEAFE',
+              line: '#BFDBFE',
+              yellow: '#FACC15',
+              yellowHover: '#EAB308'
+            },
+            ui: {
+              page: '#F9FAFB',
+              line: '#F3F4F6',
+              lineStrong: '#E5E7EB',
+              text: '#1F2937',
+              text2: '#4B5563',
+              muted: '#6B7280',
+              icon: '#9CA3AF'
+            },
+            status: {
+              successText: '#15803D', successBg: '#DCFCE7',
+              warningText: '#92400E', warningBg: '#FEF3C7',
+              dangerText: '#B91C1C',  dangerBg: '#FEE2E2',
+              infoText: '#1D4ED8',    infoBg: '#DBEAFE'
+            },
+            forest: {
+              DEFAULT: '#2563EB',
+              dark: '#1E3A8A',
+              light: '#3B82F6',
+              soft: '#EFF6FF',
+              tint: '#DBEAFE',
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              200: '#BFDBFE',
+              500: '#3B82F6',
+              600: '#2563EB',
+              700: '#1D4ED8',
+              800: '#1E40AF',
+              900: '#1E3A8A'
+            },
+            clay: {
+              DEFAULT: '#FACC15',
+              dark: '#EAB308',
+              light: '#FDE047',
+              tint: '#FEF9C3',
+              50: '#FEFCE8',
+              100: '#FEF9C3',
+              200: '#FEF08A',
+              500: '#FACC15',
+              700: '#EAB308'
+            },
+            sand: {
+              DEFAULT: '#DBEAFE',
+              light: '#EFF6FF',
+              dark: '#BFDBFE'
+            },
+            paper: '#F9FAFB',
+            surface: '#FFFFFF',
+            ink: {
+              DEFAULT: '#1F2937',
+              muted: '#6B7280',
+              light: '#4B5563',
+              dark: '#111827',
+              brand: '#1E3A8A'
+            },
+            accent: '#FACC15',
+            'accent-warm': '#FACC15',
+            sky: '#2563EB'
+          },
+          fontFamily: {
+            sans: ['DM Sans', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+            serif: ['Fraunces', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Core CSS Tokens & Modules -->
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/marketplace.css">
+  <link rel="stylesheet" href="assets/css/erp.css">
+</head>
+<body class="erp-app">
+
+  <!-- Mobile Drawer Backdrop -->
+  <div id="workbench-backdrop" class="workbench-backdrop" onclick="Accounting.closeDrawer()" aria-hidden="true"></div>
+
+  <!-- ==========================================================
+       ERP ACCOUNTING WORKSPACE: Tampil jika terautentikasi vendor
+       ========================================================== -->
+  <div id="erp-main-content" class="workbench-layout" style="display:none;">
+    <!-- Workbench Sidebar (Desktop Persistent / Mobile Drawer) -->
+    <aside id="workbench-sidebar" class="workbench-sidebar" aria-label="Navigasi Buku Keuangan Prelovedia">
+      <div class="workbench-sidebar-header">
+        <a href="erp.html" class="workbench-brand" aria-label="Prelovedia Akuntansi" style="align-items:center; gap:9px;">
+          <span style="width:30px; height:30px; border-radius:9px; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; padding:3px; flex-shrink:0;">
+            <img src="assets/images/favicon.svg" alt="" width="23" height="23">
+          </span>
+          <span class="workbench-brand-title" style="text-transform:lowercase; line-height:1;">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:1px; left:50%; transform:translateX(-50%); width:4.5px; height:4.5px; border-radius:50%; background:#FACC15;"></span></span>a</span>
+          <span class="workbench-brand-badge erp">ME</span>
+        </a>
+        <button type="button" class="btn btn-sm workbench-drawer-close" style="color:#EFF6FF; border:none; background:none; font-size:20px; cursor:pointer;" onclick="Accounting.closeDrawer()" aria-label="Tutup Menu">&times;</button>
+      </div>
+
+      <!-- Navigation Section -->
+      <nav class="workbench-nav-section" role="navigation" aria-label="Menu Pembukuan Akuntansi">
+        <div class="workbench-nav-label">Buku Keuangan Toko</div>
+        <ul class="workbench-nav-list">
+          <li>
+            <button type="button" class="workbench-nav-link active erp-tab me-tab" data-tab="journal" onclick="Accounting.switchTab('journal')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></span> Jurnal Transaksi</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab me-tab" data-tab="coa" onclick="Accounting.switchTab('coa')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg></span> Daftar Akun (COA)</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab me-tab" data-tab="ledger" onclick="Accounting.switchTab('ledger')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg></span> Buku Besar</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab me-tab" data-tab="trial_balance" onclick="Accounting.switchTab('trial_balance')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><path d="M6 7l6-3 6 3"></path><path d="M6 7l-3 7h6L6 7z"></path><path d="M18 7l-3 7h6L18 7z"></path><path d="M9 21h6"></path></svg></span> Neraca Saldo</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link erp-tab me-tab" data-tab="reports" onclick="Accounting.switchTab('reports')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg></span> Laporan Keuangan</span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="workbench-nav-divider" role="separator" aria-hidden="true"></div>
+        <div class="workbench-nav-label">Pindah Ruang Kerja</div>
+        <ul class="workbench-nav-list">
+          <li>
+            <a href="vendor.html" class="workbench-nav-link workbench-nav-link-external" title="Pindah ke CMS Operasional Penjual">
+              <span class="nav-link-left">
+                <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg></span>
+                <span>CMS Penjual</span>
+              </span>
+              <span class="nav-external-icon" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+          <li>
+            <a href="index.html" class="workbench-nav-link workbench-nav-link-external" title="Kembali ke Katalog Marketplace Prelovedia">
+              <span class="nav-link-left">
+                <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></span>
+                <span>Etalase Katalog</span>
+              </span>
+              <span class="nav-external-icon" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Sidebar User Footer -->
+      <div class="workbench-sidebar-footer">
+        <div class="workbench-user-info">
+          <div id="erp-sidebar-user-name" class="workbench-user-name">Penjual Prelovedia</div>
+          <div id="erp-sidebar-store-name" class="workbench-user-role">Pembukuan Privat</div>
+        </div>
+        <button type="button" class="workbench-logout-btn" onclick="App.logout()" title="Keluar">
+          Keluar
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Work Area -->
+    <main class="workbench-main" role="main">
+      <!-- Workbench Topbar -->
+      <header class="workbench-topbar no-print">
+        <div class="workbench-topbar-left">
+          <button type="button" id="btn-toggle-drawer" class="workbench-drawer-toggle" onclick="Accounting.toggleDrawer()" aria-label="Buka Menu Navigasi" aria-expanded="false" aria-controls="workbench-sidebar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="workbench-topbar-title">
+            <span id="me-current-title">Jurnal Transaksi</span>
+            <span class="badge badge-forest workbench-mode-badge">ME Akuntansi</span>
+          </div>
+        </div>
+        <div class="workbench-topbar-actions">
+          <div class="workspace-segmented" role="navigation" aria-label="Beralih Ruang Kerja">
+            <a href="index.html" class="workspace-seg-item">Katalog</a>
+            <a href="vendor.html" class="workspace-seg-item">CMS Toko</a>
+            <span class="workspace-seg-item active" aria-current="page">Akuntansi</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Panes -->
+      <div class="workbench-content-wrap">
+        <div id="me-pane-journal" class="me-tab-pane"></div>
+        <div id="me-pane-coa" class="me-tab-pane" style="display:none;"></div>
+        <div id="me-pane-ledger" class="me-tab-pane" style="display:none;"></div>
+        <div id="me-pane-trial_balance" class="me-tab-pane" style="display:none;"></div>
+        <div id="me-pane-reports" class="me-tab-pane" style="display:none;"></div>
+      </div>
+
+      <!-- Mobile Floating Capsule Bottom Tab Bar for ME ERP -->
+      <nav class="workbench-mobile-bottom-nav no-print" aria-label="Navigasi Cepat Akuntansi Mobile">
+        <button type="button" class="workbench-bottom-tab active" data-tab="journal" onclick="Accounting.switchTab('journal')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          <span>Jurnal</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="coa" onclick="Accounting.switchTab('coa')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+          <span>COA</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="ledger" onclick="Accounting.switchTab('ledger')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          <span>Buku Besar</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="trial_balance" onclick="Accounting.switchTab('trial_balance')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><path d="M6 7l6-3 6 3"></path><path d="M6 7l-3 7h6L6 7z"></path><path d="M18 7l-3 7h6L18 7z"></path><path d="M9 21h6"></path></svg>
+          <span>Neraca</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="reports" onclick="Accounting.switchTab('reports')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+          <span>Laporan</span>
+        </button>
+      </nav>
+    </main>
+  </div>
+
+  <!-- ============================================================
+       MODAL DIALOGS (ME Accounting)
+       ============================================================ -->
+
+  <!-- Modal: Add COA Account (ME) -->
+  <div id="modal-add-account" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Tambah Akun Baru (COA)</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-add-account')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="Accounting.submitNewAccount(event)">
+          <div class="form-group">
+            <label class="form-label" for="acc-code">Kode Akun *</label>
+            <input type="text" id="acc-code" class="form-control" placeholder="Kode akun..." required>
+            <span class="form-hint">Format standar: 1-xxxx (Aset), 2-xxxx (Hutang), 3-xxxx (Modal), 4-xxxx (Pendapatan), 5-xxxx (HPP), 6-xxxx (Beban).</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="acc-name">Nama Akun *</label>
+            <input type="text" id="acc-name" class="form-control" placeholder="Nama akun..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="acc-type">Klasifikasi Akun *</label>
+            <select id="acc-type" class="form-control" required>
+              <option value="aset">Aset (Harta / Kas / Bank)</option>
+              <option value="liabilitas">Liabilitas (Hutang)</option>
+              <option value="ekuitas">Ekuitas (Modal Pemilik)</option>
+              <option value="pendapatan">Pendapatan (Penjualan)</option>
+              <option value="hpp">Harga Pokok Penjualan (HPP)</option>
+              <option value="beban">Beban (Biaya Operasional)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Simpan Akun &rarr;</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create Balanced Journal Entry (ME) -->
+  <div id="modal-create-journal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-lg">
+      <div class="modal-header">
+        <h3 class="modal-title">Catat Transaksi (Jurnal Manual ME)</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-create-journal')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="Accounting.submitJournalEntry(event)">
+          <!-- Quick UMKM Journal Preset Chips -->
+          <div class="journal-preset-box">
+            <div class="journal-preset-label">Template Cepat Transaksi UMKM (Isi Akun Otomatis):</div>
+            <div class="journal-preset-chips">
+              <button type="button" class="journal-preset-chip" onclick="Accounting.applyJournalPreset('sale')">Penjualan Barang</button>
+              <button type="button" class="journal-preset-chip" onclick="Accounting.applyJournalPreset('shipping')">Ongkir &amp; Kemasan</button>
+              <button type="button" class="journal-preset-chip" onclick="Accounting.applyJournalPreset('inventory')">Beli Stok Barang</button>
+              <button type="button" class="journal-preset-chip" onclick="Accounting.applyJournalPreset('utility')">Listrik &amp; Internet</button>
+              <button type="button" class="journal-preset-chip" onclick="Accounting.applyJournalPreset('capital')">Setor Modal</button>
+            </div>
+          </div>
+
+          <div class="input-row input-row-3" style="margin-bottom:16px;">
+            <div class="form-group">
+              <label class="form-label" for="jrn-date">Tanggal Transaksi *</label>
+              <input type="date" id="jrn-date" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="jrn-ref-order">Referensi No. Pesanan</label>
+              <input type="text" id="jrn-ref-order" class="form-control" placeholder="No. referensi...">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="jrn-desc">Keterangan Transaksi *</label>
+              <input type="text" id="jrn-desc" class="form-control" placeholder="Keterangan transaksi..." required>
+            </div>
+          </div>
+
+          <!-- Dynamic Debit & Credit Line Table -->
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <label class="form-label" style="margin:0;">Baris Akun (Debit &amp; Kredit)</label>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.addJournalLine()">+ Tambah Baris</button>
+          </div>
+
+          <table class="journal-line-table">
+            <thead>
+              <tr>
+                <th>Nama Akun</th>
+                <th style="width:160px; text-align:right;">Debit (Rp)</th>
+                <th style="width:160px; text-align:right;">Kredit (Rp)</th>
+                <th style="width:40px;"></th>
+              </tr>
+            </thead>
+            <tbody id="journal-lines-tbody"></tbody>
+          </table>
+
+          <!-- Live Balance Checker -->
+          <div class="journal-balance-indicator">
+            <div>
+              Total Debit: <strong id="jrn-live-debit">Rp 0</strong> | 
+              Total Kredit: <strong id="jrn-live-credit">Rp 0</strong>
+            </div>
+            <div>
+              <span id="jrn-live-badge" class="badge badge-danger">BELUM SEIMBANG</span>
+            </div>
+          </div>
+          <div style="font-size:12px; color:var(--color-muted); margin-top:6px;">
+            * Aturan Akuntansi: Debit dan kredit harus seimbang sebelum transaksi diposting ke buku besar.
+          </div>
+
+          <div class="modal-footer" style="padding:16px 0 0; background:none;">
+            <button type="button" class="btn btn-secondary" onclick="App.closeModal('modal-create-journal')">Batal</button>
+            <button type="submit" id="btn-submit-journal" class="btn btn-primary" disabled>Posting Jurnal &rarr;</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Login -->
+  <div id="modal-login" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Masuk ke Akun Penjual</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-login')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Panel Demo One-Click Vendor -->
+        <div style="background:var(--color-paper); border:1px solid var(--color-border); border-radius:8px; padding:12px; margin-bottom:16px;">
+          <div style="font-size:12px; font-weight:700; color:var(--color-forest); margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <span>Masuk Cepat Vendor Demo (1-Klik)</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('dina@shopme.test')">
+              <strong>Dina Kartika</strong> &bull; Dina Vintage Wardrobe
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('budi@shopme.test')">
+              <strong>Budi Santoso</strong> &bull; Retro Budi Corner
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="text-align:left; justify-content:flex-start;" onclick="App.quickLogin('anita@shopme.test')">
+              <strong>Anita Wijaya</strong> &bull; Langkah Klasik &amp; Co.
+            </button>
+          </div>
+        </div>
+
+        <div style="text-align:center; font-size:11px; color:var(--color-muted); margin-bottom:12px;">atau masukkan email & kata sandi</div>
+
+        <form id="form-login" onsubmit="event.preventDefault(); App.login(document.getElementById('login-email').value, document.getElementById('login-password').value);">
+          <div class="form-group">
+            <label class="form-label" for="login-email">Email Terdaftar</label>
+            <input type="email" id="login-email" class="form-control" placeholder="Email" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="login-password">Kata Sandi</label>
+            <input type="password" id="login-password" class="form-control" placeholder="Kata sandi" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:16px;">Masuk &rarr;</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message Notification Outlet -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Frontend Javascript Modules -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/env.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/supabase-api.js"></script>
+  <script src="assets/js/db.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/accounting.js"></script>
+
+  <script>
+    window.onAuthChanged = () => {
+      if (window.Accounting) Accounting.init();
+    };
+    document.addEventListener('DOMContentLoaded', async () => {
+      await App.init();
+      await Accounting.init();
+    });
+  </script>
+</body>
+</html>

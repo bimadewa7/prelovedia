@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <rect width="400" height="400" fill="#F7F4EC"/>
+  <rect x="20" y="20" width="360" height="360" rx="16" fill="#FFFFFF" stroke="#D8D8CF" stroke-width="2"/>
+  <circle cx="200" cy="200" r="130" fill="#E9DFC9" opacity="0.4"/>
+  <!-- Camera Body -->
+  <rect x="100" y="160" width="200" height="120" rx="10" fill="#2E3331" stroke="#26322E" stroke-width="4"/>
+  <!-- Top Plate Silver -->
+  <path d="M100 160 L100 140 Q100 135 105 135 L295 135 Q300 135 300 140 L300 160 Z" fill="#D8D8CF" stroke="#26322E" stroke-width="3"/>
+  <!-- Viewfinder & Rangefinder windows -->
+  <rect x="120" y="142" width="25" height="14" rx="2" fill="#315E4B"/>
+  <rect x="260" y="142" width="20" height="14" rx="2" fill="#E9DFC9"/>
+  <!-- Shutter button -->
+  <rect x="270" y="125" width="16" height="10" rx="2" fill="#C66B4E"/>
+  <!-- Lens Outer Ring -->
+  <circle cx="200" cy="215" r="50" fill="#525B56" stroke="#26322E" stroke-width="4"/>
+  <circle cx="200" cy="215" r="38" fill="#26322E"/>
+  <circle cx="200" cy="215" r="24" fill="#315E4B" opacity="0.7"/>
+  <circle cx="208" cy="207" r="8" fill="#FFFFFF" opacity="0.6"/>
+  <text x="200" y="360" font-family="'DM Sans', sans-serif" font-size="14" font-weight="600" fill="#26322E" text-anchor="middle">Canon Rangefinder QL17</text>
+</svg>

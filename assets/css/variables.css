@@ -1,0 +1,161 @@
+/**
+ * ShopME + ME Design Tokens (Five Mart Palette & Typography)
+ */
+
+:root {
+  /* ============================================================
+     Five Mart Authoritative Brand & Surface Tokens
+     ============================================================ */
+  --fm-primary: #2563EB;         /* Primary Action / Header Button / Focus Ring */
+  --fm-primary-hover: #1D4ED8;   /* Hover Primary Button */
+  --fm-ink-brand: #1E3A8A;       /* Hero Accent, Footer Bg, Text on Accent Yellow */
+  --fm-primary-soft: #EFF6FF;    /* Soft Hover Bg, Category Badge Fill */
+  --fm-primary-tint: #DBEAFE;    /* Active Chip Fill, Info Badge Fill */
+  --fm-primary-line: #BFDBFE;    /* Subtle Divider on Brand Tint, Footer Secondary Text */
+  --fm-accent: #FACC15;          /* Accent Yellow (max 1 highlight/screen) */
+  --fm-accent-hover: #EAB308;    /* Hover Accent CTA */
+
+  --fm-bg: #F9FAFB;              /* Page Canvas */
+  --fm-surface: #FFFFFF;         /* Card, Navbar, Modal, Input Fill */
+  --fm-muted-surface: #F3F4F6;   /* Secondary Surface, Table Header */
+  --fm-line: #F3F4F6;            /* Card Hairline Border */
+  --fm-border: #E5E7EB;          /* Input Border, Panel Divider */
+  --fm-border-strong: #D1D5DB;   /* Secondary Button Border */
+
+  --fm-ink: #111827;             /* Heading & Primary Text (17.7:1) */
+  --fm-muted: #4B5563;           /* Body Secondary Text (7.5:1) */
+  --fm-subtle: #6B7280;          /* Caption, Timestamp (4.8:1) */
+  --fm-icon-muted: #9CA3AF;      /* Icons & Input Placeholders ONLY */
+
+  /* Mapped Legacy Tokens (Five Mart Unified) */
+  --color-canvas-mist: var(--fm-bg);
+  --color-pure-white: var(--fm-surface);
+  --color-ink-black: var(--fm-ink);
+  --color-faint-border: var(--fm-line);
+  --color-muted-gray: var(--fm-muted);
+  --color-cool-stone: var(--fm-border-strong);
+  --color-warm-fog: var(--fm-muted-surface);
+  --color-shop-violet: var(--fm-primary);
+  --color-violet-wash: var(--fm-primary-line);
+  --color-slate-ink: var(--fm-ink);
+
+  --color-ink: var(--fm-ink);
+  --color-paper: var(--fm-bg);
+  --color-surface: var(--fm-surface);
+  --color-bg: var(--fm-bg);
+  --color-muted-surface: var(--fm-muted-surface);
+  --color-line: var(--fm-line);
+  --color-subtle: var(--fm-subtle);
+
+  --color-primary: var(--fm-primary);
+  --color-primary-hover: var(--fm-primary-hover);
+  --color-ink-brand: var(--fm-ink-brand);
+  --color-primary-soft: var(--fm-primary-soft);
+  --color-primary-tint: var(--fm-primary-tint);
+  --color-primary-line: var(--fm-primary-line);
+  --color-accent: var(--fm-accent);
+  --color-accent-hover: var(--fm-accent-hover);
+
+  --color-forest: var(--fm-primary);
+  --color-forest-hover: var(--fm-primary-hover);
+  --color-clay: var(--fm-primary-hover);
+  --color-clay-hover: var(--fm-ink-brand);
+  --color-sand: var(--fm-border);
+  --color-sand-light: var(--fm-muted-surface);
+  --color-sky: var(--fm-primary);
+  --color-border: var(--fm-border);
+  --color-border-strong: var(--fm-border-strong);
+  --color-border-subtle: var(--fm-line);
+  --color-muted: var(--fm-muted);
+  --color-icon-muted: var(--fm-icon-muted);
+
+  /* Status & Editorial Nuance Colors (Balanced Warmth + WCAG AA >= 4.5:1) */
+  --color-success: #047857;
+  --color-success-bg: #ECFDF5;
+  --color-warning: #B45309;
+  --color-warning-bg: #FFFBEB;
+  --color-danger: #BE123C;
+  --color-danger-bg: #FFF1F2;
+  --color-info: #1D4ED8;
+  --color-info-bg: #EFF6FF;
+  --color-warm-sand: #FEF3C7;
+  --color-warm-earth: #92400E;
+  --color-slate-surface: #F8FAFC;
+
+  /* Surface Depth & Table Tokens */
+  --color-surface-header: #FFFFFF;
+  --color-table-header: #F3F4F6;
+  --color-row-alt: #F9FAFB;
+  --color-row-hover: #EFF6FF;
+
+  /* Typography : Plus Jakarta Sans (Display/Headings) + DM Sans (Body/UI) */
+  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --tracking-tight: -0.025em;
+  --tracking-tighter: -0.04em;
+
+  --text-caption: 11px;
+  --text-body-sm: 12px;
+  --text-body: 14px;
+  --text-body-lg: 16px;
+  --text-xs: 0.75rem;    /* 12px */
+  --text-sm: 0.875rem;   /* 14px */
+  --text-base: 1rem;     /* 16px */
+  --text-lg: 1.25rem;    /* 20px */
+  --text-xl: 1.75rem;    /* 28px */
+  --text-2xl: 2.5rem;    /* 40px */
+  --text-3xl: 3.25rem;   /* 52px */
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.6;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Border Radius (Five Mart Cards: 16px, Inputs/Buttons: 8px/9999px) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-image-inner: 12px;
+  --radius-card: 16px;
+  --radius-cards: 16px;
+  --radius-pills: 16px;
+  --radius-pill: 9999px;
+  --radius-full: 9999px;
+
+  /* Elevation Shadows (Clean Light Elevation + Blue Primary Glow) */
+  --shadow-sm: rgba(17, 24, 39, 0.05) 0px 2px 8px 0px;
+  --shadow-card: rgba(17, 24, 39, 0.06) 0px 4px 12px -2px, rgba(17, 24, 39, 0.04) 0px 2px 4px -1px;
+  --shadow-card-hover: rgba(30, 58, 138, 0.12) 0px 12px 26px -4px, rgba(37, 99, 235, 0.08) 0px 4px 10px -2px;
+  --shadow-popover: rgba(17, 24, 39, 0.12) 0px 8px 24px 0px;
+  --shadow-violet-glow: rgba(37, 99, 235, 0.28) 0px 4px 20px 0px;
+  --shadow-juicy-violet: 0 4px 14px rgba(37, 99, 235, 0.28);
+  --shadow-focus: 0 0 0 3px rgba(37, 99, 235, 0.25);
+
+  /* Touch Target */
+  --min-touch-target: 44px;
+
+  /* Container Max Width */
+  --max-width-content: 1200px;
+
+  /* Unified Motion Physics & Timing Tokens */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-smooth: cubic-bezier(0.4, 0, 1, 1);
+  --dur-instant: 120ms;
+  --dur-fast: 180ms;
+  --dur-normal: 280ms;
+  --dur-smooth: 380ms;
+  --dur-cinematic: 520ms;
+}

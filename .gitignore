@@ -1,0 +1,17 @@
+# Environment secrets & generated runtime env
+.env
+.env.*
+!.env.example
+assets/js/env.js
+
+# Local verification artifacts & legacy folders
+screenshots/
+test_*.js
+trash/
+done/
+
+# OS & Node
+.DS_Store
+Thumbs.db
+node_modules/
+.vercel/

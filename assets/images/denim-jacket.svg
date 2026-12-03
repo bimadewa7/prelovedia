@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <rect width="400" height="400" fill="#F7F4EC"/>
+  <rect x="20" y="20" width="360" height="360" rx="16" fill="#FFFFFF" stroke="#D8D8CF" stroke-width="2"/>
+  <circle cx="200" cy="200" r="130" fill="#E9DFC9" opacity="0.4"/>
+  <!-- Vintage Denim Jacket Silhouette -->
+  <path d="M140 100 L200 130 L260 100 L320 160 L290 200 L270 180 L270 310 L130 310 L130 180 L110 200 L80 160 Z" fill="#3D5A73" stroke="#26322E" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Collar -->
+  <path d="M140 100 L180 145 L200 130 L220 145 L260 100 L200 120 Z" fill="#2E4457" stroke="#26322E" stroke-width="3"/>
+  <!-- Pocket flaps -->
+  <rect x="145" y="170" width="40" height="35" rx="3" fill="#334B61" stroke="#26322E" stroke-width="2"/>
+  <rect x="215" y="170" width="40" height="35" rx="3" fill="#334B61" stroke="#26322E" stroke-width="2"/>
+  <!-- Buttons -->
+  <circle cx="200" cy="165" r="4" fill="#C66B4E"/>
+  <circle cx="200" cy="205" r="4" fill="#C66B4E"/>
+  <circle cx="200" cy="245" r="4" fill="#C66B4E"/>
+  <circle cx="200" cy="285" r="4" fill="#C66B4E"/>
+  <text x="200" y="360" font-family="'DM Sans', sans-serif" font-size="14" font-weight="600" fill="#26322E" text-anchor="middle">Denim Vintage 90s</text>
+</svg>

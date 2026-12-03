@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <rect width="400" height="400" fill="#F7F4EC"/>
+  <rect x="20" y="20" width="360" height="360" rx="16" fill="#FFFFFF" stroke="#D8D8CF" stroke-width="2"/>
+  <circle cx="200" cy="200" r="130" fill="#E9DFC9" opacity="0.4"/>
+  <!-- Antenna -->
+  <line x1="120" y1="120" x2="90" y2="60" stroke="#26322E" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="88" cy="56" r="4" fill="#C66B4E"/>
+  <!-- Radio Wooden Cabinet -->
+  <rect x="100" y="120" width="200" height="150" rx="14" fill="#7D4E31" stroke="#26322E" stroke-width="4"/>
+  <rect x="110" y="130" width="180" height="130" rx="8" fill="#5E3821"/>
+  <!-- Speaker Grill (Cloth) -->
+  <rect x="120" y="145" width="85" height="100" rx="6" fill="#D3C3A6" stroke="#26322E" stroke-width="2"/>
+  <line x1="125" y1="165" x2="200" y2="165" stroke="#A89474" stroke-width="2"/>
+  <line x1="125" y1="185" x2="200" y2="185" stroke="#A89474" stroke-width="2"/>
+  <line x1="125" y1="205" x2="200" y2="205" stroke="#A89474" stroke-width="2"/>
+  <line x1="125" y1="225" x2="200" y2="225" stroke="#A89474" stroke-width="2"/>
+  <!-- Frequency Tuning Glass Display -->
+  <rect x="215" y="145" width="70" height="40" rx="4" fill="#26322E" stroke="#A89474" stroke-width="2"/>
+  <text x="250" y="162" font-family="monospace" font-size="10" fill="#E9DFC9" text-anchor="middle">AM 108 FM</text>
+  <line x1="245" y1="168" x2="245" y2="182" stroke="#C66B4E" stroke-width="2"/>
+  <!-- Knobs -->
+  <circle cx="235" cy="215" r="14" fill="#D3C3A6" stroke="#26322E" stroke-width="3"/>
+  <line x1="235" y1="205" x2="235" y2="215" stroke="#26322E" stroke-width="2"/>
+  <circle cx="270" cy="215" r="14" fill="#D3C3A6" stroke="#26322E" stroke-width="3"/>
+  <line x1="270" y1="205" x2="270" y2="215" stroke="#26322E" stroke-width="2"/>
+  <!-- Small Feet -->
+  <rect x="120" y="270" width="20" height="10" rx="2" fill="#3D2314"/>
+  <rect x="260" y="270" width="20" height="10" rx="2" fill="#3D2314"/>
+  <text x="200" y="360" font-family="'DM Sans', sans-serif" font-size="14" font-weight="600" fill="#26322E" text-anchor="middle">Radio Kayu Vintage Wood</text>
+</svg>

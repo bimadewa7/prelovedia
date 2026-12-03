@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <clipPath id="prelovedia-bag-clip">
+      <path d="M17.5 20.5H46.5L50.4 43.2C50.9 46.1 48.7 48.5 45.8 48.5H18.2C15.3 48.5 13.1 46.1 13.6 43.2L17.5 20.5Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer circular recycle/loop arrow -->
+  <path d="M51.2 46.8A23.5 23.5 0 1 1 54.4 25.4" stroke="#BFDBFE" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M49.5 24.4L58.4 22.8L54.3 31.6Z" fill="#BFDBFE"/>
+
+  <!-- Shopping bag body (split blue/ice-blue + yellow side fold) -->
+  <g clip-path="url(#prelovedia-bag-clip)">
+    <!-- Yellow right gusset accent -->
+    <rect x="32" y="19" width="22" height="31" fill="#FACC15"/>
+    <!-- Right half: ice blue -->
+    <path d="M32 19H46.4L47.3 44.5C47.4 46.9 45.5 49 43.1 49H32V19Z" fill="#DBEAFE"/>
+    <!-- Left half: Five Mart primary royal blue -->
+    <rect x="11" y="19" width="21" height="31" fill="#2563EB"/>
+  </g>
+
+  <!-- Rounded bag arch handle -->
+  <path d="M24.6 25V18.2C24.6 13.9 27.9 10.6 32 10.6C36.1 10.6 39.4 13.9 39.4 18.2V25" stroke="#1E3A8A" stroke-width="3.6" stroke-linecap="round"/>
+
+  <!-- Center preloved heart -->
+  <path d="M32 41.2C32 41.2 23.8 36 23.8 30.5C23.8 27.7 26 25.6 28.6 25.6C30.2 25.6 31.4 26.5 32 27.6C32.6 26.5 33.8 25.6 35.4 25.6C38 25.6 40.2 27.7 40.2 30.5C40.2 36 32 41.2 32 41.2Z" fill="#1E3A8A"/>
+</svg>

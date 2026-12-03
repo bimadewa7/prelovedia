@@ -40,7 +40,7 @@
       });
       if ((action === 'login' || action === 'register') && res && res.token) {
         bridge.setToken(res.token);
-      } else if (action === 'logout') {
+      } else if (action === 'logout' || (action === 'delete_account' && res && res.success)) {
         bridge.clearToken();
       }
       return res;

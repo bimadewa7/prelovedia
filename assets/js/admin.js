@@ -21,14 +21,16 @@ const Admin = {
     pane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat dashboard operasional admin...</div>';
 
     try {
-      const [ovRes, venRes, banRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
+        App.api('api/admin.php?action=users'),
         App.api('api/banners.php?action=list')
       ]);
 
       const kpi = ovRes.kpi;
       const vendors = venRes.vendors || [];
+      const users = usrRes.users || [];
       const banners = banRes.banners || [];
 
       pane.innerHTML = `
@@ -320,6 +322,60 @@ const Admin = {
             </div>
           </div>
 
+          <!-- User Account Oversight & Ban Management -->
+          <div class="card" style="margin-top:24px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Manajemen Akun Pengguna (Pembeli &amp; Penjual)</h3>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Tangguhkan (ban) akun pelanggar aturan untuk memutus akses login dan sesi aktifnya.</div>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0; overflow-x:auto;">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr>
+                    <th>Nama &amp; Kontak</th>
+                    <th>Peran</th>
+                    <th>Toko / Kota</th>
+                    <th class="number-cell">Transaksi</th>
+                    <th>Status Akun</th>
+                    <th style="text-align:right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${users.map(u => `
+                    <tr>
+                      <td>
+                        <strong>${App.escapeHtml(u.name)}</strong>
+                        <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(u.email)}${u.phone ? ` &bull; ${App.escapeHtml(u.phone)}` : ''}</div>
+                      </td>
+                      <td>
+                        <span class="badge ${u.role === 'vendor' ? 'badge-warning' : 'badge-forest'}">
+                          ${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}
+                        </span>
+                      </td>
+                      <td>${App.escapeHtml(u.store_name || u.city || '-')}</td>
+                      <td class="number-cell">${u.total_orders || 0} order</td>
+                      <td>
+                        <span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">
+                          ${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}
+                        </span>
+                        ${u.status === 'suspended' && u.ban_reason ? `<div style="font-size:11px; color:var(--color-danger); margin-top:4px; max-width:220px;">${App.escapeHtml(u.ban_reason)}</div>` : ''}
+                      </td>
+                      <td style="text-align:right;">
+                        ${u.status === 'suspended' ? `
+                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.setUserStatus(${u.id}, 'active', '${App.escapeHtml(u.name)}')">Aktifkan Akun</button>
+                        ` : `
+                          <button type="button" class="btn btn-danger btn-sm" onclick="Admin.setUserStatus(${u.id}, 'suspended', '${App.escapeHtml(u.name)}')">Ban Akun</button>
+                        `}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- Privacy Boundary Note -->
           <div style="margin-top:24px; padding:16px; background:#FAF6F2; border:1px solid #E9DFC9; border-radius:8px; font-size:13px; color:var(--color-ink);">
             <strong>Kebijakan Isolasi Data Finansial (Privacy Gate):</strong> Sesuai arsitektur Prelovedia &amp; ME, administrator platform bertugas menjaga operasional marketplace dan komisi, namun secara tegas dibatasi di level backend dari akses buku besar, jurnal, dan laporan keuangan privat milik vendor.
@@ -371,6 +427,29 @@ const Admin = {
       const res = await App.api('api/admin.php?action=update_vendor_status', 'POST', {
         vendor_id: vendorId,
         status: newStatus
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async setUserStatus(userId, newStatus, userName = '') {
+    let reason = '';
+    if (newStatus === 'suspended') {
+      const inputReason = prompt(`Masukkan alasan penangguhan (ban) untuk akun "${userName || 'Pengguna'}":`, 'Melanggar ketentuan layanan platform.');
+      if (inputReason === null) return;
+      reason = inputReason.trim() || 'Ditangguhkan oleh administrator.';
+    } else {
+      if (!confirm(`Aktifkan kembali akun "${userName || 'Pengguna'}"?`)) return;
+    }
+
+    try {
+      const res = await App.api('api/admin.php?action=update_user_status', 'POST', {
+        user_id: userId,
+        status: newStatus,
+        reason
       });
       App.toast(res.message, 'success');
       this.loadDashboard();

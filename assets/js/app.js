@@ -1395,6 +1395,22 @@ const App = {
           Keluar dari Akun (${this.escapeHtml(u.name)})
         </button>
       </div>
+
+      ${u.role !== 'admin' ? `
+        <details style="margin-top:16px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:14px;">
+          <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:#B91C1C; user-select:none;">Hapus / Nonaktifkan Akun</summary>
+          <form onsubmit="App.deleteOwnAccount(event)" style="margin-top:12px; padding:12px; background:#FEF2F2; border:1px solid #FECACA; border-radius:10px;">
+            <p style="font-size:12px; color:#7F1D1D; line-height:1.5; margin:0 0 10px;">
+              Akun akan dinonaktifkan permanen dan sesi login diputus. Akun tidak dapat dihapus jika masih memiliki pesanan aktif yang belum selesai.
+            </p>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="delete-account-pwd" style="font-size:12px; color:#7F1D1D;">Konfirmasi Kata Sandi *</label>
+              <input type="password" id="delete-account-pwd" class="form-control" placeholder="Masukkan kata sandi Anda" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+            </div>
+            <button type="submit" class="btn btn-danger btn-block btn-sm">Nonaktifkan &amp; Hapus Akun Saya</button>
+          </form>
+        </details>
+      ` : ''}
     `;
   },
 
@@ -1418,6 +1434,36 @@ const App = {
       this.toast('Profil berhasil diperbarui.', 'success');
       this.closeModal('modal-user-profile');
       this.renderHeader();
+    } catch (err) {
+      this.toast(err.message, 'error');
+    }
+  },
+
+  async deleteOwnAccount(e) {
+    e.preventDefault();
+    const pwdInput = document.getElementById('delete-account-pwd');
+    const password = pwdInput ? pwdInput.value : '';
+    if (!password) {
+      this.toast('Masukkan kata sandi untuk konfirmasi penghapusan akun.', 'warning');
+      return;
+    }
+    if (!confirm('Yakin ingin menghapus akun Anda secara permanen? Tindakan ini tidak dapat dibatalkan.')) {
+      return;
+    }
+
+    try {
+      const res = await this.api('api/auth.php?action=delete_account', 'POST', { password });
+      this.currentUser = null;
+      this.cart = [];
+      this.updateCartBadge();
+      this.closeModal('modal-user-profile');
+      this.renderHeader();
+      this.toast(res.message || 'Akun berhasil dihapus.', 'info');
+      if (this.isStandalonePage()) {
+        window.location.href = 'index.html#catalog';
+      } else {
+        this.navigate('catalog');
+      }
     } catch (err) {
       this.toast(err.message, 'error');
     }

@@ -1,0 +1,52 @@
+name: Supabase Daily Database Backup
+
+on:
+  schedule:
+    # Runs daily at 19:00 UTC (02:00 WIB)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate SUPABASE_DB_URL secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "ERROR: Secret SUPABASE_DB_URL belum diisi di Settings > Secrets and variables > Actions."
+            echo "Gunakan Session Pooler URI (IPv4) dari Supabase Dashboard > Connect."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates gnupg lsb-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Run pg_dump compressed backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          STAMP=$(date -u +"%Y%m%d-%H%M%S")
+          OUT_FILE="prelovedia-db-backup-${STAMP}.sql.gz"
+          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --clean --if-exists | gzip -9 > "$OUT_FILE"
+          test -s "$OUT_FILE"
+          ls -lh "$OUT_FILE"
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prelovedia-db-backup-${{ github.run_number }}
+          path: prelovedia-db-backup-*.sql.gz
+          retention-days: 30

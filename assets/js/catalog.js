@@ -637,12 +637,6 @@ const Catalog = {
       return 'assets/images/denim-jacket.svg';
     };
 
-    const storeSpecialties = {
-      1: 'Fashion Kurasi',
-      2: 'Audio & Kamera',
-      3: 'Sepatu & Jam'
-    };
-
     const storeCards = vendorsList.map((v, idx) => {
       const liveVendorProds = (this.products || []).filter(p => p.vendor_id == v.id && p.is_active !== false);
       const dbVendorProds = db ? db.products.filter(p => p.vendor_id == v.id && p.is_active !== false) : [];
@@ -656,13 +650,11 @@ const Catalog = {
       const ratingText = revCount > 0 && parseFloat(v.avg_rating) > 0
         ? `${parseFloat(v.avg_rating).toFixed(1)} &starf; (${revCount} ulasan) &bull; ${itemCount} barang`
         : `${v.city ? App.escapeHtml(v.city) + ' &bull; ' : ''}${itemCount} barang aktif`;
-      const badgeLabel = v.specialty || storeSpecialties[v.id] || (vendorProds[0] && vendorProds[0].category) || 'Toko Kurasi';
 
       return `
         <div class="trending-store-card reveal-stagger" style="--stagger-i:${idx}; background:#0F172A;" onclick="Catalog.filterByVendor(${v.id}, '${App.escapeHtml(v.store_name)}')">
           <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
           <div class="trending-store-overlay">
-            <span class="trending-store-badge">${App.escapeHtml(badgeLabel)}</span>
             <div class="trending-store-info">
               <div class="trending-store-name">${App.escapeHtml(v.store_name)}</div>
               <div class="trending-store-rating">${ratingText}</div>
@@ -684,7 +676,6 @@ const Catalog = {
       <div class="trending-store-card reveal-stagger" style="--stagger-i:${vendorsList.length}; background:#0F172A;" onclick="Catalog.toggleQuickFilter('like_new', null);">
         <img class="trending-store-bg" src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&h=600&q=80" alt="Kurasi Pilihan" loading="lazy">
         <div class="trending-store-overlay">
-          <span class="trending-store-badge">Kurasi Pilihan</span>
           <div class="trending-store-info">
             <div class="trending-store-name">Kondisi Seperti Baru</div>
             <div class="trending-store-rating">Lolos Inspeksi Fisik &bull; Bergaransi</div>

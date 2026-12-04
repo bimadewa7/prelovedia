@@ -4728,22 +4728,18 @@
   border-color: var(--color-border-strong, #D1D5DB);
 }
 
-@media (max-width: 767px) {
-  .workbench-topbar .theme-switch-btn {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    justify-content: center;
-    flex-shrink: 0;
-  }
+.workbench-sidebar-theme-wrap {
+  display: none;
+  padding: 6px 12px 10px;
+}
 
-  .workbench-topbar .theme-switch-btn .theme-switch-label {
+@media (max-width: 767px) {
+  .workbench-topbar .workbench-topbar-actions {
     display: none;
   }
 
-  .workbench-topbar .workspace-seg-item {
-    padding: 4px 8px;
-    font-size: 11px;
+  .workbench-sidebar-theme-wrap {
+    display: block;
   }
 }
 

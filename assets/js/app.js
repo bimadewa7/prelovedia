@@ -2122,6 +2122,11 @@ const App = {
       if (iconEl) iconEl.innerHTML = isDark ? sunSvg : moonSvg;
       if (labelEl) labelEl.textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
     });
+    document.querySelectorAll('.theme-drawer-switch').forEach(btn => {
+      btn.setAttribute('aria-checked', String(isDark));
+      const track = btn.querySelector('.theme-pill-track');
+      if (track) track.classList.toggle('is-dark', isDark);
+    });
   },
 
   renderThemeSwitchRowHtml() {

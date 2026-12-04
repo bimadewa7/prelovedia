@@ -643,21 +643,15 @@ const Catalog = {
       const fallbackPreviews = Array.isArray(v.preview_products) ? v.preview_products : [];
       const vendorProds = liveVendorProds.length ? liveVendorProds : (fallbackPreviews.length ? fallbackPreviews : dbVendorProds);
       const topTwo = (fallbackPreviews.length ? fallbackPreviews : vendorProds).slice(0, 2);
-      const itemCount = v.product_count !== undefined ? v.product_count : vendorProds.length;
       const customCover = (v.cover_image_url || '').trim();
       const coverImage = customCover || resolveImage(topTwo[0] || vendorProds[0]);
-      const revCount = parseInt(v.review_count, 10) || 0;
-      const ratingText = revCount > 0 && parseFloat(v.avg_rating) > 0
-        ? `${parseFloat(v.avg_rating).toFixed(1)} &starf; (${revCount} ulasan) &bull; ${itemCount} barang`
-        : `${v.city ? App.escapeHtml(v.city) + ' &bull; ' : ''}${itemCount} barang aktif`;
 
       return `
         <div class="trending-store-card reveal-stagger" style="--stagger-i:${idx}; background:#0F172A;" onclick="Catalog.filterByVendor(${v.id}, '${App.escapeHtml(v.store_name)}')">
           <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
           <div class="trending-store-overlay">
             <div class="trending-store-info">
-              <div class="trending-store-name">${App.escapeHtml(v.store_name)}</div>
-              <div class="trending-store-rating">${ratingText}</div>
+              <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">${App.escapeHtml(v.store_name)}</div>
               <div class="trending-store-previews">
                 ${topTwo.map(tp => `
                   <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
@@ -677,8 +671,7 @@ const Catalog = {
         <img class="trending-store-bg" src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&h=600&q=80" alt="Kurasi Pilihan" loading="lazy">
         <div class="trending-store-overlay">
           <div class="trending-store-info">
-            <div class="trending-store-name">Kondisi Seperti Baru</div>
-            <div class="trending-store-rating">Lolos Inspeksi Fisik &bull; Bergaransi</div>
+            <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">Kondisi Seperti Baru</div>
             <div class="trending-store-previews">
               <div class="mini-preview-card">
                 <img class="mini-preview-img" src="https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&h=600&q=80" alt="Kemeja Linen">

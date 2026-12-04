@@ -146,10 +146,9 @@ const Admin = {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
           <div>
             <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Ringkasan Platform Prelovedia</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Pantau metrik utama marketplace, pengiriman aktif, dan akses Mini ERP Admin.</div>
+            <div style="font-size:13px; color:var(--color-muted);">Pantau metrik utama marketplace dan pengiriman aktif.</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a href="admin-erp.html" class="btn btn-primary btn-sm">Buka Mini ERP Admin &rarr;</a>
             <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.downloadDatabaseBackup()">Backup JSON</button>
           </div>
         </div>

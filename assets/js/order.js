@@ -17,16 +17,12 @@ const Order = {
       return;
     }
 
-    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
-      const isAdm = App.currentUser.role === 'admin';
+    if (App.currentUser.role === 'admin') {
       container.innerHTML = `
         <div class="empty-state">
-          <h3 class="empty-state-title">Checkout Tidak Tersedia untuk ${isAdm ? 'Admin' : 'Penjual'}</h3>
-          <p class="empty-state-desc">Akun ${isAdm ? 'Admin Platform' : 'Penjual'} tidak diizinkan membuat pesanan pembelian. Gunakan akun Pembeli untuk menguji alur keranjang dan checkout.</p>
-          ${isAdm
-            ? `<button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('admin')">Kembali ke CMS Admin &rarr;</button>`
-            : `<a href="vendor.html" class="btn btn-primary" style="padding:10px 24px;">Buka CMS Penjual &rarr;</a>`
-          }
+          <h3 class="empty-state-title">Checkout Tidak Tersedia untuk Admin</h3>
+          <p class="empty-state-desc">Akun Admin Platform tidak diizinkan membuat pesanan pembelian. Gunakan akun Pembeli atau Penjual untuk berbelanja.</p>
+          <a href="admin.html" class="btn btn-primary" style="padding:10px 24px;">Kembali ke CMS Admin &rarr;</a>
         </div>
       `;
       return;
@@ -350,16 +346,12 @@ const Order = {
       return;
     }
 
-    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
-      const isAdm = App.currentUser.role === 'admin';
+    if (App.currentUser.role === 'admin') {
       container.innerHTML = `
         <div class="empty-state">
-          <h3 class="empty-state-title">Pemesanan Pelanggan Tidak Tersedia untuk ${isAdm ? 'Admin' : 'Penjual'}</h3>
-          <p class="empty-state-desc">${isAdm ? 'Akun Admin Platform hanya memantau operasional dan komisi melalui CMS Admin.' : 'Untuk mengelola pesanan masuk toko Anda, gunakan ruang kerja CMS Penjual.'}</p>
-          ${isAdm
-            ? `<button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('admin')">Buka CMS Admin &rarr;</button>`
-            : `<a href="vendor.html" class="btn btn-primary" style="padding:10px 24px;">Kelola Pesanan di CMS Penjual &rarr;</a>`
-          }
+          <h3 class="empty-state-title">Pemesanan Pelanggan Tidak Tersedia untuk Admin</h3>
+          <p class="empty-state-desc">Akun Admin Platform hanya memantau operasional dan komisi melalui CMS Admin.</p>
+          <a href="admin.html" class="btn btn-primary" style="padding:10px 24px;">Buka CMS Admin &rarr;</a>
         </div>
       `;
       return;
@@ -370,7 +362,7 @@ const Order = {
     }
 
     try {
-      const res = await App.api('api/orders.php?action=list');
+      const res = await App.api('api/orders.php?action=list&scope=buyer');
       const orders = res.orders || [];
 
       if (orders.length === 0) {

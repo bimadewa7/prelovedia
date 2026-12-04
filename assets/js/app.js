@@ -411,12 +411,17 @@ const App = {
       return false;
     }
 
-    if (this.currentUser.role === 'admin' || this.currentUser.role === 'vendor') {
-      this.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan atau belanja.', 'warning');
+    if (this.currentUser.role === 'admin') {
+      this.toast('Akun Admin Platform tidak dapat melakukan pemesanan atau belanja.', 'warning');
       return false;
     }
 
     if (!product) return false;
+
+    if (this.currentUser.role === 'vendor' && this.currentUser.vendor_id && Number(this.currentUser.vendor_id) === Number(product.vendor_id)) {
+      this.toast('Anda tidak dapat membeli produk dari toko Anda sendiri.', 'warning');
+      return false;
+    }
 
     const addQty = parseInt(quantity) || 1;
     const selectedVariant = options.selected_variant || product.selected_variant || null;
@@ -1146,15 +1151,15 @@ const App = {
 
       const isVendor = (this.currentUser.role === 'vendor');
       const isAdmin = (this.currentUser.role === 'admin');
-      const isNonBuyer = (isVendor || isAdmin);
+      const isAdminOnly = isAdmin;
 
       ['rail-btn-cart', 'rail-btn-favorites', 'rail-btn-orders', 'bottom-btn-cart', 'bottom-btn-orders'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.style.display = isNonBuyer ? 'none' : '';
+        if (el) el.style.display = isAdminOnly ? 'none' : '';
       });
       ['checkout', 'favorites', 'orders'].forEach(v => {
         const el = document.querySelector(`#nav-mobile-menu-drawer [data-drawer-view="${v}"]`);
-        if (el) el.style.display = isNonBuyer ? 'none' : '';
+        if (el) el.style.display = isAdminOnly ? 'none' : '';
       });
 
       const railVendor = document.getElementById('rail-btn-vendor');
@@ -1446,7 +1451,7 @@ const App = {
             <span>Mini ERP Admin &rarr;</span>
           </a>
           <div class="dropdown-menu-divider"></div>
-        ` : (!isVendor ? `
+        ` : `
           <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('orders');">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
             <span>Pesanan Saya</span>
@@ -1455,8 +1460,14 @@ const App = {
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             <span>Barang Favorit</span>
           </button>
+          ${!isVendor ? `
+            <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.openUserProfile('upgrade-vendor');">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
+              <span>Buka Toko Preloved &rarr;</span>
+            </button>
+          ` : ''}
           <div class="dropdown-menu-divider"></div>
-        ` : '')}
+        `}
 
         <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.openUserProfile();">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -1491,16 +1502,22 @@ const App = {
     }
   },
 
-  openUserProfile() {
+  openUserProfile(focusSection = '') {
     if (!this.currentUser) {
       window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
       return;
     }
-    this.renderUserProfileModal();
+    this.renderUserProfileModal(focusSection);
     this.showModal('modal-user-profile');
+    if (focusSection === 'upgrade-vendor') {
+      setTimeout(() => {
+        const el = document.getElementById('details-upgrade-vendor');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    }
   },
 
-  renderUserProfileModal() {
+  renderUserProfileModal(focusSection = '') {
     const body = document.getElementById('modal-user-profile-body');
     if (!body || !this.currentUser) return;
 
@@ -1551,14 +1568,14 @@ const App = {
             <a href="admin-erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
               Mini ERP Admin &rarr;
             </a>
-          ` : (!isVendor ? `
+          ` : `
             <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); App.navigate('orders');">
               Pesanan Saya &rarr;
             </button>
             <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); App.navigate('favorites');">
               Barang Favorit &rarr;
             </button>
-          ` : '')}
+          `}
         </div>
       </div>
 
@@ -1639,6 +1656,43 @@ const App = {
         </div>
       ` : ''}
 
+      ${u.role === 'buyer' ? `
+        <details id="details-upgrade-vendor" ${focusSection === 'upgrade-vendor' ? 'open' : ''} style="margin-top:16px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:16px;">
+          <summary style="cursor:pointer; font-size:13px; font-weight:700; color:var(--color-primary, #2563EB); user-select:none; display:flex; align-items:center; justify-content:space-between;">
+            <span>Buka Toko Preloved (Daftar Jadi Penjual)</span>
+            <span class="badge badge-primary" style="font-size:10px;">1 Akun</span>
+          </summary>
+          <form onsubmit="App.upgradeToVendor(event)" style="margin-top:12px; padding:14px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:12px;">
+            <p style="font-size:12px; color:#1E3A8A; line-height:1.5; margin:0 0 12px;">
+              Aktifkan fitur toko di akun ini tanpa membuat akun baru. Anda tetap bisa berbelanja di toko lain (kecuali toko sendiri).
+            </p>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="upgrade-store-name" style="font-size:12px;">Nama Toko *</label>
+              <input type="text" id="upgrade-store-name" class="form-control" placeholder="Contoh: Lemari Kurasi Sinta" minlength="3" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="upgrade-store-wa" style="font-size:12px;">Nomor WhatsApp Toko *</label>
+              <input type="tel" id="upgrade-store-wa" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="upgrade-store-province" style="font-size:12px;">Provinsi *</label>
+                <input type="text" id="upgrade-store-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="upgrade-store-city" style="font-size:12px;">Kota / Kabupaten *</label>
+                <input type="text" id="upgrade-store-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="upgrade-store-specialty" style="font-size:12px;">Spesialisasi / Kategori Toko (Opsional)</label>
+              <input type="text" id="upgrade-store-specialty" class="form-control" placeholder="Contoh: Fashion Vintage &amp; Tas" style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+            </div>
+            <button type="submit" id="btn-submit-upgrade-vendor" class="btn btn-primary btn-block btn-sm">Buka Toko Sekarang &rarr;</button>
+          </form>
+        </details>
+      ` : ''}
+
       <!-- Logout Button -->
       <div style="border-top:1px solid var(--color-faint-border, #EBEBEB); margin-top:16px; padding-top:16px;">
         <button type="button" class="btn btn-danger btn-block btn-sm" onclick="App.closeModal('modal-user-profile'); App.logout();">
@@ -1698,6 +1752,52 @@ const App = {
       this.toast(res.message || 'Kode Pemulihan baru berhasil dibuat.', 'success');
     } catch (err) {
       this.toast(err.message, 'error');
+    }
+  },
+
+  async upgradeToVendor(e) {
+    e.preventDefault();
+    const storeName = (document.getElementById('upgrade-store-name')?.value || '').trim();
+    const waNumber = (document.getElementById('upgrade-store-wa')?.value || '').trim();
+    const province = (document.getElementById('upgrade-store-province')?.value || '').trim();
+    const city = (document.getElementById('upgrade-store-city')?.value || '').trim();
+    const specialty = (document.getElementById('upgrade-store-specialty')?.value || '').trim();
+    const btn = document.getElementById('btn-submit-upgrade-vendor');
+
+    if (storeName.length < 3) {
+      this.toast('Nama toko minimal 3 karakter.', 'warning');
+      return;
+    }
+    if (!waNumber || !province || !city) {
+      this.toast('Nomor WhatsApp, Provinsi, dan Kota/Kabupaten toko wajib diisi.', 'warning');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Membuka Toko...';
+    }
+    try {
+      const res = await this.api('api/auth.php?action=upgrade_to_vendor', 'POST', {
+        store_name: storeName,
+        whatsapp_number: waNumber,
+        province,
+        city,
+        specialty
+      });
+      if (res && res.user) {
+        this.currentUser = res.user;
+      }
+      this.toast(res.message || 'Toko berhasil dibuka!', 'success');
+      this.renderHeader();
+      this.renderUserProfileModal();
+    } catch (err) {
+      this.toast(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Buka Toko Sekarang ->';
+      }
     }
   },
 

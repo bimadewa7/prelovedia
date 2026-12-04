@@ -1294,7 +1294,7 @@ const Catalog = {
     const avgRating = parseFloat(p.avg_rating) || 0;
     const soldCount = parseInt(p.sold_count, 10) || 0;
     const discountPercent = hasDiscount ? (p.discount_percent || Math.round((1 - p.price / p.original_price) * 100)) : 0;
-    const isNonBuyer = Boolean(App.currentUser && (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor'));
+    const isAdminOnly = Boolean(App.currentUser && App.currentUser.role === 'admin');
     const ratingMarkup = (revCount > 0 && avgRating > 0)
       ? `<svg viewBox="0 0 24 24" width="11" height="11" fill="#FACC15" stroke="#EAB308" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
          <span>${avgRating.toFixed(1)}</span>
@@ -1306,7 +1306,7 @@ const Catalog = {
         <div class="product-image-wrap">
           <img class="product-image" src="${App.escapeHtml(p.primary_image)}" alt="${App.escapeHtml(p.name)}" loading="lazy">
           ${hasDiscount ? `<span class="product-discount-pill">-${discountPercent}%</span>` : this.getConditionBadge(p.condition_desc)}
-          ${!isNonBuyer ? `
+          ${!isAdminOnly ? `
             <button type="button" class="btn-favorite-card" onclick="event.stopPropagation(); Catalog.toggleFavorite(${p.id}, this);" title="Simpan ke favorit" aria-label="Simpan ${App.escapeHtml(p.name)} ke favorit">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             </button>
@@ -1538,9 +1538,14 @@ const Catalog = {
               <p style="font-size:14px; color:var(--color-ink, #1F2937); line-height:1.6; white-space:pre-line;">${App.escapeHtml(p.description)}</p>
             </div>
 
-            ${(App.currentUser && (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor')) ? `
+            ${(App.currentUser && App.currentUser.role === 'admin') ? `
               <div style="margin-bottom:20px; padding:12px 14px; border-radius:12px; background:var(--color-primary-soft, #EFF6FF); border:1px solid var(--color-primary-line, #BFDBFE); font-size:13px; color:var(--color-ink-brand, #1E3A8A); font-weight:600;">
-                Mode Peninjauan ${App.currentUser.role === 'admin' ? 'Admin' : 'Penjual'}: Akun ${App.currentUser.role === 'admin' ? 'Admin Platform' : 'Penjual'} tidak dapat melakukan pemesanan atau menyimpan favorit.
+                Mode Peninjauan Admin: Akun Admin Platform tidak dapat melakukan pemesanan atau menyimpan favorit.
+              </div>
+            ` : (App.currentUser && App.currentUser.role === 'vendor' && App.currentUser.vendor_id && Number(App.currentUser.vendor_id) === Number(p.vendor_id)) ? `
+              <div style="margin-bottom:20px; padding:12px 14px; border-radius:12px; background:#FEF3C7; border:1px solid #FDE68A; font-size:13px; color:#92400E; font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span>Produk Toko Anda: Anda tidak dapat membeli barang dari toko Anda sendiri.</span>
+                <a href="vendor.html" class="btn btn-secondary btn-sm">Kelola di CMS Penjual &rarr;</a>
               </div>
             ` : `
               <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap;">
@@ -1725,12 +1730,16 @@ const Catalog = {
       window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
       return;
     }
-    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
-      App.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan.', 'warning');
+    if (App.currentUser.role === 'admin') {
+      App.toast('Akun Admin Platform tidak dapat melakukan pemesanan.', 'warning');
       return;
     }
     const p = this.products.find(item => item.id === productId);
     if (!p) return;
+    if (App.currentUser.role === 'vendor' && App.currentUser.vendor_id && Number(App.currentUser.vendor_id) === Number(p.vendor_id)) {
+      App.toast('Anda tidak dapat membeli produk dari toko Anda sendiri.', 'warning');
+      return;
+    }
     if (p.stock_quantity <= 0) {
       App.toast('Maaf, stok produk ini sedang habis.', 'warning');
       return;
@@ -1750,12 +1759,16 @@ const Catalog = {
       window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
       return;
     }
-    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
-      App.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan.', 'warning');
+    if (App.currentUser.role === 'admin') {
+      App.toast('Akun Admin Platform tidak dapat melakukan pemesanan.', 'warning');
       return;
     }
     const p = App.currentProduct;
     if (!p) return;
+    if (App.currentUser.role === 'vendor' && App.currentUser.vendor_id && Number(App.currentUser.vendor_id) === Number(p.vendor_id)) {
+      App.toast('Anda tidak dapat membeli produk dari toko Anda sendiri.', 'warning');
+      return;
+    }
 
     if (p.has_variants && Array.isArray(p.variants) && p.variants.length > 0) {
       if (!this.selectedVariant) {
@@ -1800,12 +1813,16 @@ const Catalog = {
       window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html#checkout');
       return;
     }
-    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
-      App.toast('Akun Penjual/Admin tidak dapat melakukan pemesanan.', 'warning');
+    if (App.currentUser.role === 'admin') {
+      App.toast('Akun Admin Platform tidak dapat melakukan pemesanan.', 'warning');
       return;
     }
     const p = App.currentProduct;
     if (!p) return;
+    if (App.currentUser.role === 'vendor' && App.currentUser.vendor_id && Number(App.currentUser.vendor_id) === Number(p.vendor_id)) {
+      App.toast('Anda tidak dapat membeli produk dari toko Anda sendiri.', 'warning');
+      return;
+    }
 
     if (p.has_variants && Array.isArray(p.variants) && p.variants.length > 0) {
       if (!this.selectedVariant) {
@@ -1855,8 +1872,8 @@ const Catalog = {
       window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html#favorites');
       return;
     }
-    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
-      App.toast('Akun Penjual/Admin tidak dapat menyimpan barang favorit.', 'warning');
+    if (App.currentUser.role === 'admin') {
+      App.toast('Akun Admin Platform tidak dapat menyimpan barang favorit.', 'warning');
       return;
     }
 
@@ -1886,16 +1903,12 @@ const Catalog = {
       return;
     }
 
-    if (App.currentUser.role === 'admin' || App.currentUser.role === 'vendor') {
-      const isAdm = App.currentUser.role === 'admin';
+    if (App.currentUser.role === 'admin') {
       container.innerHTML = `
         <div class="empty-state">
           <h3 class="empty-state-title">Fitur Favorit Khusus Pelanggan</h3>
-          <p class="empty-state-desc">Akun ${isAdm ? 'Admin Platform' : 'Penjual'} dikhususkan untuk pengelolaan operasional toko dan sistem, bukan untuk daftar belanja.</p>
-          ${isAdm
-            ? `<button class="btn btn-primary" style="padding:10px 24px;" onclick="App.navigate('admin')">Buka CMS Admin &rarr;</button>`
-            : `<a href="vendor.html" class="btn btn-primary" style="padding:10px 24px;">Buka CMS Penjual &rarr;</a>`
-          }
+          <p class="empty-state-desc">Akun Admin Platform dikhususkan untuk pengelolaan operasional sistem, bukan untuk daftar belanja.</p>
+          <a href="admin.html" class="btn btn-primary" style="padding:10px 24px;">Buka CMS Admin &rarr;</a>
         </div>
       `;
       return;

@@ -1494,8 +1494,8 @@ const Catalog = {
           </div>
           <div>
             <div style="font-size:12px; color:var(--color-muted); text-transform:uppercase; font-weight:700;">${App.escapeHtml(p.category)}</div>
-            <h2 style="font-size:24px; margin: 4px 0 12px; color:var(--color-ink);">${App.escapeHtml(p.name)}</h2>
-            <div id="detail-price-display" style="font-size:26px; font-weight:700; color:var(--color-ink-brand, #1E3A8A); margin-bottom:4px;">
+            <h2 class="detail-product-title">${App.escapeHtml(p.name)}</h2>
+            <div id="detail-price-display" class="detail-price-display">
               ${App.formatRupiah(activePrice)}
             </div>
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:13px; flex-wrap:wrap;">

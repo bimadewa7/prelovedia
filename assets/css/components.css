@@ -450,7 +450,7 @@ textarea.form-control {
   gap: var(--space-3);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .form-control {
     font-size: 16px;
   }

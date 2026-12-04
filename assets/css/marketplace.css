@@ -4728,6 +4728,25 @@
   border-color: var(--color-border-strong, #D1D5DB);
 }
 
+@media (max-width: 767px) {
+  .workbench-topbar .theme-switch-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .workbench-topbar .theme-switch-btn .theme-switch-label {
+    display: none;
+  }
+
+  .workbench-topbar .workspace-seg-item {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}
+
 .theme-dropdown-row {
   display: flex;
   align-items: center;

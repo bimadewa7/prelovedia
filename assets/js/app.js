@@ -10,6 +10,7 @@ const App = {
   currentOrder: null,
   currentProduct: null,
 
+  THEME_STORAGE_KEY: 'prelovedia_theme',
   INACTIVITY_TIMEOUT_MS: 10 * 60 * 1000,
   INACTIVITY_STORAGE_KEY: 'prelovedia_last_activity_at',
   _inactivityTimer: null,
@@ -31,6 +32,7 @@ const App = {
   },
 
   async init() {
+    this.applyTheme(this.getTheme());
     if (window.DB && typeof window.DB.init === 'function') {
       window.DB.init();
     }
@@ -1398,6 +1400,8 @@ const App = {
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
             <span>Pesanan Saya</span>
           </button>
+          <div class="dropdown-menu-divider"></div>
+          ${this.renderThemeSwitchRowHtml()}
         </div>
       `;
       return;
@@ -1473,6 +1477,10 @@ const App = {
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           <span>Ubah Profil Akun</span>
         </button>
+
+        ${this.renderThemeSwitchRowHtml()}
+
+        <div class="dropdown-menu-divider"></div>
 
         <button type="button" class="dropdown-menu-item" style="color:var(--color-danger);" onclick="App.closeProfileDropdown(); App.logout();">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
@@ -2074,6 +2082,61 @@ const App = {
     `;
   },
 
+  getTheme() {
+    try {
+      return localStorage.getItem(this.THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    } catch (e) {
+      return 'light';
+    }
+  },
+
+  applyTheme(theme) {
+    const resolved = theme === 'dark' ? 'dark' : 'light';
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.setAttribute('data-theme', resolved);
+    }
+    this.syncThemeToggleUI(resolved);
+    return resolved;
+  },
+
+  toggleTheme() {
+    const next = this.getTheme() === 'dark' ? 'light' : 'dark';
+    try {
+      localStorage.setItem(this.THEME_STORAGE_KEY, next);
+    } catch (e) {}
+    this.applyTheme(next);
+    const dropdown = document.getElementById('shop-profile-dropdown');
+    if (dropdown && dropdown.style.display === 'block') {
+      this.renderProfileDropdown();
+    }
+  },
+
+  syncThemeToggleUI(theme = this.getTheme()) {
+    const isDark = theme === 'dark';
+    const sunSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+    const moonSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    document.querySelectorAll('.theme-switch-btn').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(isDark));
+      const iconEl = btn.querySelector('.theme-switch-icon');
+      const labelEl = btn.querySelector('.theme-switch-label');
+      if (iconEl) iconEl.innerHTML = isDark ? sunSvg : moonSvg;
+      if (labelEl) labelEl.textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
+    });
+  },
+
+  renderThemeSwitchRowHtml() {
+    const isDark = this.getTheme() === 'dark';
+    return `
+      <button type="button" class="theme-dropdown-row" role="switch" aria-checked="${isDark}" onclick="App.toggleTheme()">
+        <span style="display:inline-flex; align-items:center; gap:8px;">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <span>Mode Gelap</span>
+        </span>
+        <span class="theme-pill-track ${isDark ? 'is-dark' : ''}" aria-hidden="true"></span>
+      </button>
+    `;
+  },
+
   async handleInlineLogin(e, returnTo = 'catalog') {
     e.preventDefault();
     const email = document.getElementById('inline-login-email').value;
@@ -2086,3 +2149,4 @@ const App = {
 };
 
 window.App = App;
+App.applyTheme(App.getTheme());

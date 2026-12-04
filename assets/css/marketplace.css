@@ -4704,17 +4704,91 @@
 }
 
 /* ============================================================
-   Protective Dark Mode (Only when forced aggressively, e.g. Dark Reader)
-   Standard dark-OS browsers stay strictly locked to Light Mode.
+   Theme Switch UI & Dark Theme Styles ([data-theme="dark"] / forced dark)
+   Standard devices default strictly to Light Mode until switched.
    ============================================================ */
-html[data-darkreader-scheme="dark"] body,
-html[data-darkreader-scheme="dark"] .workbench-layout,
-html[data-darkreader-scheme="dark"] .workbench-main {
+.theme-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border, #E5E7EB);
+  background: var(--color-surface, #FFFFFF);
+  color: var(--color-ink, #111827);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.theme-switch-btn:hover {
+  background: var(--color-muted-surface, #F3F4F6);
+  border-color: var(--color-border-strong, #D1D5DB);
+}
+
+.theme-dropdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  color: var(--color-ink, #111827);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.theme-dropdown-row:hover {
+  background: var(--color-muted-surface, #F3F4F6);
+}
+
+.theme-pill-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.theme-pill-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.theme-pill-track.is-dark {
+  background: var(--color-primary, #2563EB);
+}
+
+.theme-pill-track.is-dark::after {
+  transform: translateX(16px);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) body,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-layout,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-main {
   background-color: var(--fm-bg);
   color: var(--fm-ink);
 }
 
-html[data-darkreader-scheme="dark"] .shop-page-wrapper {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-page-wrapper {
   background-color: #0B1120;
   background-image:
     radial-gradient(680px 420px at 8% 3%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0) 70%),
@@ -4722,91 +4796,123 @@ html[data-darkreader-scheme="dark"] .shop-page-wrapper {
     linear-gradient(180deg, #0B1120 0%, #0F172A 45%, #0B1120 100%);
 }
 
-html[data-darkreader-scheme="dark"] .shop-top-header.is-scrolled {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-header.is-scrolled {
   background: rgba(11, 17, 32, 0.9);
   border-bottom-color: var(--fm-border);
 }
 
-html[data-darkreader-scheme="dark"] .shop-brand-mark,
-html[data-darkreader-scheme="dark"] .shop-top-user-capsule,
-html[data-darkreader-scheme="dark"] .shop-header-omnibox,
-html[data-darkreader-scheme="dark"] .shop-left-rail,
-html[data-darkreader-scheme="dark"] .mobile-bottom-nav,
-html[data-darkreader-scheme="dark"] .nav-mobile-drawer,
-html[data-darkreader-scheme="dark"] .floating-bottom-omnibox,
-html[data-darkreader-scheme="dark"] .shop-profile-dropdown,
-html[data-darkreader-scheme="dark"] .modal-dialog,
-html[data-darkreader-scheme="dark"] .card,
-html[data-darkreader-scheme="dark"] .kpi-card,
-html[data-darkreader-scheme="dark"] .workbench-sidebar,
-html[data-darkreader-scheme="dark"] .workbench-topbar,
-html[data-darkreader-scheme="dark"] .checkout-mobile-jump-bar,
-html[data-darkreader-scheme="dark"] .modal-footer,
-html[data-darkreader-scheme="dark"] .detail-sticky-actions,
-html[data-darkreader-scheme="dark"] .detail-condition-box,
-html[data-darkreader-scheme="dark"] .detail-variants-section,
-html[data-darkreader-scheme="dark"] .detail-store-card {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-brand-mark,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-user-capsule,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-header-omnibox,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-left-rail,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-bottom-nav,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .nav-mobile-drawer,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .floating-bottom-omnibox,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-profile-dropdown,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .modal-dialog,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .card,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .kpi-card,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-sidebar,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-topbar,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .checkout-mobile-jump-bar,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .modal-footer,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .detail-sticky-actions,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .detail-condition-box,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .detail-variants-section,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .detail-store-card,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .theme-switch-btn {
   background: var(--fm-surface) !important;
   border-color: var(--fm-border) !important;
   color: var(--fm-ink);
 }
 
-html[data-darkreader-scheme="dark"] .form-control,
-html[data-darkreader-scheme="dark"] .catalog-sort-select,
-html[data-darkreader-scheme="dark"] .floating-bottom-omnibox input {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workspace-segmented {
+  background: var(--fm-muted-surface);
+  border-color: var(--fm-border);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workspace-seg-item.active {
+  background: var(--fm-surface);
+  color: var(--fm-ink);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-item {
+  color: var(--fm-muted);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-item:hover,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-item.active {
+  background: var(--fm-primary-soft);
+  color: var(--fm-ink-brand);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .form-control,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .catalog-sort-select,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .floating-bottom-omnibox input {
   background-color: var(--fm-muted-surface);
   border-color: var(--fm-border);
   color: var(--fm-ink);
 }
 
-html[data-darkreader-scheme="dark"] .shop-header-omnibox input {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-header-omnibox input {
   background-color: transparent;
   color: var(--fm-ink);
 }
 
-html[data-darkreader-scheme="dark"] .category-carousel-track .product-image-wrap,
-html[data-darkreader-scheme="dark"] .product-image-wrap,
-html[data-darkreader-scheme="dark"] .gallery-main {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-carousel-track .product-image-wrap,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .product-image-wrap,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .gallery-main {
   background-color: var(--fm-muted-surface);
   border-color: var(--fm-border);
 }
 
-html[data-darkreader-scheme="dark"] .category-carousel-track .product-name,
-html[data-darkreader-scheme="dark"] .category-carousel-track .product-price,
-html[data-darkreader-scheme="dark"] .product-name,
-html[data-darkreader-scheme="dark"] .product-price,
-html[data-darkreader-scheme="dark"] .section-headline,
-html[data-darkreader-scheme="dark"] .modal-title,
-html[data-darkreader-scheme="dark"] .category-art-title {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-carousel-track .product-name,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-carousel-track .product-price,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .product-name,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .product-price,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .section-headline,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .modal-title,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-art-title {
   color: var(--fm-ink) !important;
 }
 
-html[data-darkreader-scheme="dark"] .btn-secondary {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .btn-secondary {
   background-color: #1E293B;
   border-color: #334155;
   color: #F8FAFC !important;
 }
 
-html[data-darkreader-scheme="dark"] .category-feature-card {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-feature-card {
   background: var(--fm-surface);
   border-color: var(--fm-border);
   color: var(--fm-ink);
 }
 
-html[data-darkreader-scheme="dark"] .category-feature-card:hover {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-feature-card:hover {
   background: var(--fm-muted-surface);
   border-color: var(--fm-primary);
   color: var(--fm-ink);
 }
 
-html[data-darkreader-scheme="dark"] .category-feature-card.is-active,
-html[data-darkreader-scheme="dark"] .category-feature-card.is-active:hover {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-feature-card.is-active,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-feature-card.is-active:hover {
   background: var(--fm-primary);
   border-color: var(--fm-primary);
   color: #FFFFFF;
 }
 
-html[data-darkreader-scheme="dark"] .shop-clean-footer {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .table th {
+  background-color: var(--fm-muted-surface);
+  color: var(--fm-muted);
+  border-color: var(--fm-border);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .table td {
+  border-color: var(--fm-line);
+  color: var(--fm-ink);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-clean-footer {
   background: #060A14;
   border-top: 1px solid var(--fm-border);
 }

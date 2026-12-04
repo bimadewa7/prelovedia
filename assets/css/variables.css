@@ -166,7 +166,8 @@ body {
   color-scheme: light only;
 }
 
-/* Protective Dark Tokens only when an aggressive dark extension (e.g. Dark Reader) forces dark scheme */
+/* Dark Theme Tokens (activated by explicit user switch [data-theme="dark"] or forced dark extension) */
+html[data-theme="dark"],
 html[data-darkreader-scheme="dark"] {
   --fm-primary: #3B82F6;
   --fm-primary-hover: #60A5FA;

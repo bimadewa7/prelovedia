@@ -644,12 +644,19 @@ const Order = {
       let completeActionBtn = '';
       if (isBuyer) {
         if (o.order_status === 'dikirim') {
+          const autoDays = parseInt(o.auto_complete_days, 10) || 2;
+          const shipRef = o.shipped_at || o.created_at;
+          const deadlineDate = shipRef ? new Date(new Date(shipRef).getTime() + autoDays * 24 * 60 * 60 * 1000) : null;
+          const deadlineText = deadlineDate ? App.formatDateTime(deadlineDate.toISOString()) : `${autoDays} hari setelah kirim`;
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:16px; background:#E8F3ED; border:1px solid #C3E2D1; border-radius:8px;">
               <div style="font-weight:700; color:var(--color-success); margin-bottom:4px;">Barang Sudah Sampai?</div>
-              <p style="font-size:13px; color:var(--color-ink); margin-bottom:12px;">
+              <p style="font-size:13px; color:var(--color-ink); margin-bottom:8px;">
                 Jika paket telah Anda terima dengan baik, silakan konfirmasi pesanan selesai. Jika ada cacat atau ketidaksesuaian barang, Anda dapat mengajukan retur.
               </p>
+              <div style="font-size:12px; color:var(--color-muted); margin-bottom:12px;">
+                Dikirim: <strong>${App.formatDateTime(shipRef)}</strong> &bull; Selesai otomatis pada: <strong>${deadlineText}</strong> (${autoDays} hari)
+              </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="btn btn-primary" onclick="Order.markCompleted(${o.id})">Konfirmasi Barang Diterima (Selesai)</button>
                 <button class="btn btn-secondary" onclick="Order.openReturnModal(${o.id})" style="border-color:var(--color-clay); color:var(--color-clay); display:inline-flex; align-items:center; gap:5px;">

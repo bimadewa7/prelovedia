@@ -1277,6 +1277,10 @@ const Vendor = {
       // 4. Action: Status Dikirim (Info Kurir & Simulasi Auto-Selesai 48 Jam)
       let shippedStatusHtml = '';
       if (o.order_status === 'dikirim') {
+        const autoDays = parseInt(o.auto_complete_days, 10) || 2;
+        const shipRef = o.shipped_at || o.created_at;
+        const deadlineDate = shipRef ? new Date(new Date(shipRef).getTime() + autoDays * 24 * 60 * 60 * 1000) : null;
+        const deadlineText = deadlineDate ? App.formatDateTime(deadlineDate.toISOString()) : `${autoDays} hari setelah kirim`;
         shippedStatusHtml = `
           <div style="padding:16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
@@ -1287,11 +1291,11 @@ const Vendor = {
               <div>Ekspedisi: <strong>${App.escapeHtml(o.courier_name || '-')}</strong></div>
               <div>Nomor Resi: <strong>${App.escapeHtml(o.tracking_number || '-')}</strong></div>
               <div style="color:var(--color-muted); font-size:12px; margin-top:4px;">
-                Waktu Kirim: ${o.shipped_at ? App.formatDateTime(o.shipped_at) : App.formatDate(o.created_at)}
+                Waktu Kirim: ${App.formatDateTime(shipRef)} &bull; Estimasi Selesai Otomatis: <strong>${deadlineText}</strong>
               </div>
             </div>
             <div style="font-size:12px; color:var(--color-ink); background:#FFFFFF; padding:10px 12px; border-radius:8px; border:1px solid #DBEAFE;">
-              <strong>Aturan Bisnis:</strong> Konfirmasi <strong>Selesai</strong> dilakukan langsung oleh pembeli setelah paket diterima, atau secara <strong>otomatis selesai dalam ${o.auto_complete_days || 2} hari</strong> sejak barang dikirim.
+              <strong>Aturan Bisnis:</strong> Konfirmasi <strong>Selesai</strong> dilakukan langsung oleh pembeli setelah paket diterima, atau secara <strong>otomatis selesai dalam ${autoDays} hari</strong> sejak barang dikirim.
             </div>
           </div>
         `;

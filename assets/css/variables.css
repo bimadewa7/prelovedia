@@ -3,7 +3,7 @@
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light only;
   /* ============================================================
      Five Mart Authoritative Brand & Surface Tokens
      ============================================================ */
@@ -161,41 +161,45 @@
   --dur-cinematic: 520ms;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fm-primary: #3B82F6;
-    --fm-primary-hover: #60A5FA;
-    --fm-ink-brand: #93C5FD;
-    --fm-primary-soft: rgba(59, 130, 246, 0.14);
-    --fm-primary-tint: rgba(59, 130, 246, 0.24);
-    --fm-primary-line: rgba(96, 165, 250, 0.32);
+html,
+body {
+  color-scheme: light only;
+}
 
-    --fm-bg: #0B1120;
-    --fm-surface: #111827;
-    --fm-muted-surface: #1E293B;
-    --fm-line: #1F2937;
-    --fm-border: #334155;
-    --fm-border-strong: #475569;
+/* Protective Dark Tokens only when an aggressive dark extension (e.g. Dark Reader) forces dark scheme */
+html[data-darkreader-scheme="dark"] {
+  --fm-primary: #3B82F6;
+  --fm-primary-hover: #60A5FA;
+  --fm-ink-brand: #93C5FD;
+  --fm-primary-soft: rgba(59, 130, 246, 0.14);
+  --fm-primary-tint: rgba(59, 130, 246, 0.24);
+  --fm-primary-line: rgba(96, 165, 250, 0.32);
 
-    --fm-ink: #F8FAFC;
-    --fm-muted: #CBD5E1;
-    --fm-subtle: #94A3B8;
-    --fm-icon-muted: #64748B;
+  --fm-bg: #0B1120;
+  --fm-surface: #111827;
+  --fm-muted-surface: #1E293B;
+  --fm-line: #1F2937;
+  --fm-border: #334155;
+  --fm-border-strong: #475569;
 
-    --color-success: #34D399;
-    --color-success-bg: rgba(16, 185, 129, 0.16);
-    --color-warning: #FBBF24;
-    --color-warning-bg: rgba(245, 158, 11, 0.16);
-    --color-danger: #FB7185;
-    --color-danger-bg: rgba(244, 63, 94, 0.16);
-    --color-info: #60A5FA;
-    --color-info-bg: rgba(59, 130, 246, 0.16);
-    --color-warm-sand: rgba(245, 158, 11, 0.16);
-    --color-warm-earth: #FCD34D;
-    --color-slate-surface: #0F172A;
+  --fm-ink: #F8FAFC;
+  --fm-muted: #CBD5E1;
+  --fm-subtle: #94A3B8;
+  --fm-icon-muted: #64748B;
 
-    --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
-    --shadow-card-hover: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(96, 165, 250, 0.25);
-    --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55);
-  }
+  --color-success: #34D399;
+  --color-success-bg: rgba(16, 185, 129, 0.16);
+  --color-warning: #FBBF24;
+  --color-warning-bg: rgba(245, 158, 11, 0.16);
+  --color-danger: #FB7185;
+  --color-danger-bg: rgba(244, 63, 94, 0.16);
+  --color-info: #60A5FA;
+  --color-info-bg: rgba(59, 130, 246, 0.16);
+  --color-warm-sand: rgba(245, 158, 11, 0.16);
+  --color-warm-earth: #FCD34D;
+  --color-slate-surface: #0F172A;
+
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-card-hover: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(96, 165, 250, 0.25);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55);
 }

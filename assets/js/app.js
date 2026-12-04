@@ -10,6 +10,14 @@ const App = {
   currentOrder: null,
   currentProduct: null,
 
+  INACTIVITY_TIMEOUT_MS: 10 * 60 * 1000,
+  INACTIVITY_STORAGE_KEY: 'prelovedia_last_activity_at',
+  _inactivityTimer: null,
+  _inactivityInterval: null,
+  _inactivityBound: false,
+  _lastActivityWriteAt: 0,
+  _inactivityLoggingOut: false,
+
   isStandalonePage() {
     const pathname = (window.location.pathname || '').toLowerCase();
     return pathname.includes('vendor.html') ||
@@ -29,6 +37,14 @@ const App = {
     await this.checkAuth();
     this.loadCart();
     this.bindEvents();
+    this.setupInactivityMonitor();
+    try {
+      const notice = sessionStorage.getItem('prelovedia_logout_notice');
+      if (notice) {
+        sessionStorage.removeItem('prelovedia_logout_notice');
+        this.toast(notice, 'warning');
+      }
+    } catch (e) {}
     if (!this.isStandalonePage()) {
       this.navigateFromHash();
     }
@@ -108,6 +124,16 @@ const App = {
     } catch (e) {
       this.currentUser = null;
     }
+    if (this.currentUser) {
+      if (this.isSessionTimedOutByInactivity()) {
+        await this.handleInactivityTimeout();
+        return;
+      }
+      this.touchActivity(true);
+      this.startInactivityMonitor();
+    } else {
+      this.stopInactivityMonitor();
+    }
     this.renderHeader();
     if (this.currentUser) {
       this.loadNotifications();
@@ -123,6 +149,8 @@ const App = {
         expected_role: options.expectedRole || ''
       });
       this.currentUser = res.user;
+      this.touchActivity(true);
+      this.startInactivityMonitor();
       this.loadCart();
       this.renderHeader();
       this.closeModal('modal-login');
@@ -168,6 +196,8 @@ const App = {
     try {
       const res = await this.api('api/auth.php?action=register', 'POST', formData);
       this.currentUser = res.user;
+      this.touchActivity(true);
+      this.startInactivityMonitor();
       this.loadCart();
       this.renderHeader();
       this.closeModal('modal-register');
@@ -194,23 +224,155 @@ const App = {
     }
   },
 
-  async logout() {
+  async logout(options = {}) {
+    this.stopInactivityMonitor();
+    try {
+      localStorage.removeItem(this.INACTIVITY_STORAGE_KEY);
+    } catch (e) {}
+
     try {
       await this.api('api/auth.php?action=logout');
-      this.currentUser = null;
-      this.cart = [];
-      this.updateCartBadge();
-      this.renderHeader();
-      this.toast('Anda telah keluar dari akun.', 'info');
-      if (typeof window.onAuthChanged === 'function') {
-        window.onAuthChanged();
-      } else if (this.isStandalonePage()) {
-        window.location.href = 'index.html#catalog';
-      } else {
-        this.navigate('catalog');
-      }
     } catch (err) {
-      this.toast(err.message, 'error');
+      // Tetap lanjutkan pembersihan sesi lokal meski request logout gagal
+    }
+
+    this.currentUser = null;
+    this.cart = [];
+    this.updateCartBadge();
+    this.renderHeader();
+
+    const msg = options.reason || 'Anda telah keluar dari akun.';
+    const toastType = options.reason ? 'warning' : 'info';
+    if (options.reason && (this.isStandalonePage() || typeof window.onAuthChanged !== 'function')) {
+      try {
+        sessionStorage.setItem('prelovedia_logout_notice', msg);
+      } catch (e) {}
+    }
+    this.toast(msg, toastType);
+
+    if (typeof window.onAuthChanged === 'function') {
+      window.onAuthChanged();
+    } else if (this.isStandalonePage()) {
+      window.location.href = 'index.html#catalog';
+    } else {
+      this.navigate('catalog');
+    }
+  },
+
+  getLastActivityAt() {
+    try {
+      const raw = localStorage.getItem(this.INACTIVITY_STORAGE_KEY);
+      const parsed = raw ? parseInt(raw, 10) : 0;
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch (e) {
+      return 0;
+    }
+  },
+
+  isSessionTimedOutByInactivity() {
+    const lastAt = this.getLastActivityAt();
+    if (!lastAt) return false;
+    return (Date.now() - lastAt) >= this.INACTIVITY_TIMEOUT_MS;
+  },
+
+  touchActivity(forceWrite = false) {
+    if (!this.currentUser || this._inactivityLoggingOut) return;
+    const now = Date.now();
+    if (forceWrite || (now - this._lastActivityWriteAt) >= 5000) {
+      this._lastActivityWriteAt = now;
+      try {
+        localStorage.setItem(this.INACTIVITY_STORAGE_KEY, String(now));
+      } catch (e) {}
+    }
+    this.scheduleInactivityTimer();
+  },
+
+  scheduleInactivityTimer() {
+    if (this._inactivityTimer) {
+      clearTimeout(this._inactivityTimer);
+      this._inactivityTimer = null;
+    }
+    if (!this.currentUser || this._inactivityLoggingOut) return;
+
+    const lastAt = this.getLastActivityAt() || Date.now();
+    const remaining = Math.max(0, (lastAt + this.INACTIVITY_TIMEOUT_MS) - Date.now());
+    this._inactivityTimer = setTimeout(() => {
+      if (this.currentUser && this.isSessionTimedOutByInactivity()) {
+        this.handleInactivityTimeout();
+      } else {
+        this.scheduleInactivityTimer();
+      }
+    }, remaining + 250);
+  },
+
+  startInactivityMonitor() {
+    this._inactivityLoggingOut = false;
+    if (!this.getLastActivityAt()) {
+      this.touchActivity(true);
+    } else {
+      this.scheduleInactivityTimer();
+    }
+    if (!this._inactivityInterval) {
+      this._inactivityInterval = setInterval(() => {
+        if (this.currentUser && this.isSessionTimedOutByInactivity()) {
+          this.handleInactivityTimeout();
+        }
+      }, 15000);
+    }
+  },
+
+  stopInactivityMonitor() {
+    if (this._inactivityTimer) {
+      clearTimeout(this._inactivityTimer);
+      this._inactivityTimer = null;
+    }
+    if (this._inactivityInterval) {
+      clearInterval(this._inactivityInterval);
+      this._inactivityInterval = null;
+    }
+  },
+
+  setupInactivityMonitor() {
+    if (this._inactivityBound) return;
+    this._inactivityBound = true;
+
+    const onActivity = () => {
+      if (!this.currentUser || this._inactivityLoggingOut) return;
+      if (this.isSessionTimedOutByInactivity()) {
+        this.handleInactivityTimeout();
+        return;
+      }
+      this.touchActivity(false);
+    };
+
+    ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach(evt => {
+      window.addEventListener(evt, onActivity, { passive: true });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.currentUser && this.isSessionTimedOutByInactivity()) {
+        this.handleInactivityTimeout();
+      }
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === this.INACTIVITY_STORAGE_KEY && !e.newValue && this.currentUser && !this._inactivityLoggingOut) {
+        this.handleInactivityTimeout();
+      } else if (e.key === this.INACTIVITY_STORAGE_KEY && e.newValue && this.currentUser) {
+        this.scheduleInactivityTimer();
+      }
+    });
+  },
+
+  async handleInactivityTimeout() {
+    if (this._inactivityLoggingOut || !this.currentUser) return;
+    this._inactivityLoggingOut = true;
+    try {
+      await this.logout({
+        reason: 'Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 10 menit.'
+      });
+    } finally {
+      this._inactivityLoggingOut = false;
     }
   },
 

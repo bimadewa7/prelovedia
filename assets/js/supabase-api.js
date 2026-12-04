@@ -181,7 +181,16 @@
       });
     }
 
-    // 7. Accounting SAK EMKM
+    // 7. Accounting SAK EMKM (Vendor & Admin)
+    if (urlPath.includes('admin_accounting.php')) {
+      return await bridge.rpc('rpc_admin_accounting_action', {
+        p_action: action,
+        p_token: token,
+        p_params: paramsObj,
+        p_payload: payload
+      });
+    }
+
     if (urlPath.includes('accounting.php')) {
       return await bridge.rpc('rpc_accounting_action', {
         p_action: action,

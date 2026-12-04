@@ -1349,9 +1349,12 @@ const App = {
             </a>
           ` : ''}
           ${isAdmin ? `
-            <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px; grid-column:1 / -1;" onclick="App.closeModal('modal-user-profile'); App.navigate('admin');">
-              CMS Admin Platform &rarr;
-            </button>
+            <a href="admin.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
+              CMS Admin &rarr;
+            </a>
+            <a href="admin-erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
+              Mini ERP Admin &rarr;
+            </a>
           ` : (!isVendor ? `
             <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); App.navigate('orders');">
               Pesanan Saya &rarr;

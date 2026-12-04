@@ -4,7 +4,22 @@
  */
 
 const Admin = {
+  activeTab: 'overview',
+  _data: null,
+  orderFilterStart: '',
+  orderFilterEnd: '',
+  orderFilterVendorId: 'all',
+  orderFilterStatus: 'all',
+  orderFilterSearch: '',
+
+  isWorkbenchMode() {
+    return Boolean(document.getElementById('admin-main-content'));
+  },
+
   async init() {
+    if (this.isWorkbenchMode()) {
+      return this.initWorkbench();
+    }
     if (!App.currentUser || App.currentUser.role !== 'admin') {
       App.toast('Akses ditolak. Halaman ini khusus untuk administrator operasional.', 'error');
       App.navigate('catalog');
@@ -14,7 +29,628 @@ const Admin = {
     await this.loadDashboard();
   },
 
+  async initWorkbench() {
+    const gate = document.getElementById('admin-auth-gate');
+    const main = document.getElementById('admin-main-content');
+    if (!App.currentUser || App.currentUser.role !== 'admin') {
+      if (gate) gate.style.display = 'flex';
+      if (main) main.style.display = 'none';
+      return;
+    }
+    if (gate) gate.style.display = 'none';
+    if (main) main.style.display = 'flex';
+
+    const userEl = document.getElementById('admin-sidebar-user-name');
+    if (userEl) userEl.textContent = App.currentUser.name || 'Administrator';
+
+    await this.loadWorkbenchData();
+    this.switchTab(this.activeTab || 'overview');
+  },
+
+  toggleDrawer() {
+    const layout = document.getElementById('admin-main-content');
+    const sidebar = document.getElementById('workbench-sidebar');
+    const backdrop = document.getElementById('workbench-backdrop');
+    const toggleBtn = document.getElementById('btn-toggle-drawer');
+    if (!sidebar) return;
+    if (window.innerWidth > 900 && layout) {
+      const collapsed = layout.classList.toggle('sidebar-collapsed');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      return;
+    }
+    const isOpen = sidebar.classList.toggle('drawer-open');
+    if (backdrop) backdrop.classList.toggle('open', isOpen);
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  },
+
+  closeDrawer() {
+    const layout = document.getElementById('admin-main-content');
+    const sidebar = document.getElementById('workbench-sidebar');
+    const backdrop = document.getElementById('workbench-backdrop');
+    const toggleBtn = document.getElementById('btn-toggle-drawer');
+    if (window.innerWidth > 900 && layout) {
+      layout.classList.add('sidebar-collapsed');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (sidebar) sidebar.classList.remove('drawer-open');
+    if (backdrop) backdrop.classList.remove('open');
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+  },
+
+  switchTab(tabName) {
+    this.activeTab = tabName;
+    if (window.innerWidth <= 900) this.closeDrawer();
+
+    document.querySelectorAll('.workbench-nav-link[data-tab], .workbench-bottom-tab[data-tab]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    document.querySelectorAll('.erp-tab-pane').forEach(p => {
+      p.style.display = 'none';
+    });
+    const activePane = document.getElementById(`admin-pane-${tabName}`);
+    if (activePane) activePane.style.display = 'block';
+
+    const titles = {
+      overview: 'Ringkasan Platform',
+      orders: 'Cek Transaksi Marketplace',
+      website: 'Pengaturan Website & Kurasi',
+      users: 'Toko & Akun Pengguna'
+    };
+    const titleEl = document.getElementById('admin-current-title');
+    if (titleEl) titleEl.textContent = titles[tabName] || 'CMS Admin';
+
+    this.renderWorkbenchTab(tabName);
+  },
+
+  async loadWorkbenchData() {
+    const activePane = document.getElementById(`admin-pane-${this.activeTab || 'overview'}`);
+    if (activePane && !this._data) {
+      activePane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat data CMS Admin...</div>';
+    }
+    try {
+      const [ovRes, venRes, usrRes, banRes, ordRes] = await Promise.all([
+        App.api('api/admin.php?action=overview'),
+        App.api('api/admin.php?action=vendors'),
+        App.api('api/admin.php?action=users'),
+        App.api('api/banners.php?action=list'),
+        App.api('api/orders.php?action=list')
+      ]);
+      const kpi = ovRes.kpi || {};
+      this._trendingMode = kpi.trending_stores_mode || 'random';
+      this._trendingLimit = parseInt(kpi.trending_stores_limit, 10) || 4;
+      this._data = {
+        kpi,
+        vendors: venRes.vendors || [],
+        users: usrRes.users || [],
+        banners: banRes.banners || [],
+        orders: ordRes.orders || []
+      };
+      this.renderWorkbenchTab(this.activeTab || 'overview');
+    } catch (err) {
+      if (activePane) {
+        activePane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat data admin: ${App.escapeHtml(err.message)}</div>`;
+      }
+    }
+  },
+
+  renderWorkbenchTab(tabName) {
+    if (!this._data) return;
+    const { kpi, vendors, users, banners, orders } = this._data;
+    const shippedOrders = orders.filter(o => o.order_status === 'dikirim');
+
+    if (tabName === 'overview') {
+      const pane = document.getElementById('admin-pane-overview');
+      if (!pane) return;
+      pane.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+          <div>
+            <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Ringkasan Platform Prelovedia</h2>
+            <div style="font-size:13px; color:var(--color-muted);">Pantau metrik utama marketplace, pengiriman aktif, dan akses Mini ERP Admin.</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="admin-erp.html" class="btn btn-primary btn-sm">Buka Mini ERP Admin &rarr;</a>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.downloadDatabaseBackup()">Backup JSON</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="margin-bottom:24px;">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Pembeli</div>
+            <div class="kpi-value">${kpi.total_buyers || 0}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Toko Aktif</div>
+            <div class="kpi-value">${kpi.total_vendors || 0}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Produk Aktif</div>
+            <div class="kpi-value">${kpi.active_products || 0}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Transaksi</div>
+            <div class="kpi-value">${kpi.total_orders || 0}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total GMV</div>
+            <div class="kpi-value" style="font-size:20px; color:var(--color-forest);">${App.formatRupiah(kpi.total_gmv || 0)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Komisi (${kpi.commission_rate || 5}%)</div>
+            <div class="kpi-value" style="font-size:20px; color:var(--color-clay);">${App.formatRupiah(kpi.total_commission || 0)}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <h3 class="card-title">Pengawasan Pengiriman &amp; Penyelesaian Pesanan (Cadangan Admin)</h3>
+              <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Jika pembeli lupa konfirmasi selesai padahal resi sudah Delivered, Admin dapat menyelesaikan pesanan di sini.</div>
+            </div>
+            <span class="badge ${shippedOrders.length > 0 ? 'badge-warning' : 'badge-success'}">${shippedOrders.length} Sedang Dikirim</span>
+          </div>
+          <div class="card-body" style="padding:0; overflow-x:auto;">
+            ${shippedOrders.length === 0 ? `
+              <div style="padding:20px; text-align:center; font-size:13px; color:var(--color-muted);">Tidak ada pesanan yang sedang dikirim saat ini.</div>
+            ` : `
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr><th>No. Pesanan</th><th>Pembeli &amp; Toko</th><th>Ekspedisi &amp; Resi</th><th>Waktu Kirim</th><th class="number-cell">Total</th><th style="text-align:right;">Aksi</th></tr>
+                </thead>
+                <tbody>
+                  ${shippedOrders.map(o => `
+                    <tr>
+                      <td><strong>#${App.escapeHtml(o.order_number)}</strong></td>
+                      <td><div>${App.escapeHtml(o.buyer_name || '-')}</div><div style="font-size:11px; color:var(--color-muted);">Toko: ${App.escapeHtml(o.store_name || '-')}</div></td>
+                      <td><div><strong>${App.escapeHtml(o.courier_name || '-')}</strong></div><div style="font-size:11px; color:var(--color-muted);">Resi: ${App.escapeHtml(o.tracking_number || '-')}</div></td>
+                      <td style="font-size:12px;">${App.formatDateTime(o.shipped_at || o.created_at)}</td>
+                      <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
+                      <td style="text-align:right;">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan (Delivered)</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (tabName === 'orders') {
+      this.renderOrdersTab();
+      return;
+    }
+
+    if (tabName === 'website') {
+      const pane = document.getElementById('admin-pane-website');
+      if (!pane) return;
+      pane.innerHTML = `
+        <div style="margin-bottom:16px;">
+          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Pengaturan Website &amp; Konten</h2>
+          <div style="font-size:13px; color:var(--color-muted);">Atur komisi platform, garansi retur, banner promosi, showcase login, dan webhook OTP Gmail.</div>
+        </div>
+
+        <div class="input-row input-row-2" style="margin-bottom:24px;">
+          <div class="card">
+            <div class="card-header"><h3 class="card-title">Tarif Komisi Platform</h3></div>
+            <div class="card-body">
+              <form onsubmit="Admin.updateCommission(event)" style="display:flex; gap:12px; align-items:flex-end;">
+                <div style="flex:1;">
+                  <label class="form-label" for="adm-comm-rate">Persentase Komisi (%)</label>
+                  <input type="number" step="0.5" id="adm-comm-rate" class="form-control" value="${kpi.commission_rate || 5}" min="0" max="50" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Simpan Komisi</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3 class="card-title">Kebijakan Garansi Retur</h3></div>
+            <div class="card-body">
+              <form onsubmit="Admin.updateOrderRules(event)" style="display:flex; gap:12px; align-items:flex-end;">
+                <div style="flex:1;">
+                  <label class="form-label" for="adm-return-days">Masa Garansi Retur (Hari)</label>
+                  <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Simpan Aturan</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header"><h3 class="card-title">Pengaturan Foto Showcase Halaman Login (login.html)</h3></div>
+          <div class="card-body">
+            <form onsubmit="Admin.updateLoginShowcase(event)" style="display:flex; flex-wrap:wrap; gap:16px; align-items:center;">
+              <img id="adm-login-preview" src="${App.escapeHtml(!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'assets/images/login-mascot-1.jpg' : kpi.login_showcase_image)}" alt="Preview" style="width:84px; height:84px; object-fit:cover; border-radius:14px; border:1px solid var(--color-border);">
+              <div style="flex:1; min-width:220px;">
+                <input type="hidden" id="adm-login-img-data" value="${App.escapeHtml(kpi.login_showcase_image || 'mascot:rotate')}">
+                <input type="file" id="adm-login-img-file" accept="image/*" style="display:none;" onchange="Admin.handleLoginImageUpload(this)">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('adm-login-img-file')?.click()">Upload Foto</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.setLoginPreset('mascot:rotate', 'Rotasi 3 Maskot')">Rotasi Maskot</button>
+                  <button type="submit" class="btn btn-primary btn-sm">Simpan Foto Login</button>
+                </div>
+                <span id="adm-login-file-name" style="font-size:12px; color:var(--color-muted);">${!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'Rotasi 3 maskot aktif' : 'Foto kustom aktif'}</span>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h3 class="card-title">Banner Promosi Beranda &amp; Deals</h3>
+              <div style="font-size:12px; color:var(--color-muted);">Kelola banner utama yang tampil di etalase marketplace.</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Admin.showBannerForm()">+ Tambah Banner</button>
+          </div>
+          <div class="card-body" style="padding:0; overflow-x:auto;">
+            <table class="table" style="margin:0;">
+              <thead><tr><th>Banner</th><th>Penempatan</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
+              <tbody>
+                ${banners.map(b => `
+                  <tr>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:10px;">
+                        <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:68px; height:40px; object-fit:cover; border-radius:6px;">
+                        <div><strong>${App.escapeHtml(b.title)}</strong><div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(b.subtitle || '-')}</div></div>
+                      </div>
+                    </td>
+                    <td><span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span></td>
+                    <td><span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+                    <td style="text-align:right;">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div id="admin-banner-form-wrap" style="display:none; padding:20px; border-top:1px solid var(--color-border); background:var(--color-paper);">
+            <h4 style="font-size:15px; font-weight:700; margin:0 0 12px;">Tambah Banner Baru</h4>
+            <form onsubmit="Admin.saveBanner(event)">
+              <div class="input-row input-row-2" style="margin-bottom:12px;">
+                <div class="form-group"><label class="form-label" for="ban-title">Judul *</label><input type="text" id="ban-title" class="form-control" required></div>
+                <div class="form-group"><label class="form-label" for="ban-sub">Subjudul</label><input type="text" id="ban-sub" class="form-control"></div>
+              </div>
+              <div class="input-row input-row-3" style="margin-bottom:12px;">
+                <div class="form-group"><label class="form-label" for="ban-cta">Teks Tombol</label><input type="text" id="ban-cta" class="form-control" value="Jelajahi Sekarang"></div>
+                <div class="form-group">
+                  <label class="form-label" for="ban-placement">Penempatan</label>
+                  <select id="ban-placement" class="form-control"><option value="home">Beranda</option><option value="deals">Deals</option></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ban-target">Target Aksi</label>
+                  <select id="ban-target" class="form-control"><option value="category:Pakaian">Pakaian</option><option value="category:Tas &amp; Aksesori">Tas &amp; Aksesori</option><option value="deals">Deals</option></select>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:12px;">
+                <input type="hidden" id="ban-img-data" value="">
+                <input type="file" id="ban-img-file" accept="image/*" style="display:none;" onchange="Admin.handleBannerImageUpload(this)">
+                <img id="ban-img-preview" src="" alt="" style="display:none; width:140px; height:76px; object-fit:cover; border-radius:8px; margin-bottom:8px;">
+                <span id="ban-img-placeholder" style="display:none;"></span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ban-img-file')?.click()">Pilih Foto Banner</button>
+                <span id="ban-img-file-name" style="font-size:12px; color:var(--color-muted); margin-left:8px;">Belum ada foto dipilih</span>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary btn-sm">Simpan Banner</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.hideBannerForm()">Batal</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">Layanan OTP Gmail (Lupa Kata Sandi)</h3></div>
+          <div class="card-body">
+            <form onsubmit="Admin.updateOtpWebhook(event)" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+              <div style="flex:2; min-width:220px;">
+                <label class="form-label" for="adm-otp-webhook-url" style="font-size:12px;">URL Webhook Google Apps Script</label>
+                <input type="url" id="adm-otp-webhook-url" class="form-control" value="${App.escapeHtml(kpi.otp_webhook_url || '')}" placeholder="https://script.google.com/macros/s/.../exec">
+              </div>
+              <div style="flex:1; min-width:160px;">
+                <label class="form-label" for="adm-otp-webhook-secret" style="font-size:12px;">Webhook Secret</label>
+                <input type="password" id="adm-otp-webhook-secret" class="form-control" placeholder="Kosongkan jika tetap">
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Simpan Webhook</button>
+            </form>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (tabName === 'users') {
+      const pane = document.getElementById('admin-pane-users');
+      if (!pane) return;
+      pane.innerHTML = `
+        <div style="margin-bottom:16px;">
+          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Toko Vendor, Kurasi Toko Populer &amp; Pengguna</h2>
+          <div style="font-size:13px; color:var(--color-muted);">Atur mode tampil Toko Populer, upload banner toko, atau kelola akses akun pengguna.</div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <h3 class="card-title">Manajemen Toko (Vendor) &amp; Toko Populer</h3>
+            <form onsubmit="Admin.saveTrendingConfig(event)" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <select id="adm-trending-mode" class="form-control" style="font-size:12px; width:auto; padding:6px 10px;">
+                <option value="random" ${(kpi.trending_stores_mode || 'random') === 'random' ? 'selected' : ''}>Toko Populer: Acak Otomatis (Random)</option>
+                <option value="manual" ${kpi.trending_stores_mode === 'manual' ? 'selected' : ''}>Toko Populer: Pilihan Manual Admin</option>
+              </select>
+              <input type="number" id="adm-trending-limit" class="form-control" min="1" max="12" value="${kpi.trending_stores_limit || 4}" style="width:68px; font-size:12px; padding:6px 8px;">
+              <button type="submit" class="btn btn-primary btn-sm">Simpan Mode</button>
+            </form>
+          </div>
+          <div class="card-body" style="padding:0; overflow-x:auto;">
+            <table class="table" style="margin:0;">
+              <thead>
+                <tr><th>Nama Toko &amp; Pemilik</th><th>Banner Toko Populer</th><th>Kurasi Manual</th><th class="number-cell">Barang / Order</th><th>Status</th><th style="text-align:right;">Aksi</th></tr>
+              </thead>
+              <tbody>
+                ${vendors.map(v => `
+                  <tr>
+                    <td><strong>${App.escapeHtml(v.store_name)}</strong><div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(v.owner_name)}</div></td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <div style="width:64px; height:40px; border-radius:6px; overflow:hidden; border:1px solid var(--color-border); background:var(--color-paper); display:flex; align-items:center; justify-content:center;">
+                          ${v.cover_image_url ? `<img src="${App.escapeHtml(v.cover_image_url)}" alt="" style="width:100%; height:100%; object-fit:cover;">` : `<span style="font-size:10px; color:var(--color-muted);">Otomatis</span>`}
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:4px;">
+                          <input type="file" id="adm-vcover-file-${v.id}" accept="image/*" style="display:none;" onchange="Admin.uploadVendorBanner(${v.id}, this)">
+                          <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:4px 8px;" onclick="document.getElementById('adm-vcover-file-${v.id}').click()">Upload Foto</button>
+                          ${v.cover_image_url ? `<button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px; color:var(--color-danger);" onclick="Admin.clearVendorBanner(${v.id})">Reset</button>` : ''}
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" ${v.is_featured ? 'checked' : ''} onchange="Admin.toggleVendorFeatured(${v.id}, this.checked)">
+                        <span>Tampilkan</span>
+                      </label>
+                      <div style="display:flex; align-items:center; gap:4px; margin-top:4px;">
+                        <span style="font-size:11px; color:var(--color-muted);">Urutan:</span>
+                        <input type="number" min="0" max="99" value="${v.featured_order || 0}" style="width:52px; font-size:11px; padding:2px 6px; border:1px solid var(--color-border); border-radius:4px;" onchange="Admin.updateVendorOrder(${v.id}, this.value)">
+                      </div>
+                    </td>
+                    <td class="number-cell">${v.total_products} produk<br><span style="font-size:11px; color:var(--color-muted);">${v.total_orders} order</span></td>
+                    <td><span class="badge ${v.status === 'aktif' ? 'badge-success' : 'badge-danger'}">${v.status}</span></td>
+                    <td style="text-align:right;">
+                      ${v.status === 'ditangguhkan'
+                        ? `<button class="btn btn-primary btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'aktif')">Aktifkan</button>`
+                        : `<button class="btn btn-danger btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'ditangguhkan')">Tangguhkan</button>`}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">Manajemen Akun Pengguna</h3></div>
+          <div class="card-body" style="padding:0; overflow-x:auto;">
+            <table class="table" style="margin:0;">
+              <thead><tr><th>Nama &amp; Email</th><th>Peran</th><th>Toko / Kota</th><th class="number-cell">Transaksi</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
+              <tbody>
+                ${users.map(u => `
+                  <tr>
+                    <td><strong>${App.escapeHtml(u.name)}</strong><div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(u.email)}</div></td>
+                    <td><span class="badge ${u.role === 'vendor' ? 'badge-warning' : 'badge-forest'}">${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</span></td>
+                    <td>${App.escapeHtml(u.store_name || u.city || '-')}</td>
+                    <td class="number-cell">${u.total_orders || 0}</td>
+                    <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span></td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <button class="btn btn-secondary btn-sm" onclick="Admin.resetUserPassword(${u.id}, '${App.escapeHtml(u.name)}')">Reset Sandi</button>
+                      ${u.status === 'active'
+                        ? `<button class="btn btn-danger btn-sm" onclick="Admin.setUserStatus(${u.id}, 'suspended', '${App.escapeHtml(u.name)}')">Ban</button>`
+                        : `<button class="btn btn-primary btn-sm" onclick="Admin.setUserStatus(${u.id}, 'active', '${App.escapeHtml(u.name)}')">Aktifkan</button>`}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+  },
+
+  renderOrdersTab() {
+    const pane = document.getElementById('admin-pane-orders');
+    if (!pane || !this._data) return;
+    const { orders, vendors } = this._data;
+
+    const kw = (this.orderFilterSearch || '').trim().toLowerCase();
+    const filtered = orders.filter(o => {
+      const dateStr = (o.created_at || '').slice(0, 10);
+      if (this.orderFilterStart && dateStr < this.orderFilterStart) return false;
+      if (this.orderFilterEnd && dateStr > this.orderFilterEnd) return false;
+      if (this.orderFilterVendorId !== 'all' && String(o.vendor_id) !== String(this.orderFilterVendorId)) return false;
+      if (this.orderFilterStatus !== 'all' && o.order_status !== this.orderFilterStatus) return false;
+      if (kw) {
+        const hay = `${o.order_number} ${o.buyer_name || ''} ${o.store_name || ''}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+
+    const filteredGmv = filtered.filter(o => o.order_status !== 'dibatalkan').reduce((s, o) => s + (parseFloat(o.total) || 0), 0);
+    const filteredComm = filtered.filter(o => o.order_status !== 'dibatalkan' && o.payment_status === 'diterima').reduce((s, o) => s + (parseFloat(o.commission_amount) || 0), 0);
+
+    pane.innerHTML = `
+      <div style="margin-bottom:16px;">
+        <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Cek Transaksi Marketplace</h2>
+        <div style="font-size:13px; color:var(--color-muted);">Pantau seluruh transaksi yang terjadi dan filter berdasarkan rentang tanggal, toko, atau status pesanan.</div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-body" style="padding:14px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; align-items:end;">
+            <div>
+              <label class="form-label" style="font-size:11px;">Dari Tanggal</label>
+              <input type="date" class="form-control" style="font-size:12px;" value="${this.orderFilterStart}" onchange="Admin.orderFilterStart=this.value; Admin.renderOrdersTab();">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:11px;">Sampai Tanggal</label>
+              <input type="date" class="form-control" style="font-size:12px;" value="${this.orderFilterEnd}" onchange="Admin.orderFilterEnd=this.value; Admin.renderOrdersTab();">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:11px;">Filter Toko</label>
+              <select class="form-control" style="font-size:12px;" onchange="Admin.orderFilterVendorId=this.value; Admin.renderOrdersTab();">
+                <option value="all" ${this.orderFilterVendorId === 'all' ? 'selected' : ''}>Semua Toko</option>
+                ${vendors.map(v => `<option value="${v.id}" ${String(this.orderFilterVendorId) === String(v.id) ? 'selected' : ''}>${App.escapeHtml(v.store_name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="form-label" style="font-size:11px;">Status Pesanan</label>
+              <select class="form-control" style="font-size:12px;" onchange="Admin.orderFilterStatus=this.value; Admin.renderOrdersTab();">
+                <option value="all" ${this.orderFilterStatus === 'all' ? 'selected' : ''}>Semua Status</option>
+                <option value="menunggu_pembayaran" ${this.orderFilterStatus === 'menunggu_pembayaran' ? 'selected' : ''}>Menunggu Pembayaran</option>
+                <option value="menunggu_konfirmasi" ${this.orderFilterStatus === 'menunggu_konfirmasi' ? 'selected' : ''}>Menunggu Konfirmasi</option>
+                <option value="diproses" ${this.orderFilterStatus === 'diproses' ? 'selected' : ''}>Diproses</option>
+                <option value="dikirim" ${this.orderFilterStatus === 'dikirim' ? 'selected' : ''}>Dikirim</option>
+                <option value="selesai" ${this.orderFilterStatus === 'selesai' ? 'selected' : ''}>Selesai</option>
+                <option value="mengajukan_retur" ${this.orderFilterStatus === 'mengajukan_retur' ? 'selected' : ''}>Mengajukan Retur</option>
+                <option value="retur" ${this.orderFilterStatus === 'retur' ? 'selected' : ''}>Retur</option>
+                <option value="dibatalkan" ${this.orderFilterStatus === 'dibatalkan' ? 'selected' : ''}>Dibatalkan</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" style="font-size:11px;">Cari Order / Pembeli</label>
+              <input type="text" class="form-control" style="font-size:12px;" placeholder="#ORD / nama..." value="${App.escapeHtml(this.orderFilterSearch)}" oninput="Admin.orderFilterSearch=this.value; Admin.renderOrdersTab();">
+            </div>
+            <div>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" onclick="Admin.resetOrderFilters()">Reset Filter</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="metric-strip" style="margin-bottom:16px;">
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Transaksi Ditemukan</div>
+          <div class="metric-strip-value">${filtered.length} Order</div>
+        </div>
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Total GMV Terfilter</div>
+          <div class="metric-strip-value">${App.formatRupiah(filteredGmv)}</div>
+        </div>
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Komisi Terverifikasi</div>
+          <div class="metric-strip-value">${App.formatRupiah(filteredComm)}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          ${filtered.length === 0 ? `
+            <div style="padding:32px; text-align:center; color:var(--color-muted); font-size:13px;">Tidak ada transaksi yang cocok dengan filter ini.</div>
+          ` : `
+            <table class="table" style="margin:0;">
+              <thead>
+                <tr>
+                  <th>No. Order &amp; Tanggal</th>
+                  <th>Pembeli</th>
+                  <th>Toko Penjual</th>
+                  <th>Status</th>
+                  <th class="number-cell">Total</th>
+                  <th class="number-cell">Komisi</th>
+                  <th style="text-align:right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(o => `
+                  <tr>
+                    <td>
+                      <strong>#${App.escapeHtml(o.order_number)}</strong>
+                      <div style="font-size:11px; color:var(--color-muted);">${App.formatDateTime(o.created_at)}</div>
+                    </td>
+                    <td>${App.escapeHtml(o.buyer_name || '-')}</td>
+                    <td>${App.escapeHtml(o.store_name || '-')}</td>
+                    <td>
+                      <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
+                      <div style="font-size:11px; color:var(--color-muted); margin-top:2px;">Bayar: ${App.escapeHtml((o.payment_status || '').replace(/_/g, ' '))}</div>
+                    </td>
+                    <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
+                    <td class="number-cell">${App.formatRupiah(o.commission_amount || 0)}</td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.openOrderModal(${o.id})">Detail</button>
+                      ${o.order_status === 'dikirim' ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan</button>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `}
+        </div>
+      </div>
+    `;
+  },
+
+  resetOrderFilters() {
+    this.orderFilterStart = '';
+    this.orderFilterEnd = '';
+    this.orderFilterVendorId = 'all';
+    this.orderFilterStatus = 'all';
+    this.orderFilterSearch = '';
+    this.renderOrdersTab();
+  },
+
+  async openOrderModal(orderId) {
+    const body = document.getElementById('modal-admin-order-body');
+    if (!body) return;
+    body.innerHTML = '<div style="padding:24px; text-align:center;">Memuat detail transaksi...</div>';
+    App.showModal('modal-admin-order');
+    try {
+      const res = await App.api(`api/orders.php?action=detail&id=${orderId}`);
+      const o = res.order;
+      body.innerHTML = `
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h4 style="margin:0; font-size:18px;">#${App.escapeHtml(o.order_number)}</h4>
+            <div style="font-size:12px; color:var(--color-muted);">Pembeli: <strong>${App.escapeHtml(o.buyer_name)}</strong> &bull; Toko: <strong>${App.escapeHtml(o.store_name)}</strong></div>
+          </div>
+          <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : 'badge-warning'}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
+        </div>
+        <div style="font-size:13px; margin-bottom:14px; padding:12px; background:var(--color-paper); border-radius:8px; border:1px solid var(--color-border);">
+          <div><strong>Alamat:</strong> ${App.escapeHtml(o.shipping_address || '-')}</div>
+          <div><strong>Ekspedisi / Resi:</strong> ${App.escapeHtml(o.courier_name || '-')} / ${App.escapeHtml(o.tracking_number || '-')}</div>
+          <div><strong>Waktu Kirim:</strong> ${o.shipped_at ? App.formatDateTime(o.shipped_at) : '-'}</div>
+        </div>
+        <div style="margin-bottom:14px;">
+          ${(o.items || []).map(it => `
+            <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--color-border); font-size:13px;">
+              <span>${App.escapeHtml(it.product_name_snapshot)} (${it.quantity}x)</span>
+              <strong>${App.formatRupiah(it.line_total)}</strong>
+            </div>
+          `).join('')}
+          <div style="display:flex; justify-content:space-between; padding-top:8px; font-weight:700;">
+            <span>Total Transaksi</span><span>${App.formatRupiah(o.total)}</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--color-muted);">
+            <span>Komisi Platform</span><span>${App.formatRupiah(o.commission_amount || 0)}</span>
+          </div>
+        </div>
+        ${o.order_status === 'dikirim' ? `
+          <div style="text-align:right;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.closeModal('modal-admin-order'); Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan Pesanan (Resi Delivered)</button>
+          </div>
+        ` : ''}
+      `;
+    } catch (err) {
+      body.innerHTML = `<div style="color:var(--color-danger); padding:16px;">${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
   async loadDashboard() {
+    if (this.isWorkbenchMode()) {
+      return this.loadWorkbenchData();
+    }
     const pane = document.getElementById('view-admin');
     if (!pane) return;
 
@@ -46,8 +682,10 @@ const Admin = {
               <div style="font-size:13px; color:var(--color-muted);">Pengelolaan akun platform, status vendor, dan pengaturan komisi transaksi.</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="Admin.downloadDatabaseBackup()">Backup Database (JSON)</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('catalog')">&larr; Kembali ke Katalog Publik</button>
+              <a href="admin.html" class="btn btn-primary btn-sm">Buka CMS Admin Penuh &rarr;</a>
+              <a href="admin-erp.html" class="btn btn-secondary btn-sm">Mini ERP Admin &rarr;</a>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.downloadDatabaseBackup()">Backup JSON</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('catalog')">&larr; Katalog</button>
             </div>
           </div>
 

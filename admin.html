@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light only">
+  <meta name="supported-color-schemes" content="light only">
+  <title>Prelovedia : Mode CMS Admin &amp; Operasional Platform</title>
+  <meta name="description" content="Dashboard CMS Admin Prelovedia: kelola pengaturan website, pantau transaksi lintas toko, kurasi Toko Populer, serta kelola akun pengguna.">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              blue: '#2563EB', blueHover: '#1D4ED8', darkblue: '#1E3A8A',
+              lightblue: '#EFF6FF', tint: '#DBEAFE', line: '#BFDBFE',
+              yellow: '#FACC15', yellowHover: '#EAB308'
+            },
+            forest: { DEFAULT: '#2563EB', dark: '#1E3A8A', light: '#3B82F6', soft: '#EFF6FF', tint: '#DBEAFE' },
+            clay: { DEFAULT: '#FACC15', dark: '#EAB308', light: '#FDE047', tint: '#FEF9C3' },
+            paper: '#F9FAFB',
+            surface: '#FFFFFF',
+            ink: { DEFAULT: '#1F2937', muted: '#6B7280', light: '#4B5563', dark: '#111827', brand: '#1E3A8A' }
+          },
+          fontFamily: {
+            sans: ['DM Sans', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/marketplace.css">
+  <link rel="stylesheet" href="assets/css/erp.css">
+</head>
+<body class="erp-app">
+
+  <div id="workbench-backdrop" class="workbench-backdrop" onclick="Admin.closeDrawer()" aria-hidden="true"></div>
+
+  <!-- Auth Gate (jika belum login sebagai admin) -->
+  <div id="admin-auth-gate" style="display:none; min-height:100vh; align-items:center; justify-content:center; padding:24px; background:var(--color-bg, #F9FAFB);">
+    <div class="card" style="max-width:420px; width:100%; text-align:center;">
+      <div class="card-body" style="padding:32px 24px;">
+        <h2 style="font-size:20px; font-weight:800; color:var(--color-ink); margin:0 0 8px;">Akses Khusus Administrator</h2>
+        <p style="font-size:13px; color:var(--color-muted); margin-bottom:20px;">Silakan masuk menggunakan akun Administrator Prelovedia untuk membuka CMS Admin Platform.</p>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <a href="login.html" class="btn btn-primary">Masuk Akun Admin &rarr;</a>
+          <a href="index.html" class="btn btn-secondary">Kembali ke Beranda</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================
+       ADMIN CMS WORKSPACE
+       ========================================================== -->
+  <div id="admin-main-content" class="workbench-layout" style="display:none;">
+    <aside id="workbench-sidebar" class="workbench-sidebar" aria-label="Navigasi CMS Admin">
+      <div class="workbench-sidebar-header">
+        <a href="admin.html" class="workbench-brand" aria-label="Prelovedia Admin CMS">
+          <span style="width:28px; height:28px; border-radius:8px; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; padding:3px; flex-shrink:0;">
+            <img src="assets/images/favicon.svg" alt="" width="21" height="21">
+          </span>
+          <span class="workbench-brand-title" style="text-transform:lowercase;">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:0px; left:50%; transform:translateX(-50%); width:3.8px; height:3.8px; border-radius:50%; background:#FACC15;"></span></span>a</span>
+          <span class="workbench-brand-badge cms">ADMIN</span>
+        </a>
+        <button type="button" class="workbench-drawer-close" onclick="Admin.closeDrawer()" aria-label="Tutup Menu">&times;</button>
+      </div>
+
+      <nav class="workbench-nav-section" role="navigation" aria-label="Menu Utama Admin">
+        <div class="workbench-nav-label">Operasional Platform</div>
+        <ul class="workbench-nav-list">
+          <li>
+            <button type="button" class="workbench-nav-link active" data-tab="overview" onclick="Admin.switchTab('overview')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg></span> Ringkasan Platform</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link" data-tab="orders" onclick="Admin.switchTab('orders')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg></span> Cek Transaksi</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link" data-tab="website" onclick="Admin.switchTab('website')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span> Pengaturan Website</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="workbench-nav-link" data-tab="users" onclick="Admin.switchTab('users')">
+              <span><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span> Toko &amp; Pengguna</span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="workbench-nav-label" style="margin-top:var(--space-5);">Keuangan &amp; Etalase</div>
+        <ul class="workbench-nav-list">
+          <li>
+            <a href="admin-erp.html" class="workbench-nav-link workbench-nav-link-external" title="Buka Mini ERP Akuntansi Platform">
+              <span class="nav-link-left">
+                <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></span>
+                <span>ME Akuntansi Admin</span>
+              </span>
+              <span class="nav-external-icon" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+          <li>
+            <a href="index.html" class="workbench-nav-link workbench-nav-link-external" title="Kembali ke Etalase Marketplace">
+              <span class="nav-link-left">
+                <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></span>
+                <span>Etalase Katalog</span>
+              </span>
+              <span class="nav-external-icon" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="workbench-sidebar-footer">
+        <div class="workbench-user-info">
+          <div id="admin-sidebar-user-name" class="workbench-user-name">Administrator</div>
+          <div class="workbench-user-role">Pengelola Platform</div>
+        </div>
+        <button type="button" class="workbench-logout-btn" onclick="App.logout()" title="Keluar">Keluar</button>
+      </div>
+    </aside>
+
+    <main class="workbench-main" role="main">
+      <header class="workbench-topbar no-print">
+        <div class="workbench-topbar-left">
+          <button type="button" id="btn-toggle-drawer" class="workbench-drawer-toggle" onclick="Admin.toggleDrawer()" aria-label="Buka Menu Navigasi" aria-expanded="false" aria-controls="workbench-sidebar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="workbench-topbar-title">
+            <span id="admin-current-title">Ringkasan Platform</span>
+            <span class="badge badge-warning workbench-mode-badge">CMS Admin</span>
+          </div>
+        </div>
+        <div class="workbench-topbar-actions">
+          <div class="workspace-segmented" role="navigation" aria-label="Beralih Ruang Kerja">
+            <a href="index.html" class="workspace-seg-item">Katalog</a>
+            <span class="workspace-seg-item active" aria-current="page">CMS Admin</span>
+            <a href="admin-erp.html" class="workspace-seg-item">Mini ERP</a>
+          </div>
+        </div>
+      </header>
+
+      <div class="workbench-content-wrap">
+        <div id="admin-pane-overview" class="erp-tab-pane"></div>
+        <div id="admin-pane-orders" class="erp-tab-pane" style="display:none;"></div>
+        <div id="admin-pane-website" class="erp-tab-pane" style="display:none;"></div>
+        <div id="admin-pane-users" class="erp-tab-pane" style="display:none;"></div>
+      </div>
+
+      <nav class="workbench-mobile-bottom-nav no-print" aria-label="Navigasi Cepat Admin Mobile">
+        <button type="button" class="workbench-bottom-tab active" data-tab="overview" onclick="Admin.switchTab('overview')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+          <span>Ringkasan</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="orders" onclick="Admin.switchTab('orders')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+          <span>Transaksi</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="website" onclick="Admin.switchTab('website')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4"></path></svg>
+          <span>Website</span>
+        </button>
+        <button type="button" class="workbench-bottom-tab" data-tab="users" onclick="Admin.switchTab('users')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+          <span>Pengguna</span>
+        </button>
+        <a href="admin-erp.html" class="workbench-bottom-tab" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span>Mini ERP</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <!-- Modal: Detail Transaksi Admin -->
+  <div id="modal-admin-order" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-lg">
+      <div class="modal-header">
+        <h3 class="modal-title">Detail Transaksi Marketplace</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-admin-order')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-admin-order-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/env.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/supabase-api.js"></script>
+  <script src="assets/js/db.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/admin.js"></script>
+
+  <script>
+    window.onAuthChanged = () => {
+      if (window.Admin && typeof Admin.initWorkbench === 'function') Admin.initWorkbench();
+    };
+    document.addEventListener('DOMContentLoaded', async () => {
+      await App.init();
+      await Admin.initWorkbench();
+    });
+  </script>
+</body>
+</html>

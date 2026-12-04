@@ -1,0 +1,2 @@
+-- Migration 017: Seed platform COA and create rpc_admin_accounting_action for Admin Mini ERP
+-- Applied directly to Supabase hwlbmjmuaoeygqaliros.

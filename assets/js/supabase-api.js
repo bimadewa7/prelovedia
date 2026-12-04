@@ -160,6 +160,10 @@
           payload.qr_image_path = uploadedQr || rawQr;
         }
       }
+      if (action === 'update_profile' && typeof payload.cover_image_url === 'string' && payload.cover_image_url.startsWith('data:')) {
+        const uploadedCover = await bridge.uploadMedia('cms-banners', payload.cover_image_url, 'store-banner');
+        payload.cover_image_url = uploadedCover || payload.cover_image_url;
+      }
       return await bridge.rpc('rpc_vendor_inventory_action', {
         p_action: `vendor:${action}`,
         p_token: token,
@@ -191,6 +195,9 @@
     if (urlPath.includes('admin.php')) {
       if (action === 'update_login_image' && typeof payload.login_showcase_image === 'string' && payload.login_showcase_image.startsWith('data:')) {
         payload.login_showcase_image = await bridge.uploadMedia('cms-banners', payload.login_showcase_image, 'showcase');
+      }
+      if (action === 'update_vendor_trending' && typeof payload.cover_image_url === 'string' && payload.cover_image_url.startsWith('data:')) {
+        payload.cover_image_url = await bridge.uploadMedia('cms-banners', payload.cover_image_url, 'store-banner');
       }
       return await bridge.rpc('rpc_admin_action', {
         p_action: action,

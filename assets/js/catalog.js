@@ -61,6 +61,8 @@ const Catalog = {
       const res = await App.api(`api/products.php?action=list&${params.toString()}`);
       this.products = res.products || [];
       if (Array.isArray(res.vendors)) this.vendors = res.vendors;
+      this.trendingMode = res.trending_stores_mode || 'random';
+      this.trendingLimit = parseInt(res.trending_stores_limit, 10) || 4;
       this.categories = res.categories || [];
 
       if (!preserveChrome || !document.getElementById('curated-carousel-track')) {
@@ -586,10 +588,28 @@ const Catalog = {
     if (!gridEl) return;
 
     const db = window.DB ? window.DB.getData() : null;
-    const vendorsList = (Array.isArray(this.vendors) && this.vendors.length > 0)
+    const rawVendors = (Array.isArray(this.vendors) && this.vendors.length > 0)
       ? this.vendors
       : (db && Array.isArray(db.vendors) ? db.vendors : []);
-    if (!vendorsList.length) return;
+    if (!rawVendors.length) return;
+
+    const mode = this.trendingMode || 'random';
+    const limit = Math.max(1, parseInt(this.trendingLimit, 10) || 4);
+    let vendorsList = [];
+
+    if (mode === 'manual') {
+      const pinned = rawVendors
+        .filter(v => v.is_featured === true || v.is_featured === 1)
+        .sort((a, b) => (parseInt(a.featured_order, 10) || 0) - (parseInt(b.featured_order, 10) || 0) || (a.id - b.id));
+      vendorsList = (pinned.length > 0 ? pinned : rawVendors).slice(0, limit);
+    } else {
+      const shuffled = [...rawVendors];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      vendorsList = shuffled.slice(0, limit);
+    }
 
     const resolveImage = (prod) => {
       if (prod && prod.primary_image) return prod.primary_image;
@@ -610,7 +630,8 @@ const Catalog = {
       const vendorProds = liveVendorProds.length ? liveVendorProds : (fallbackPreviews.length ? fallbackPreviews : dbVendorProds);
       const topTwo = (fallbackPreviews.length ? fallbackPreviews : vendorProds).slice(0, 2);
       const itemCount = v.product_count !== undefined ? v.product_count : vendorProds.length;
-      const coverImage = resolveImage(topTwo[0] || vendorProds[0]);
+      const customCover = (v.cover_image_url || '').trim();
+      const coverImage = customCover || resolveImage(topTwo[0] || vendorProds[0]);
       const revCount = parseInt(v.review_count, 10) || 0;
       const ratingText = revCount > 0 && parseFloat(v.avg_rating) > 0
         ? `${parseFloat(v.avg_rating).toFixed(1)} &starf; (${revCount} ulasan) &bull; ${itemCount} barang`

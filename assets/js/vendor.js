@@ -1914,6 +1914,25 @@ const Vendor = {
                   <textarea id="v-desc" class="form-control">${App.escapeHtml(v.description || '')}</textarea>
                 </div>
 
+                <div class="form-group">
+                  <label class="form-label" for="v-cover-file">Banner Belakang Toko (Kartu Toko Populer)</label>
+                  <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+                    <div style="width:120px; height:72px; border-radius:8px; overflow:hidden; border:1px solid var(--color-border); background:var(--color-paper); flex-shrink:0; display:flex; align-items:center; justify-content:center;">
+                      <img id="v-cover-preview" src="${App.escapeHtml(v.cover_image_url || '')}" alt="Banner Toko" style="width:100%; height:100%; object-fit:cover; ${v.cover_image_url ? '' : 'display:none;'}">
+                      <span id="v-cover-placeholder" style="font-size:11px; color:var(--color-muted); text-align:center; padding:6px; ${v.cover_image_url ? 'display:none;' : ''}">Otomatis dari produk</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:6px; flex:1; min-width:180px;">
+                      <input type="hidden" id="v-cover-data" value="${App.escapeHtml(v.cover_image_url || '')}">
+                      <input type="file" id="v-cover-file" accept="image/*" style="display:none;" onchange="Vendor.handleStoreCoverUpload(this)">
+                      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('v-cover-file').click()">Upload Foto Banner</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.clearStoreCover()">Pakai Otomatis</button>
+                      </div>
+                      <span id="v-cover-file-name" class="form-hint">${v.cover_image_url ? 'Banner kustom aktif.' : 'Opsional. Jika kosong, memakai foto produk pertama toko.'}</span>
+                    </div>
+                  </div>
+                </div>
+
                 <button type="submit" class="btn btn-primary">Simpan Profil Toko &rarr;</button>
               </form>
             </div>
@@ -1979,19 +1998,60 @@ const Vendor = {
     }
   },
 
+  async handleStoreCoverUpload(input) {
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+    try {
+      const dataUrl = await App.compressImageFile(file, {
+        keepOriginalBelowBytes: 1.5 * 1024 * 1024,
+        maxSizeBytes: 12 * 1024 * 1024,
+        maxWidth: 1600,
+        maxHeight: 900,
+        quality: 0.9,
+        mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+      });
+      const hidden = document.getElementById('v-cover-data');
+      const preview = document.getElementById('v-cover-preview');
+      const placeholder = document.getElementById('v-cover-placeholder');
+      const nameEl = document.getElementById('v-cover-file-name');
+      if (hidden) hidden.value = dataUrl;
+      if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
+      if (placeholder) placeholder.style.display = 'none';
+      if (nameEl) nameEl.textContent = `File siap disimpan: ${file.name}`;
+    } catch (err) {
+      App.toast(err.message, 'error');
+      input.value = '';
+    }
+  },
+
+  clearStoreCover() {
+    const hidden = document.getElementById('v-cover-data');
+    const fileInput = document.getElementById('v-cover-file');
+    const preview = document.getElementById('v-cover-preview');
+    const placeholder = document.getElementById('v-cover-placeholder');
+    const nameEl = document.getElementById('v-cover-file-name');
+    if (hidden) hidden.value = '';
+    if (fileInput) fileInput.value = '';
+    if (preview) { preview.src = ''; preview.style.display = 'none'; }
+    if (placeholder) placeholder.style.display = 'block';
+    if (nameEl) nameEl.textContent = 'Akan memakai foto produk pertama toko setelah disimpan.';
+  },
+
   async submitStoreProfile(e) {
     e.preventDefault();
     const storeName = document.getElementById('v-store-name').value.trim();
     const whatsapp = document.getElementById('v-whatsapp').value.trim();
     const status = document.getElementById('v-status').value;
     const desc = document.getElementById('v-desc').value.trim();
+    const coverImageUrl = (document.getElementById('v-cover-data')?.value || '').trim();
 
     try {
       const res = await App.api('api/vendor.php?action=update_profile', 'POST', {
         store_name: storeName,
         whatsapp_number: whatsapp,
         status: status,
-        description: desc
+        description: desc,
+        cover_image_url: coverImageUrl
       });
       App.toast(res.message, 'success');
       App.checkAuth();

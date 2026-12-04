@@ -308,17 +308,28 @@ const Admin = {
 
           <!-- Vendor Oversight Table -->
           <div class="card">
-            <div class="card-header">
-              <h3 class="card-title">Manajemen Operasional Toko (Vendor)</h3>
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div>
+                <h3 class="card-title">Manajemen Operasional Toko (Vendor) &amp; Toko Populer</h3>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Atur mode kurasi Toko Populer di beranda, upload banner belakang toko, atau tangguhkan toko.</div>
+              </div>
+              <form onsubmit="Admin.saveTrendingConfig(event)" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <select id="adm-trending-mode" class="form-control" style="font-size:12px; width:auto; padding:6px 10px;" aria-label="Mode Tampil Toko Populer">
+                  <option value="random" ${(kpi.trending_stores_mode || 'random') === 'random' ? 'selected' : ''}>Toko Populer: Acak Otomatis (Random)</option>
+                  <option value="manual" ${kpi.trending_stores_mode === 'manual' ? 'selected' : ''}>Toko Populer: Pilihan Manual Admin</option>
+                </select>
+                <input type="number" id="adm-trending-limit" class="form-control" min="1" max="12" value="${kpi.trending_stores_limit || 4}" style="width:68px; font-size:12px; padding:6px 8px;" title="Maksimal toko tampil" aria-label="Maksimal toko tampil">
+                <button type="submit" class="btn btn-primary btn-sm">Simpan Mode</button>
+              </form>
             </div>
-            <div class="card-body" style="padding:0;">
+            <div class="card-body" style="padding:0; overflow-x:auto;">
               <table class="table" style="margin:0;">
                 <thead>
                   <tr>
                     <th>Nama Toko &amp; Pemilik</th>
-                    <th>WhatsApp</th>
-                    <th class="number-cell">Jumlah Barang</th>
-                    <th class="number-cell">Total Pesanan</th>
+                    <th>Banner Toko Populer</th>
+                    <th>Kurasi Manual</th>
+                    <th class="number-cell">Barang / Order</th>
                     <th>Status Toko</th>
                     <th style="text-align:right;">Aksi Operasional</th>
                   </tr>
@@ -329,10 +340,33 @@ const Admin = {
                       <td>
                         <strong>${App.escapeHtml(v.store_name)}</strong>
                         <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(v.owner_name)} (${App.escapeHtml(v.owner_email)})</div>
+                        <div style="font-size:11px; color:var(--color-subtle);">WA: ${App.escapeHtml(v.whatsapp_number || '-')}</div>
                       </td>
-                      <td>${App.escapeHtml(v.whatsapp_number || '-')}</td>
-                      <td class="number-cell">${v.total_products} produk</td>
-                      <td class="number-cell">${v.total_orders} order</td>
+                      <td>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                          <div style="width:64px; height:40px; border-radius:6px; overflow:hidden; border:1px solid var(--color-border); background:var(--color-paper); flex-shrink:0; display:flex; align-items:center; justify-content:center;">
+                            ${v.cover_image_url
+                              ? `<img src="${App.escapeHtml(v.cover_image_url)}" alt="Banner ${App.escapeHtml(v.store_name)}" style="width:100%; height:100%; object-fit:cover;">`
+                              : `<span style="font-size:10px; color:var(--color-muted); text-align:center;">Otomatis</span>`}
+                          </div>
+                          <div style="display:flex; flex-direction:column; gap:4px;">
+                            <input type="file" id="adm-vcover-file-${v.id}" accept="image/*" style="display:none;" onchange="Admin.uploadVendorBanner(${v.id}, this)">
+                            <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:4px 8px;" onclick="document.getElementById('adm-vcover-file-${v.id}').click()">Upload Foto</button>
+                            ${v.cover_image_url ? `<button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px; color:var(--color-danger);" onclick="Admin.clearVendorBanner(${v.id})">Reset</button>` : ''}
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                          <input type="checkbox" ${v.is_featured ? 'checked' : ''} onchange="Admin.toggleVendorFeatured(${v.id}, this.checked)">
+                          <span>Tampilkan</span>
+                        </label>
+                        <div style="display:flex; align-items:center; gap:4px; margin-top:4px;">
+                          <span style="font-size:11px; color:var(--color-muted);">Urutan:</span>
+                          <input type="number" min="0" max="99" value="${v.featured_order || 0}" style="width:52px; font-size:11px; padding:2px 6px; border:1px solid var(--color-border); border-radius:4px;" onchange="Admin.updateVendorOrder(${v.id}, this.value)">
+                        </div>
+                      </td>
+                      <td class="number-cell">${v.total_products} produk<br><span style="font-size:11px; color:var(--color-muted);">${v.total_orders} order</span></td>
                       <td>
                         <span class="badge ${v.status === 'aktif' ? 'badge-success' : (v.status === 'ditangguhkan' ? 'badge-danger' : 'badge-warning')}">
                           ${v.status}
@@ -687,6 +721,85 @@ const Admin = {
     try {
       const res = await App.api('api/banners.php?action=delete', 'POST', { id });
       App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async saveTrendingConfig(e) {
+    e.preventDefault();
+    const mode = document.getElementById('adm-trending-mode')?.value || 'random';
+    const limit = parseInt(document.getElementById('adm-trending-limit')?.value || '4', 10) || 4;
+    try {
+      const res = await App.api('api/admin.php?action=update_trending_stores_config', 'POST', {
+        trending_stores_mode: mode,
+        trending_stores_limit: limit
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async toggleVendorFeatured(vendorId, isFeatured) {
+    try {
+      const res = await App.api('api/admin.php?action=update_vendor_trending', 'POST', {
+        vendor_id: vendorId,
+        is_featured: !!isFeatured
+      });
+      App.toast(res.message, 'success');
+    } catch (err) {
+      App.toast(err.message, 'error');
+      this.loadDashboard();
+    }
+  },
+
+  async updateVendorOrder(vendorId, orderVal) {
+    try {
+      const res = await App.api('api/admin.php?action=update_vendor_trending', 'POST', {
+        vendor_id: vendorId,
+        featured_order: parseInt(orderVal, 10) || 0
+      });
+      App.toast(res.message, 'success');
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async uploadVendorBanner(vendorId, input) {
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+    try {
+      App.toast('Mengunggah banner toko...', 'info');
+      const dataUrl = await App.compressImageFile(file, {
+        keepOriginalBelowBytes: 1.5 * 1024 * 1024,
+        maxSizeBytes: 12 * 1024 * 1024,
+        maxWidth: 1600,
+        maxHeight: 900,
+        quality: 0.9,
+        mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+      });
+      const res = await App.api('api/admin.php?action=update_vendor_trending', 'POST', {
+        vendor_id: vendorId,
+        cover_image_url: dataUrl
+      });
+      App.toast(res.message, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+      input.value = '';
+    }
+  },
+
+  async clearVendorBanner(vendorId) {
+    try {
+      const res = await App.api('api/admin.php?action=update_vendor_trending', 'POST', {
+        vendor_id: vendorId,
+        cover_image_url: ''
+      });
+      App.toast('Banner toko dikembalikan ke foto produk otomatis.', 'success');
       this.loadDashboard();
     } catch (err) {
       App.toast(err.message, 'error');

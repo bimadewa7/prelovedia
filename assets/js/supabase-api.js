@@ -33,6 +33,13 @@
       if (action === 'me' && !token) {
         return { success: true, user: null };
       }
+      if (action === 'request_profile_otp' || action === 'update_profile') {
+        return await bridge.rpc('rpc_profile_security_action', {
+          p_action: action,
+          p_token: token,
+          p_payload: payload
+        });
+      }
       const res = await bridge.rpc('rpc_auth_action', {
         p_action: action,
         p_token: token,

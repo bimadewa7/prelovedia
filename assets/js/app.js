@@ -1440,9 +1440,15 @@ const App = {
             <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi (Kosongkan jika tidak diganti)</label>
             <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 6 karakter)" minlength="6" style="font-size:13px; padding:8px 14px;">
           </div>
-          <div class="form-group" style="margin-bottom:16px;">
-            <label class="form-label" for="edit-profile-current-pwd" style="font-size:12px;">Kata Sandi Saat Ini (Wajib jika ganti Email atau Kata Sandi)</label>
-            <input type="password" id="edit-profile-current-pwd" class="form-control" placeholder="Masukkan kata sandi saat ini" style="font-size:13px; padding:8px 14px;">
+          <div style="margin-bottom:16px; padding:12px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <label class="form-label" for="edit-profile-otp" style="font-size:12px; margin:0;">Kode OTP Email (Wajib jika ganti Email / Kata Sandi)</label>
+              <button type="button" id="btn-send-profile-otp" class="btn btn-secondary btn-sm" style="min-height:32px; font-size:12px; padding:4px 10px;" onclick="App.requestProfileOtp()">Kirim Kode OTP</button>
+            </div>
+            <input type="text" id="edit-profile-otp" class="form-control" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode OTP" style="font-size:13px; padding:8px 14px; letter-spacing:2px; background:#FFFFFF;">
+            <div id="profile-otp-status" style="font-size:11.5px; color:var(--color-muted, #4B5563); margin-top:6px; line-height:1.4;">
+              Jika mengubah email, OTP dikirim ke email baru. Jika hanya ganti kata sandi, OTP dikirim ke email saat ini.
+            </div>
           </div>
           <button type="submit" class="btn btn-primary btn-block btn-sm">Simpan Perubahan Profil</button>
         </form>
@@ -1533,6 +1539,51 @@ const App = {
     }
   },
 
+  async requestProfileOtp() {
+    const emailInput = document.getElementById('edit-profile-email');
+    const pwdInput = document.getElementById('edit-profile-pwd');
+    const otpInput = document.getElementById('edit-profile-otp');
+    const statusEl = document.getElementById('profile-otp-status');
+    const btn = document.getElementById('btn-send-profile-otp');
+
+    const newEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const currentEmail = (this.currentUser && this.currentUser.email) ? String(this.currentUser.email).trim().toLowerCase() : '';
+    const newPassword = pwdInput && pwdInput.value.trim() ? pwdInput.value.trim() : '';
+
+    if (newEmail === currentEmail && !newPassword) {
+      this.toast('Ubah email atau isi kata sandi baru terlebih dahulu sebelum meminta OTP.', 'info');
+      return;
+    }
+
+    const targetEmail = (newEmail && newEmail !== currentEmail) ? newEmail : currentEmail;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+    }
+    try {
+      const res = await this.api('api/auth.php?action=request_profile_otp', 'POST', {
+        email: targetEmail
+      });
+      if (statusEl) {
+        statusEl.textContent = res.message || `Kode OTP dikirim ke ${targetEmail}.`;
+        statusEl.style.color = '#1D4ED8';
+      }
+      this.toast(res.message || `Kode OTP dikirim ke ${targetEmail}.`, 'success');
+      if (otpInput) otpInput.focus();
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = err.message;
+        statusEl.style.color = '#B91C1C';
+      }
+      this.toast(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Kode OTP';
+      }
+    }
+  },
+
   async updateProfile(e) {
     e.preventDefault();
     const nameInput = document.getElementById('edit-profile-name');
@@ -1543,17 +1594,17 @@ const App = {
     const storeInput = document.getElementById('edit-profile-store');
     const waInput = document.getElementById('edit-profile-wa');
     const pwdInput = document.getElementById('edit-profile-pwd');
-    const curPwdInput = document.getElementById('edit-profile-current-pwd');
+    const otpInput = document.getElementById('edit-profile-otp');
 
     const newEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
     const currentEmail = (this.currentUser && this.currentUser.email) ? String(this.currentUser.email).trim().toLowerCase() : '';
     const newPassword = pwdInput && pwdInput.value.trim() ? pwdInput.value.trim() : '';
-    const currentPassword = curPwdInput ? curPwdInput.value : '';
+    const otpCode = otpInput ? otpInput.value.trim() : '';
 
     if ((newEmail && newEmail !== currentEmail) || newPassword) {
-      if (!currentPassword) {
-        this.toast('Masukkan kata sandi saat ini untuk mengubah email atau kata sandi.', 'warning');
-        if (curPwdInput) curPwdInput.focus();
+      if (!/^[0-9]{6}$/.test(otpCode)) {
+        this.toast('Klik "Kirim Kode OTP" dan masukkan kode OTP 6 digit dari email untuk mengubah email atau kata sandi.', 'warning');
+        if (otpInput) otpInput.focus();
         return;
       }
     }
@@ -1567,7 +1618,7 @@ const App = {
       store_name: storeInput ? storeInput.value.trim() : undefined,
       whatsapp_number: waInput ? waInput.value.trim() : undefined,
       password: newPassword || undefined,
-      current_password: currentPassword || undefined
+      otp_code: otpCode || undefined
     };
 
     try {

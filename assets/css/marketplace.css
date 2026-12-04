@@ -1461,8 +1461,8 @@
 
 .category-feature-card:hover {
   transform: translateY(-2px);
-  border-color: #BFDBFE;
-  background: #F8FAFC;
+  border-color: var(--color-primary-line, #BFDBFE);
+  background: var(--color-slate-surface, #F8FAFC);
   box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.1);
 }
 
@@ -4785,6 +4785,25 @@ html[data-darkreader-scheme="dark"] .btn-secondary {
   background-color: #1E293B;
   border-color: #334155;
   color: #F8FAFC !important;
+}
+
+html[data-darkreader-scheme="dark"] .category-feature-card {
+  background: var(--fm-surface);
+  border-color: var(--fm-border);
+  color: var(--fm-ink);
+}
+
+html[data-darkreader-scheme="dark"] .category-feature-card:hover {
+  background: var(--fm-muted-surface);
+  border-color: var(--fm-primary);
+  color: var(--fm-ink);
+}
+
+html[data-darkreader-scheme="dark"] .category-feature-card.is-active,
+html[data-darkreader-scheme="dark"] .category-feature-card.is-active:hover {
+  background: var(--fm-primary);
+  border-color: var(--fm-primary);
+  color: #FFFFFF;
 }
 
 html[data-darkreader-scheme="dark"] .shop-clean-footer {

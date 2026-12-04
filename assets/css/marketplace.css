@@ -4733,6 +4733,24 @@
   padding: 6px 12px 10px;
 }
 
+.workbench-sidebar .theme-dropdown-row {
+  color: rgba(255, 255, 255, 0.92);
+  padding: 9px 10px;
+}
+
+.workbench-sidebar .theme-dropdown-row:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+.workbench-sidebar .theme-pill-track {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.workbench-sidebar .theme-pill-track.is-dark {
+  background: #60A5FA;
+}
+
 @media (max-width: 767px) {
   .workbench-topbar .workbench-topbar-actions {
     display: none;

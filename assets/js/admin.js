@@ -21,11 +21,12 @@ const Admin = {
     pane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat dashboard operasional admin...</div>';
 
     try {
-      const [ovRes, venRes, usrRes, banRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes, ordRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
-        App.api('api/banners.php?action=list')
+        App.api('api/banners.php?action=list'),
+        App.api('api/orders.php?action=list')
       ]);
 
       const kpi = ovRes.kpi || {};
@@ -34,6 +35,7 @@ const Admin = {
       const vendors = venRes.vendors || [];
       const users = usrRes.users || [];
       const banners = banRes.banners || [];
+      const shippedOrders = (ordRes.orders || []).filter(o => o.order_status === 'dikirim');
 
       pane.innerHTML = `
         <div class="container" style="padding-top:24px; padding-bottom:48px;">
@@ -97,28 +99,70 @@ const Admin = {
 
             <div class="card">
               <div class="card-header">
-                <h3 class="card-title">Batas Waktu Otomatisasi &amp; Garansi Retur</h3>
+                <h3 class="card-title">Kebijakan Garansi Retur &amp; Penyelesaian Pesanan</h3>
               </div>
               <div class="card-body">
                 <form onsubmit="Admin.updateOrderRules(event)">
-                  <div style="display:flex; gap:12px; margin-bottom:12px;">
-                    <div style="flex:1;">
-                      <label class="form-label" for="adm-auto-complete-days" style="font-size:12px;">Otomatis Selesai (Hari)</label>
-                      <input type="number" id="adm-auto-complete-days" class="form-control" value="${kpi.auto_complete_days || 2}" min="1" max="14" required>
-                      <span style="font-size:11px; color:var(--color-muted);">Sejak kurir mengirim barang</span>
-                    </div>
-                    <div style="flex:1;">
-                      <label class="form-label" for="adm-return-days" style="font-size:12px;">Masa Retur (Hari)</label>
-                      <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
-                      <span style="font-size:11px; color:var(--color-muted);">Masa garansi setelah pesanan selesai</span>
-                    </div>
+                  <div style="margin-bottom:12px;">
+                    <label class="form-label" for="adm-return-days" style="font-size:12px;">Masa Garansi Retur (Hari)</label>
+                    <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
+                    <span style="font-size:11px; color:var(--color-muted);">Batas waktu pembeli mengajukan retur setelah pesanan selesai</span>
                   </div>
-                  <button type="submit" class="btn btn-primary btn-sm">Simpan Aturan Pesanan &rarr;</button>
+                  <button type="submit" class="btn btn-primary btn-sm">Simpan Masa Retur &rarr;</button>
                 </form>
                 <div style="font-size:12px; color:var(--color-muted); margin-top:8px;">
-                  Pesanan berstatus dikirim akan otomatis selesai dalam kurun waktu yang ditentukan jika pembeli tidak mengonfirmasi manual.
+                  Selesai otomatis dinonaktifkan. Pesanan selesai saat dikonfirmasi Pembeli atau diselesaikan manual oleh Admin di panel bawah setelah resi terbukti terkirim.
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Admin Fallback: Complete Delivered Orders -->
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <h3 class="card-title">Pengawasan Pengiriman &amp; Penyelesaian Pesanan (Cadangan Admin)</h3>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Jika pembeli lupa konfirmasi selesai padahal resi sudah berstatus Delivered/Terkirim, Admin dapat menyelesaikan pesanan di sini.</div>
+              </div>
+              <span class="badge ${shippedOrders.length > 0 ? 'badge-warning' : 'badge-success'}">${shippedOrders.length} Sedang Dikirim</span>
+            </div>
+            <div class="card-body" style="padding:0; overflow-x:auto;">
+              ${shippedOrders.length === 0 ? `
+                <div style="padding:20px; text-align:center; font-size:13px; color:var(--color-muted);">Tidak ada pesanan yang sedang dalam pengiriman saat ini.</div>
+              ` : `
+                <table class="table" style="margin:0;">
+                  <thead>
+                    <tr>
+                      <th>No. Pesanan</th>
+                      <th>Pembeli &amp; Toko</th>
+                      <th>Ekspedisi &amp; Resi</th>
+                      <th>Waktu Kirim</th>
+                      <th class="number-cell">Total</th>
+                      <th style="text-align:right;">Aksi Cadangan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${shippedOrders.map(o => `
+                      <tr>
+                        <td><strong>#${App.escapeHtml(o.order_number)}</strong></td>
+                        <td>
+                          <div>${App.escapeHtml(o.buyer_name || '-')}</div>
+                          <div style="font-size:11px; color:var(--color-muted);">Toko: ${App.escapeHtml(o.store_name || '-')}</div>
+                        </td>
+                        <td>
+                          <div><strong>${App.escapeHtml(o.courier_name || '-')}</strong></div>
+                          <div style="font-size:11px; color:var(--color-muted);">Resi: ${App.escapeHtml(o.tracking_number || '-')}</div>
+                        </td>
+                        <td style="font-size:12px;">${App.formatDateTime(o.shipped_at || o.created_at)}</td>
+                        <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
+                        <td style="text-align:right;">
+                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan (Resi Delivered)</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              `}
             </div>
           </div>
 
@@ -472,15 +516,35 @@ const Admin = {
 
   async updateOrderRules(e) {
     e.preventDefault();
-    const autoDays = parseInt(document.getElementById('adm-auto-complete-days').value) || 2;
     const returnDays = parseInt(document.getElementById('adm-return-days').value) || 2;
 
     try {
       const res = await App.api('api/admin.php?action=update_order_rules', 'POST', {
-        auto_complete_days: autoDays,
+        auto_complete_days: 2,
         return_window_days: returnDays
       });
-      App.toast(res.message, 'success');
+      App.toast(`Masa garansi retur disimpan (${returnDays} hari).`, 'success');
+      this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async completeDeliveredOrder(orderId, orderNumber) {
+    const ok = await App.confirm(
+      `Pastikan resi pesanan #${orderNumber} sudah berstatus Delivered/Terkirim dan tidak ada komplain pembeli. Tandai pesanan ini Selesai sekarang?`,
+      'Selesaikan Pesanan (Admin)',
+      'Ya, Tandai Selesai',
+      'Batal'
+    );
+    if (!ok) return;
+
+    try {
+      const res = await App.api('api/orders.php?action=update_status', 'POST', {
+        id: orderId,
+        order_status: 'selesai'
+      });
+      App.toast(res.message || `Pesanan #${orderNumber} diselesaikan.`, 'success');
       this.loadDashboard();
     } catch (err) {
       App.toast(err.message, 'error');

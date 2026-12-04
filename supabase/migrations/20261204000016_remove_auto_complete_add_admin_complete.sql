@@ -1,0 +1,2 @@
+-- Migration 016: Remove automatic order completion; allow Admin manual completion fallback for shipped orders
+-- See applied RPC rpc_orders_action in Supabase.

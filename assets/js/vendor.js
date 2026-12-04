@@ -1277,10 +1277,7 @@ const Vendor = {
       // 4. Action: Status Dikirim (Info Kurir & Simulasi Auto-Selesai 48 Jam)
       let shippedStatusHtml = '';
       if (o.order_status === 'dikirim') {
-        const autoDays = parseInt(o.auto_complete_days, 10) || 2;
         const shipRef = o.shipped_at || o.created_at;
-        const deadlineDate = shipRef ? new Date(new Date(shipRef).getTime() + autoDays * 24 * 60 * 60 * 1000) : null;
-        const deadlineText = deadlineDate ? App.formatDateTime(deadlineDate.toISOString()) : `${autoDays} hari setelah kirim`;
         shippedStatusHtml = `
           <div style="padding:16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
@@ -1291,11 +1288,11 @@ const Vendor = {
               <div>Ekspedisi: <strong>${App.escapeHtml(o.courier_name || '-')}</strong></div>
               <div>Nomor Resi: <strong>${App.escapeHtml(o.tracking_number || '-')}</strong></div>
               <div style="color:var(--color-muted); font-size:12px; margin-top:4px;">
-                Waktu Kirim: ${App.formatDateTime(shipRef)} &bull; Estimasi Selesai Otomatis: <strong>${deadlineText}</strong>
+                Waktu Kirim: ${App.formatDateTime(shipRef)}
               </div>
             </div>
             <div style="font-size:12px; color:var(--color-ink); background:#FFFFFF; padding:10px 12px; border-radius:8px; border:1px solid #DBEAFE;">
-              <strong>Aturan Bisnis:</strong> Konfirmasi <strong>Selesai</strong> dilakukan langsung oleh pembeli setelah paket diterima, atau secara <strong>otomatis selesai dalam ${autoDays} hari</strong> sejak barang dikirim.
+              <strong>Aturan Bisnis:</strong> Konfirmasi <strong>Selesai</strong> dilakukan langsung oleh pembeli setelah paket diterima (atau melalui verifikasi resi <em>Delivered</em> oleh Admin jika pembeli lupa mengonfirmasi).
             </div>
           </div>
         `;
@@ -1991,9 +1988,9 @@ const Vendor = {
               <div style="padding:12px; background:var(--color-paper); border-radius:6px; border:1px solid var(--color-border);">
                 <div style="font-weight:700; color:var(--color-forest); margin-bottom:4px; display:inline-flex; align-items:center; gap:6px;">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                  <span>Waktu Otomatis Pesanan Selesai</span>
+                  <span>Konfirmasi Pesanan Selesai</span>
                 </div>
-                <div style="color:var(--color-ink);">Pesanan yang telah dikirim kurir otomatis berstatus <strong>Selesai</strong> dalam <strong>${res.order_rules?.auto_complete_days || 2} hari</strong> jika pembeli tidak mengonfirmasi manual.</div>
+                <div style="color:var(--color-ink);">Pesanan diselesaikan langsung oleh pembeli saat barang tiba, atau oleh <strong>Admin</strong> setelah verifikasi resi kurir berstatus <em>Delivered</em>.</div>
               </div>
               <div style="padding:12px; background:var(--color-paper); border-radius:6px; border:1px solid var(--color-border);">
                 <div style="font-weight:700; color:var(--color-clay); margin-bottom:4px; display:inline-flex; align-items:center; gap:6px;">

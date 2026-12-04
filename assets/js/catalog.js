@@ -229,7 +229,6 @@ const Catalog = {
             if (this.heroBanners.length > 1 && Math.abs(dx) > 38) {
               if (dx < 0) this.nextHeroBanner();
               else this.prevHeroBanner();
-              this.restartHeroAutoplay();
             } else {
               this.applyHeroTrackPosition(this._heroDomIndex, { instant: false });
             }
@@ -237,7 +236,8 @@ const Catalog = {
         });
       }
 
-      this.startHeroAutoplay();
+      this._heroUserPaused = true;
+      this.stopHeroAutoplay();
     } catch (e) {
       // Keep fallback
     }
@@ -457,18 +457,6 @@ const Catalog = {
 
   startHeroAutoplay() {
     this.stopHeroAutoplay();
-    if (this._heroUserPaused) return;
-    if (!this.heroBanners || this.heroBanners.length <= 1) return;
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-
-    this._heroCarouselTimer = setInterval(() => {
-      if (this._heroBannerPaused || this._heroUserPaused) return;
-      if (window.App && App.activeView !== 'catalog') return;
-      if (document.hidden) return;
-      this.nextHeroBanner();
-    }, 5000);
   },
 
   stopHeroAutoplay() {
@@ -479,7 +467,7 @@ const Catalog = {
   },
 
   restartHeroAutoplay() {
-    this.startHeroAutoplay();
+    this.stopHeroAutoplay();
   },
 
   async switchHeroBanner(bannerId) {
@@ -683,10 +671,7 @@ const Catalog = {
       </div>
     `);
 
-    const storesLoopHtml = storeCards.length >= 2
-      ? [...storeCards, ...storeCards, ...storeCards].join('')
-      : storeCards.join('');
-    gridEl.innerHTML = storesLoopHtml;
+    gridEl.innerHTML = storeCards.join('');
 
     let dragStartScrollLeft = 0;
     this.bindSwipeGesture(gridEl, {
@@ -700,7 +685,6 @@ const Catalog = {
       }
     });
 
-    this.setupInfiniteHorizontalLoop(gridEl, storeCards.length, { itemSelector: '.trending-store-card' });
     this.syncTrendingStoresNav();
     if (!this._trendingResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       this._trendingResizeBound = true;
@@ -721,6 +705,15 @@ const Catalog = {
     if (!gridEl) return;
     const card = gridEl.querySelector('.trending-store-card');
     const step = card ? (card.getBoundingClientRect().width + 18) : 280;
+    const maxScroll = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
+    if (direction > 0 && gridEl.scrollLeft >= maxScroll - 8) {
+      gridEl.scrollTo({ left: 0, behavior: 'smooth' });
+      return;
+    }
+    if (direction < 0 && gridEl.scrollLeft <= 8) {
+      gridEl.scrollTo({ left: maxScroll, behavior: 'smooth' });
+      return;
+    }
     if (typeof gridEl.scrollBy === 'function') {
       gridEl.scrollBy({ left: direction * step, behavior: 'smooth' });
     } else {
@@ -852,10 +845,7 @@ const Catalog = {
     const viewport = document.getElementById('categories-carousel-viewport');
     const track = document.getElementById('categories-carousel-track');
     if (isMobileCat && viewport && track) {
-      this.setupInfiniteHorizontalLoop(viewport, cards.length, {
-        trackEl: track,
-        itemSelector: '.category-feature-card'
-      });
+      track.scrollLeft = 0;
     }
 
     if (!this._catResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -1033,6 +1023,15 @@ const Catalog = {
     const track = document.getElementById('category-carousel-track');
     if (!track || typeof track.scrollBy !== 'function') return;
     const step = 440;
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    if (direction > 0 && track.scrollLeft >= maxScroll - 8) {
+      track.scrollTo({ left: 0, behavior: 'smooth' });
+      return;
+    }
+    if (direction < 0 && track.scrollLeft <= 8) {
+      track.scrollTo({ left: maxScroll, behavior: 'smooth' });
+      return;
+    }
     track.scrollBy({ left: direction * step, behavior: 'smooth' });
   },
 
@@ -1117,9 +1116,7 @@ const Catalog = {
       </div>
     `);
 
-    track.innerHTML = productCards.length >= 2
-      ? [...productCards, ...productCards, ...productCards].join('')
-      : productCards.join('');
+    track.innerHTML = productCards.join('');
 
     let dragStartScrollLeft = 0;
     this.bindSwipeGesture(track, {
@@ -1132,10 +1129,6 @@ const Catalog = {
         track.scrollLeft = dragStartScrollLeft - dx;
       }
     });
-
-    if (productCards.length >= 2) {
-      this.setupInfiniteHorizontalLoop(track, productCards.length, { itemSelector: '.category-carousel-item' });
-    }
   },
 
   renderCategories() {

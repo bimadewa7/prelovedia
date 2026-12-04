@@ -28,7 +28,9 @@ const Admin = {
         App.api('api/banners.php?action=list')
       ]);
 
-      const kpi = ovRes.kpi;
+      const kpi = ovRes.kpi || {};
+      this._trendingMode = kpi.trending_stores_mode || 'random';
+      this._trendingLimit = parseInt(kpi.trending_stores_limit, 10) || 4;
       const vendors = venRes.vendors || [];
       const users = usrRes.users || [];
       const banners = banRes.banners || [];
@@ -749,7 +751,17 @@ const Admin = {
         vendor_id: vendorId,
         is_featured: !!isFeatured
       });
-      App.toast(res.message, 'success');
+      if (this._trendingMode !== 'manual') {
+        await App.api('api/admin.php?action=update_trending_stores_config', 'POST', {
+          trending_stores_mode: 'manual',
+          trending_stores_limit: this._trendingLimit || 4
+        });
+        this._trendingMode = 'manual';
+        App.toast('Kurasi disimpan & mode Toko Populer otomatis diaktifkan ke Pilihan Manual Admin.', 'success');
+      } else {
+        App.toast(res.message, 'success');
+      }
+      await this.loadDashboard();
     } catch (err) {
       App.toast(err.message, 'error');
       this.loadDashboard();
@@ -758,13 +770,25 @@ const Admin = {
 
   async updateVendorOrder(vendorId, orderVal) {
     try {
+      const parsedOrder = Math.max(0, parseInt(orderVal, 10) || 0);
       const res = await App.api('api/admin.php?action=update_vendor_trending', 'POST', {
         vendor_id: vendorId,
-        featured_order: parseInt(orderVal, 10) || 0
+        featured_order: parsedOrder
       });
-      App.toast(res.message, 'success');
+      if (this._trendingMode !== 'manual') {
+        await App.api('api/admin.php?action=update_trending_stores_config', 'POST', {
+          trending_stores_mode: 'manual',
+          trending_stores_limit: this._trendingLimit || 4
+        });
+        this._trendingMode = 'manual';
+        App.toast(`Urutan #${parsedOrder} disimpan & mode otomatis diaktifkan ke Pilihan Manual Admin.`, 'success');
+      } else {
+        App.toast(`Urutan toko diperbarui ke #${parsedOrder}.`, 'success');
+      }
+      await this.loadDashboard();
     } catch (err) {
       App.toast(err.message, 'error');
+      this.loadDashboard();
     }
   },
 

@@ -290,35 +290,41 @@
   }
 
   .shop-top-header .shop-brand-mark {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     padding: 0;
   }
 
   .shop-top-header .shop-brand-mark img {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
   }
 
   .shop-top-header .shop-header-omnibox {
     flex: 1 1 0;
     min-width: 0;
     max-width: none;
-    height: 42px;
+    height: 44px;
     padding: 0 5px 0 12px;
     gap: 6px;
   }
 
   .shop-top-header .shop-top-user-capsule {
-    width: 42px;
-    height: 42px;
-    padding: 3px;
+    width: 44px;
+    height: 44px;
+    padding: 2px;
     gap: 0;
   }
 
   .shop-top-header .shop-top-user-capsule .shop-rail-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .shop-top-header .shop-top-user-capsule .shop-rail-avatar {
     width: 36px;
     height: 36px;
+    font-size: 13px;
   }
 }
 
@@ -326,8 +332,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   text-decoration: none;
   flex-shrink: 0;
@@ -501,8 +507,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   box-sizing: border-box;
   background: #FFFFFF;
   border: 1px solid rgba(15, 23, 42, 0.06);
@@ -512,13 +518,14 @@
 }
 
 .shop-top-user-capsule .shop-rail-btn {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
 }
 
 .shop-top-user-capsule .shop-rail-avatar {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
 }
 
 /* Roll-down Profile Dropdown Menu */

@@ -215,11 +215,13 @@ const Catalog = {
               }
             }
             this._heroBannerPaused = true;
+            this.lockHeroAutoplayTemporarily(7000);
             const track = document.getElementById('curated-carousel-track');
             if (track) track.style.transition = 'none';
           },
           onMove: (dx) => {
             if (this.heroBanners.length <= 1) return;
+            this.lockHeroAutoplayTemporarily(7000);
             this.applyHeroTrackPosition(this._heroDomIndex, { dragOffset: dx * 0.65 });
           },
           onEnd: (dx) => {
@@ -232,12 +234,12 @@ const Catalog = {
             } else {
               this.applyHeroTrackPosition(this._heroDomIndex, { instant: false });
             }
+            this.lockHeroAutoplayTemporarily(7000);
           }
         });
       }
 
-      this._heroUserPaused = true;
-      this.stopHeroAutoplay();
+      this.startHeroAutoplay();
     } catch (e) {
       // Keep fallback
     }
@@ -455,8 +457,38 @@ const Catalog = {
     this.stepHeroBanner(-1);
   },
 
+  lockHeroAutoplayTemporarily(ms = 7000) {
+    this._heroManualLockUntil = Date.now() + ms;
+    this.stopHeroAutoplay();
+    if (this._heroLockTimer) {
+      clearTimeout(this._heroLockTimer);
+      this._heroLockTimer = null;
+    }
+    if (this._heroUserPaused) return;
+    this._heroLockTimer = setTimeout(() => {
+      this._heroLockTimer = null;
+      if (!this._heroUserPaused && !this._heroBannerPaused) {
+        this.startHeroAutoplay();
+      }
+    }, ms);
+  },
+
   startHeroAutoplay() {
     this.stopHeroAutoplay();
+    if (this._heroUserPaused) return;
+    if (this._heroManualLockUntil && Date.now() < this._heroManualLockUntil) return;
+    if (!this.heroBanners || this.heroBanners.length <= 1) return;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    this._heroCarouselTimer = setInterval(() => {
+      if (this._heroBannerPaused || this._heroUserPaused) return;
+      if (this._heroManualLockUntil && Date.now() < this._heroManualLockUntil) return;
+      if (window.App && App.activeView !== 'catalog') return;
+      if (document.hidden) return;
+      this.nextHeroBanner();
+    }, 5000);
   },
 
   stopHeroAutoplay() {
@@ -467,7 +499,7 @@ const Catalog = {
   },
 
   restartHeroAutoplay() {
-    this.stopHeroAutoplay();
+    this.lockHeroAutoplayTemporarily(7000);
   },
 
   async switchHeroBanner(bannerId) {

@@ -197,8 +197,19 @@ const Accounting = {
     this.handleQuickOrderFromUrl();
   },
 
-  handleQuickOrderFromUrl() {
+  async handleQuickOrderFromUrl() {
     const params = new URLSearchParams(window.location.search);
+    const refOrder = params.get('refOrder');
+    if (refOrder) {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+      this.journalSearchKeyword = refOrder;
+      this.loadJournals();
+      App.toast(`Menampilkan jurnal terkait pesanan #${refOrder}.`, 'info');
+      return;
+    }
+
     const quickOrder = params.get('quickOrder');
     if (!quickOrder) return;
 
@@ -208,6 +219,26 @@ const Accounting = {
 
     if (window.history && window.history.replaceState) {
       window.history.replaceState(null, '', window.location.pathname);
+    }
+
+    try {
+      const checkRes = await App.api(this.buildAccountingUrl('journal_entries'));
+      const entries = checkRes.entries || [];
+      this.journalsCache = entries;
+      const normRef = quickOrder.replace(/^#+/, '').trim().toUpperCase();
+      const existing = entries.find(e =>
+        (e.order_reference_number || '').replace(/^#+/, '').trim().toUpperCase() === normRef
+        && e.status === 'posted'
+        && !/^Pembalikan|^Pengakuan HPP/i.test(e.description || '')
+      );
+      if (existing) {
+        this.journalSearchKeyword = normRef;
+        this.loadJournals();
+        App.toast(`Pesanan #${normRef} sudah tercatat pada jurnal #${existing.entry_number}. Pencatatan ganda dicegah.`, 'warning');
+        return;
+      }
+    } catch (err) {
+      // Fallback: backend trigger will still block duplicates on submit
     }
 
     const cashId = this.findAccountId(['1101'], ['aset']);
@@ -958,7 +989,23 @@ const Accounting = {
     e.preventDefault();
     const entryDate = document.getElementById('jrn-date').value;
     const description = document.getElementById('jrn-desc').value.trim();
-    const orderRef = document.getElementById('jrn-ref-order').value.trim();
+    const rawOrderRef = document.getElementById('jrn-ref-order').value.trim();
+    const orderRef = rawOrderRef.replace(/^#+/, '').trim().toUpperCase();
+
+    if (orderRef && Array.isArray(this.journalsCache)) {
+      const isSpecialAdj = /^(Pembalikan|Pengakuan HPP)/i.test(description);
+      if (!isSpecialAdj) {
+        const dup = this.journalsCache.find(j =>
+          (j.order_reference_number || '').replace(/^#+/, '').trim().toUpperCase() === orderRef
+          && j.status === 'posted'
+          && !/^(Pembalikan|Pengakuan HPP)/i.test(j.description || '')
+        );
+        if (dup) {
+          App.toast(`Pesanan #${orderRef} sudah tercatat pada jurnal #${dup.entry_number}. Pencatatan ganda tidak diperbolehkan.`, 'error');
+          return;
+        }
+      }
+    }
 
     const lines = this.journalLinesDraft.map(l => ({
       account_id: parseInt(l.account_id),

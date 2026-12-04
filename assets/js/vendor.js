@@ -1368,8 +1368,12 @@ const Vendor = {
       }
 
       const netAmt = o.net_vendor_amount !== undefined ? o.net_vendor_amount : (parseFloat(o.total) - (parseFloat(o.commission_amount) || 0));
-      const canQuickJournal = (o.payment_status === 'diterima' || o.order_status === 'selesai');
+      const linkedJournals = Array.isArray(o.linked_journals) ? o.linked_journals : [];
+      const hasSaleJournal = Boolean(o.has_sale_journal);
+      const canQuickJournal = !hasSaleJournal && (o.payment_status === 'diterima' || o.order_status === 'selesai');
       const quickJournalHref = `erp.html?quickOrder=${encodeURIComponent(o.order_number)}&total=${encodeURIComponent(o.total)}&comm=${encodeURIComponent(o.commission_amount || 0)}&net=${encodeURIComponent(netAmt)}`;
+      const viewJournalHref = `erp.html?refOrder=${encodeURIComponent(o.order_number)}`;
+      const linkedBadgesHtml = linkedJournals.map(j => `<span class="badge badge-success" style="font-size:11px;">#${App.escapeHtml(j.entry_number)}</span>`).join(' ');
 
       body.innerHTML = `
         <div style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
@@ -1428,15 +1432,22 @@ const Vendor = {
           </div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--color-muted); background:#F8FAFC; padding:12px; border-radius:10px; border:1px solid var(--color-border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--color-muted); background:${hasSaleJournal ? '#ECFDF5' : '#F8FAFC'}; padding:12px; border-radius:10px; border:1px solid ${hasSaleJournal ? '#A7F3D0' : 'var(--color-border)'};">
           <div style="flex:1; min-width:200px;">
-            <strong style="color:var(--color-ink);">Integrasi Akuntansi UMKM (ME):</strong> ${canQuickJournal ? `Transaksi <code>#${App.escapeHtml(o.order_number)}</code> sudah terverifikasi dan siap dicatat otomatis ke Jurnal Umum.` : `Setelah pembayaran diterima, Anda dapat langsung mencatat pesanan <code>#${App.escapeHtml(o.order_number)}</code> ke Jurnal Umum.`}
+            <strong style="color:var(--color-ink);">Integrasi Akuntansi UMKM (ME):</strong>
+            ${hasSaleJournal
+              ? `Pesanan <code>#${App.escapeHtml(o.order_number)}</code> <strong>sudah tercatat di Jurnal Umum</strong> ${linkedBadgesHtml} (pencatatan ganda dikunci otomatis).`
+              : (canQuickJournal
+                ? `Transaksi <code>#${App.escapeHtml(o.order_number)}</code> sudah terverifikasi dan siap dicatat ke Jurnal Umum.`
+                : `Setelah pembayaran diterima, Anda dapat mencatat pesanan <code>#${App.escapeHtml(o.order_number)}</code> ke Jurnal Umum.`)}
           </div>
-          ${canQuickJournal ? `
+          ${hasSaleJournal ? `
+            <a href="${viewJournalHref}" class="btn btn-secondary btn-sm" style="flex-shrink:0; border-color:var(--color-success); color:var(--color-success);">Lihat di Jurnal ME &rarr;</a>
+          ` : (canQuickJournal ? `
             <a href="${quickJournalHref}" class="btn btn-primary btn-sm" style="flex-shrink:0;">Catat ke Jurnal ME &rarr;</a>
           ` : `
             <a href="erp.html" class="btn btn-secondary btn-sm" style="flex-shrink:0;">Buka Akuntansi ME</a>
-          `}
+          `)}
         </div>
       `;
 

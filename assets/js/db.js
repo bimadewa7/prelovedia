@@ -1435,6 +1435,13 @@ const DB = {
         const user = db.users.find(u => u.id === currentUser.id);
         if (!user) throw new Error('Pengguna tidak ditemukan.');
         if (data.name) user.name = data.name.trim();
+        if (data.email && data.email.trim().toLowerCase() !== String(user.email || '').toLowerCase()) {
+          const nextEmail = data.email.trim().toLowerCase();
+          if (db.users.some(u => u.id !== user.id && String(u.email || '').toLowerCase() === nextEmail)) {
+            throw new Error('Alamat email tersebut sudah digunakan oleh akun lain.');
+          }
+          user.email = nextEmail;
+        }
         if (data.phone !== undefined) user.phone = (data.phone || '').trim();
         if (data.city !== undefined) user.city = (data.city || '').trim();
         if (data.shipping_address !== undefined) user.shipping_address = (data.shipping_address || '').trim();

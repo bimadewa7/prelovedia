@@ -1405,8 +1405,26 @@ const App = {
         <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:12px;">Ubah Informasi Profil</div>
         <form onsubmit="App.updateProfile(event)">
           <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" for="edit-profile-name" style="font-size:12px;">Nama Lengkap</label>
+            <label class="form-label" for="edit-profile-name" style="font-size:12px;">Nama Lengkap *</label>
             <input type="text" id="edit-profile-name" class="form-control" value="${this.escapeHtml(u.name)}" required style="font-size:13px; padding:8px 14px;">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" for="edit-profile-email" style="font-size:12px;">Email *</label>
+            <input type="email" id="edit-profile-email" class="form-control" value="${this.escapeHtml(u.email || '')}" required placeholder="nama@gmail.com" style="font-size:13px; padding:8px 14px;">
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="edit-profile-phone" style="font-size:12px;">No. Handphone (Opsional)</label>
+              <input type="tel" id="edit-profile-phone" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" style="font-size:13px; padding:8px 14px;">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="edit-profile-city" style="font-size:12px;">Kota / Kabupaten ${isVendor ? '*' : '(Opsional)'}</label>
+              <input type="text" id="edit-profile-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" ${isVendor ? 'required' : ''} style="font-size:13px; padding:8px 14px;">
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" for="edit-profile-address" style="font-size:12px;">Alamat Pengiriman (Opsional)</label>
+            <textarea id="edit-profile-address" class="form-control" rows="2" placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kode Pos..." style="font-size:13px; padding:8px 14px;">${this.escapeHtml(u.shipping_address || '')}</textarea>
           </div>
           ${isVendor ? `
             <div class="form-group" style="margin-bottom:12px;">
@@ -1418,9 +1436,13 @@ const App = {
               <input type="text" id="edit-profile-wa" class="form-control" value="${this.escapeHtml(u.whatsapp_number || '')}" placeholder="628..." style="font-size:13px; padding:8px 14px;">
             </div>
           ` : ''}
-          <div class="form-group" style="margin-bottom:16px;">
+          <div class="form-group" style="margin-bottom:12px;">
             <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi (Kosongkan jika tidak diganti)</label>
             <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 6 karakter)" minlength="6" style="font-size:13px; padding:8px 14px;">
+          </div>
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="form-label" for="edit-profile-current-pwd" style="font-size:12px;">Kata Sandi Saat Ini (Wajib jika ganti Email atau Kata Sandi)</label>
+            <input type="password" id="edit-profile-current-pwd" class="form-control" placeholder="Masukkan kata sandi saat ini" style="font-size:13px; padding:8px 14px;">
           </div>
           <button type="submit" class="btn btn-primary btn-block btn-sm">Simpan Perubahan Profil</button>
         </form>
@@ -1514,15 +1536,38 @@ const App = {
   async updateProfile(e) {
     e.preventDefault();
     const nameInput = document.getElementById('edit-profile-name');
+    const emailInput = document.getElementById('edit-profile-email');
+    const phoneInput = document.getElementById('edit-profile-phone');
+    const cityInput = document.getElementById('edit-profile-city');
+    const addressInput = document.getElementById('edit-profile-address');
     const storeInput = document.getElementById('edit-profile-store');
     const waInput = document.getElementById('edit-profile-wa');
     const pwdInput = document.getElementById('edit-profile-pwd');
+    const curPwdInput = document.getElementById('edit-profile-current-pwd');
+
+    const newEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const currentEmail = (this.currentUser && this.currentUser.email) ? String(this.currentUser.email).trim().toLowerCase() : '';
+    const newPassword = pwdInput && pwdInput.value.trim() ? pwdInput.value.trim() : '';
+    const currentPassword = curPwdInput ? curPwdInput.value : '';
+
+    if ((newEmail && newEmail !== currentEmail) || newPassword) {
+      if (!currentPassword) {
+        this.toast('Masukkan kata sandi saat ini untuk mengubah email atau kata sandi.', 'warning');
+        if (curPwdInput) curPwdInput.focus();
+        return;
+      }
+    }
 
     const payload = {
       name: nameInput ? nameInput.value.trim() : '',
+      email: newEmail || undefined,
+      phone: phoneInput ? phoneInput.value.trim() : undefined,
+      city: cityInput ? cityInput.value.trim() : undefined,
+      shipping_address: addressInput ? addressInput.value.trim() : undefined,
       store_name: storeInput ? storeInput.value.trim() : undefined,
       whatsapp_number: waInput ? waInput.value.trim() : undefined,
-      password: pwdInput && pwdInput.value.trim() ? pwdInput.value.trim() : undefined
+      password: newPassword || undefined,
+      current_password: currentPassword || undefined
     };
 
     try {

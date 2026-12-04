@@ -148,8 +148,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
         </a>
 
-        <a href="#admin" class="shop-rail-btn" id="rail-btn-admin" onclick="App.navigate('admin'); return false;" style="display:none;" title="CMS Admin Platform" aria-label="CMS Admin Platform">
+        <a href="admin.html" class="shop-rail-btn" id="rail-btn-admin" style="display:none;" title="CMS Admin Platform" aria-label="CMS Admin Platform">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        </a>
+
+        <a href="admin-erp.html" class="shop-rail-btn" id="rail-btn-admin-erp" style="display:none;" title="Mini ERP Admin" aria-label="Mini ERP Admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
         </a>
       </div>
     </aside>
@@ -256,10 +260,16 @@
                 <span>ME (ERP)</span>
               </span>
             </a>
-            <a href="#admin" class="nav-mobile-link" id="drawer-btn-admin" data-drawer-view="admin" style="display:none;" onclick="App.navigate('admin'); App.closeMobileMenu(); return false;">
+            <a href="admin.html" class="nav-mobile-link" id="drawer-btn-admin" style="display:none;" onclick="App.closeMobileMenu();">
               <span class="nav-mobile-link-left">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                 <span>CMS Admin</span>
+              </span>
+            </a>
+            <a href="admin-erp.html" class="nav-mobile-link" id="drawer-btn-admin-erp" style="display:none;" onclick="App.closeMobileMenu();">
+              <span class="nav-mobile-link-left">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                <span>Mini ERP Admin</span>
               </span>
             </a>
           </div>
@@ -301,9 +311,13 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
           <span>Akuntansi</span>
         </a>
-        <a href="#admin" class="mobile-bottom-tab" id="bottom-btn-admin" data-bottom-view="admin" style="display:none;" onclick="App.navigate('admin'); return false;">
+        <a href="admin.html" class="mobile-bottom-tab" id="bottom-btn-admin" style="display:none;">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-          <span>Admin</span>
+          <span>CMS Admin</span>
+        </a>
+        <a href="admin-erp.html" class="mobile-bottom-tab" id="bottom-btn-admin-erp" style="display:none;">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span>ERP Admin</span>
         </a>
       </nav>
 
@@ -494,11 +508,6 @@
         <!-- Rendered dynamically by Catalog.renderDealsView() -->
       </div>
     </section>
-
-    <!-- ==========================================================
-         VIEW 8: Operational Platform Admin
-         ========================================================== -->
-    <section id="view-admin" class="view-container" style="display:none;"></section>
 
   </main>
 
@@ -711,7 +720,6 @@
   <script src="assets/js/app.js"></script>
   <script src="assets/js/catalog.js"></script>
   <script src="assets/js/order.js"></script>
-  <script src="assets/js/admin.js"></script>
 
   <script>
     // Initialize application when DOM is ready

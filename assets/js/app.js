@@ -16,6 +16,8 @@ const App = {
            pathname.includes('cms.html') ||
            pathname.includes('erp.html') ||
            pathname.includes('mini-erp.html') ||
+           pathname.includes('admin.html') ||
+           pathname.includes('admin-erp.html') ||
            pathname.includes('login.html') ||
            pathname.includes('register.html');
   },
@@ -138,6 +140,10 @@ const App = {
           if (window.Vendor) Vendor.init();
         } else if (pathname.includes('erp.html') || pathname.includes('mini-erp.html')) {
           if (window.Accounting) Accounting.init();
+        } else if (pathname.includes('admin.html')) {
+          if (window.Admin) Admin.init();
+        } else if (pathname.includes('admin-erp.html')) {
+          if (window.AdminAccounting) AdminAccounting.init();
         }
       } else if (this.activeView === 'checkout') {
         if (window.Order) Order.initCheckout();
@@ -402,7 +408,19 @@ const App = {
         }
         return;
       }
-      if (['catalog', 'checkout', 'orders', 'order_detail', 'favorites', 'admin', 'explore', 'deals', 'login'].includes(viewName)) {
+      if (viewName === 'admin') {
+        if (!pathname.includes('admin.html')) {
+          window.location.href = 'admin.html';
+        }
+        return;
+      }
+      if (viewName === 'admin_erp') {
+        if (!pathname.includes('admin-erp.html')) {
+          window.location.href = 'admin-erp.html';
+        }
+        return;
+      }
+      if (['catalog', 'checkout', 'orders', 'order_detail', 'favorites', 'explore', 'deals', 'login'].includes(viewName)) {
         window.location.href = `index.html#${viewName}`;
         return;
       }
@@ -415,6 +433,14 @@ const App = {
     }
     if (viewName === 'accounting') {
       window.location.href = 'erp.html';
+      return;
+    }
+    if (viewName === 'admin') {
+      window.location.href = 'admin.html';
+      return;
+    }
+    if (viewName === 'admin_erp') {
+      window.location.href = 'admin-erp.html';
       return;
     }
 
@@ -542,8 +568,6 @@ const App = {
           return (window.Order && params.orderId) ? Order.loadOrderDetail(params.orderId) : undefined;
         case 'favorites':
           return window.Catalog ? Catalog.loadFavorites() : undefined;
-        case 'admin':
-          return window.Admin ? Admin.init() : undefined;
       }
     };
 
@@ -974,23 +998,29 @@ const App = {
       const railVendor = document.getElementById('rail-btn-vendor');
       const railErp = document.getElementById('rail-btn-erp');
       const railAdmin = document.getElementById('rail-btn-admin');
+      const railAdminErp = document.getElementById('rail-btn-admin-erp');
       if (railVendor) railVendor.style.display = isVendor ? '' : 'none';
       if (railErp) railErp.style.display = isVendor ? '' : 'none';
       if (railAdmin) railAdmin.style.display = isAdmin ? '' : 'none';
+      if (railAdminErp) railAdminErp.style.display = isAdmin ? '' : 'none';
 
       const drawerVendor = document.getElementById('drawer-btn-vendor');
       const drawerErp = document.getElementById('drawer-btn-erp');
       const drawerAdmin = document.getElementById('drawer-btn-admin');
+      const drawerAdminErp = document.getElementById('drawer-btn-admin-erp');
       if (drawerVendor) drawerVendor.style.display = isVendor ? '' : 'none';
       if (drawerErp) drawerErp.style.display = isVendor ? '' : 'none';
       if (drawerAdmin) drawerAdmin.style.display = isAdmin ? '' : 'none';
+      if (drawerAdminErp) drawerAdminErp.style.display = isAdmin ? '' : 'none';
 
       const bottomVendor = document.getElementById('bottom-btn-vendor');
       const bottomErp = document.getElementById('bottom-btn-erp');
       const bottomAdmin = document.getElementById('bottom-btn-admin');
+      const bottomAdminErp = document.getElementById('bottom-btn-admin-erp');
       if (bottomVendor) bottomVendor.style.display = isVendor ? '' : 'none';
       if (bottomErp) bottomErp.style.display = isVendor ? '' : 'none';
       if (bottomAdmin) bottomAdmin.style.display = isAdmin ? '' : 'none';
+      if (bottomAdminErp) bottomAdminErp.style.display = isAdmin ? '' : 'none';
 
       if (authActionsMobile) {
         authActionsMobile.innerHTML = `
@@ -1010,7 +1040,7 @@ const App = {
         const el = document.querySelector(`#nav-mobile-menu-drawer [data-drawer-view="${v}"]`);
         if (el) el.style.display = '';
       });
-      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'bottom-btn-vendor', 'bottom-btn-erp', 'bottom-btn-admin'].forEach(id => {
+      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'rail-btn-admin-erp', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp', 'bottom-btn-vendor', 'bottom-btn-erp', 'bottom-btn-admin', 'bottom-btn-admin-erp'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
       });
@@ -1245,10 +1275,14 @@ const App = {
         ` : ''}
 
         ${isAdmin ? `
-          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('admin');">
+          <a href="admin.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
             <span>CMS Admin Platform &rarr;</span>
-          </button>
+          </a>
+          <a href="admin-erp.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            <span>Mini ERP Admin &rarr;</span>
+          </a>
           <div class="dropdown-menu-divider"></div>
         ` : (!isVendor ? `
           <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); App.navigate('orders');">

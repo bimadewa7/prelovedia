@@ -4702,3 +4702,120 @@
     display: none;
   }
 }
+
+/* ============================================================
+   Protective Dark Mode (Automatic via Device prefers-color-scheme)
+   No manual toggle; prevents broken auto-inversion on aggressive dark devices.
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: var(--fm-bg);
+    color: var(--fm-ink);
+  }
+
+  .shop-top-header.is-scrolled {
+    background: rgba(11, 17, 32, 0.9);
+    border-bottom-color: var(--fm-border);
+  }
+
+  .shop-brand-mark,
+  .shop-top-user-capsule,
+  .shop-header-omnibox,
+  .shop-left-rail,
+  .mobile-bottom-nav,
+  .nav-mobile-drawer,
+  .floating-bottom-omnibox,
+  .shop-profile-dropdown,
+  .modal-dialog,
+  .card,
+  .kpi-card,
+  .workbench-sidebar,
+  .workbench-topbar,
+  .checkout-mobile-jump-bar {
+    background: var(--fm-surface) !important;
+    border-color: var(--fm-border) !important;
+    color: var(--fm-ink);
+  }
+
+  .modal-footer,
+  .detail-sticky-actions,
+  .detail-condition-box,
+  .detail-variants-section,
+  .detail-store-card {
+    background: var(--fm-surface) !important;
+    border-color: var(--fm-border) !important;
+    color: var(--fm-ink);
+  }
+
+  .shop-header-omnibox input,
+  .floating-bottom-omnibox input,
+  .form-control,
+  .catalog-sort-select {
+    background-color: var(--fm-muted-surface);
+    border-color: var(--fm-border);
+    color: var(--fm-ink);
+  }
+
+  .shop-header-omnibox input {
+    background-color: transparent;
+  }
+
+  .shop-rail-btn {
+    color: var(--fm-muted);
+  }
+
+  .shop-rail-btn:hover,
+  .shop-rail-btn.active {
+    background: var(--fm-primary-soft);
+    color: var(--fm-primary-hover);
+  }
+
+  .category-carousel-track .product-image-wrap,
+  .product-image-wrap,
+  .gallery-main {
+    background-color: var(--fm-muted-surface);
+    border-color: var(--fm-border);
+  }
+
+  .category-carousel-track .product-name,
+  .category-carousel-track .product-price,
+  .product-name,
+  .product-price,
+  .section-headline,
+  .modal-title {
+    color: var(--fm-ink) !important;
+  }
+
+  .mini-preview-pill {
+    background: rgba(15, 23, 42, 0.9);
+    color: #F8FAFC;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+  }
+
+  .btn-secondary {
+    background-color: var(--fm-muted-surface);
+    border-color: var(--fm-border);
+    color: var(--fm-ink);
+  }
+
+  .btn-secondary:hover {
+    background-color: #273549;
+    border-color: var(--fm-border-strong);
+  }
+
+  .table th {
+    background-color: var(--fm-muted-surface);
+    color: var(--fm-muted);
+    border-color: var(--fm-border);
+  }
+
+  .table td {
+    border-color: var(--fm-line);
+    color: var(--fm-ink);
+  }
+
+  .shop-clean-footer {
+    background: #060A14;
+    border-top: 1px solid var(--fm-border);
+  }
+}

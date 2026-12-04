@@ -828,14 +828,6 @@ const Catalog = {
           </span>
         </div>
         <div class="categories-header-controls">
-          <div class="showcase-carousel-arrows" aria-label="Geser carousel kategori">
-            <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(-1);" title="Geser kategori ke kiri" aria-label="Geser kategori sebelumnya">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-            </button>
-            <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(1);" title="Geser kategori ke kanan" aria-label="Geser kategori berikutnya">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-            </button>
-          </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('explore');">Lihat Semua &rarr;</button>
         </div>
       </div>
@@ -2256,14 +2248,6 @@ const Catalog = {
         <div id="explore-stores-section" class="explore-stores-section">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
             <h2 class="section-headline" style="margin:0;">Toko Pilihan &rsaquo;</h2>
-            <div class="showcase-carousel-arrows" aria-label="Geser toko pilihan">
-              <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.scrollExploreStores(-1)" title="Toko sebelumnya" aria-label="Geser toko ke kiri">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-              </button>
-              <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.scrollExploreStores(1)" title="Toko berikutnya" aria-label="Geser toko ke kanan">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </button>
-            </div>
           </div>
           <div id="explore-stores-track" class="explore-stores-carousel">
             ${activeVendors.map(v => this.renderExploreStoreCardHtml(v, db, allProds)).join('')}

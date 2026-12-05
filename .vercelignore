@@ -1,7 +1,6 @@
 .env
 .env.*
 supabase/
-scripts/
 done/
 SKILLS_CODE/
 *.md

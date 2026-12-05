@@ -1808,12 +1808,12 @@ const App = {
             <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi (Kosongkan jika tidak diganti)</label>
             <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 6 karakter)" minlength="6" style="font-size:13px; padding:8px 14px;">
           </div>
-          <div style="margin-bottom:16px; padding:12px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px;">
+          <div style="margin-bottom:16px; padding:12px; background:var(--color-muted-surface, #F8FAFC); border:1px solid var(--color-border, #E2E8F0); border-radius:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
               <label class="form-label" for="edit-profile-otp" style="font-size:12px; margin:0;">Kode OTP Email (Wajib jika ganti Email / Kata Sandi)</label>
               <button type="button" id="btn-send-profile-otp" class="btn btn-secondary btn-sm" style="min-height:32px; font-size:12px; padding:4px 10px;" onclick="App.requestProfileOtp()">Kirim Kode OTP</button>
             </div>
-            <input type="text" id="edit-profile-otp" class="form-control" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode OTP" style="font-size:13px; padding:8px 14px; letter-spacing:2px; background:#FFFFFF;">
+            <input type="text" id="edit-profile-otp" class="form-control" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode OTP" style="font-size:13px; padding:8px 14px; letter-spacing:2px;">
             <div id="profile-otp-status" style="font-size:11.5px; color:var(--color-muted, #4B5563); margin-top:6px; line-height:1.4;">
               Jika mengubah email, OTP dikirim ke email baru. Jika hanya ganti kata sandi, OTP dikirim ke email saat ini.
             </div>
@@ -1831,10 +1831,10 @@ const App = {
           <p style="font-size:12px; color:var(--color-muted, #4B5563); line-height:1.5; margin:0 0 10px;">
             Simpan kode pemulihan 8 karakter ini sebagai cadangan darurat apabila suatu saat Anda lupa kata sandi.
           </p>
-          <div id="profile-recovery-result" style="display:none; padding:10px 12px; margin-bottom:10px; border-radius:10px; background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A;">
+          <div id="profile-recovery-result" style="display:none; padding:10px 12px; margin-bottom:10px; border-radius:10px; background:var(--color-primary-soft, #EFF6FF); border:1px solid var(--color-primary-line, #BFDBFE); color:var(--color-ink, #1E3A8A);">
             <div style="font-size:11.5px; font-weight:600;">Kode Pemulihan Baru (hanya tampil sekali):</div>
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
-              <code id="profile-recovery-code-text" style="font-size:16px; font-weight:800; letter-spacing:2px; color:#1E3A8A;"></code>
+              <code id="profile-recovery-code-text" style="font-size:16px; font-weight:800; letter-spacing:2px; color:var(--color-primary, #1E3A8A);"></code>
               <button type="button" class="btn btn-secondary btn-sm" style="min-height:36px;" onclick="App.copyTextValue(document.getElementById('profile-recovery-code-text')?.textContent || '', 'Kode Pemulihan disalin.')">Salin Kode</button>
             </div>
           </div>
@@ -1851,31 +1851,31 @@ const App = {
             <span>Buka Toko Preloved (Daftar Jadi Penjual)</span>
             <span class="badge badge-primary" style="font-size:10px;">1 Akun</span>
           </summary>
-          <form onsubmit="App.upgradeToVendor(event)" style="margin-top:12px; padding:14px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:12px;">
-            <p style="font-size:12px; color:#1E3A8A; line-height:1.5; margin:0 0 12px;">
+          <form onsubmit="App.upgradeToVendor(event)" style="margin-top:12px; padding:14px; background:var(--color-primary-soft, #EFF6FF); border:1px solid var(--color-primary-line, #BFDBFE); border-radius:12px;">
+            <p style="font-size:12px; color:var(--color-ink, #1E3A8A); line-height:1.5; margin:0 0 12px;">
               Aktifkan fitur toko di akun ini tanpa membuat akun baru. Anda tetap bisa berbelanja di toko lain (kecuali toko sendiri).
             </p>
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="upgrade-store-name" style="font-size:12px;">Nama Toko *</label>
-              <input type="text" id="upgrade-store-name" class="form-control" placeholder="Contoh: Lemari Kurasi Sinta" minlength="3" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+              <input type="text" id="upgrade-store-name" class="form-control" placeholder="Contoh: Lemari Kurasi Sinta" minlength="3" required style="font-size:13px; padding:8px 12px;">
             </div>
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="upgrade-store-wa" style="font-size:12px;">Nomor WhatsApp Toko *</label>
-              <input type="tel" id="upgrade-store-wa" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+              <input type="tel" id="upgrade-store-wa" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" required style="font-size:13px; padding:8px 12px;">
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="upgrade-store-province" style="font-size:12px;">Provinsi *</label>
-                <input type="text" id="upgrade-store-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+                <input type="text" id="upgrade-store-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" required style="font-size:13px; padding:8px 12px;">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="upgrade-store-city" style="font-size:12px;">Kota / Kabupaten *</label>
-                <input type="text" id="upgrade-store-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+                <input type="text" id="upgrade-store-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" required style="font-size:13px; padding:8px 12px;">
               </div>
             </div>
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label" for="upgrade-store-specialty" style="font-size:12px;">Spesialisasi / Kategori Toko (Opsional)</label>
-              <input type="text" id="upgrade-store-specialty" class="form-control" placeholder="Contoh: Fashion Vintage &amp; Tas" style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+              <input type="text" id="upgrade-store-specialty" class="form-control" placeholder="Contoh: Fashion Vintage &amp; Tas" style="font-size:13px; padding:8px 12px;">
             </div>
             <button type="submit" id="btn-submit-upgrade-vendor" class="btn btn-primary btn-block btn-sm">Buka Toko Sekarang &rarr;</button>
           </form>
@@ -1891,14 +1891,14 @@ const App = {
 
       ${u.role !== 'admin' ? `
         <details style="margin-top:16px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:14px;">
-          <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:#B91C1C; user-select:none;">Hapus / Nonaktifkan Akun</summary>
-          <form onsubmit="App.deleteOwnAccount(event)" style="margin-top:12px; padding:12px; background:#FEF2F2; border:1px solid #FECACA; border-radius:10px;">
-            <p style="font-size:12px; color:#7F1D1D; line-height:1.5; margin:0 0 10px;">
+          <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:var(--color-danger, #B91C1C); user-select:none;">Hapus / Nonaktifkan Akun</summary>
+          <form onsubmit="App.deleteOwnAccount(event)" style="margin-top:12px; padding:12px; background:var(--color-danger-bg, #FEF2F2); border:1px solid var(--color-border, #FECACA); border-radius:10px;">
+            <p style="font-size:12px; color:var(--color-ink, #7F1D1D); line-height:1.5; margin:0 0 10px;">
               Akun akan dinonaktifkan permanen dan sesi login diputus. Akun tidak dapat dihapus jika masih memiliki pesanan aktif yang belum selesai.
             </p>
             <div class="form-group" style="margin-bottom:10px;">
-              <label class="form-label" for="delete-account-pwd" style="font-size:12px; color:#7F1D1D;">Konfirmasi Kata Sandi *</label>
-              <input type="password" id="delete-account-pwd" class="form-control" placeholder="Masukkan kata sandi Anda" required style="font-size:13px; padding:8px 12px; background:#FFFFFF;">
+              <label class="form-label" for="delete-account-pwd" style="font-size:12px; color:var(--color-danger, #7F1D1D);">Konfirmasi Kata Sandi *</label>
+              <input type="password" id="delete-account-pwd" class="form-control" placeholder="Masukkan kata sandi Anda" required style="font-size:13px; padding:8px 12px;">
             </div>
             <button type="submit" class="btn btn-danger btn-block btn-sm">Nonaktifkan &amp; Hapus Akun Saya</button>
           </form>

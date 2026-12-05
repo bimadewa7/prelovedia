@@ -2619,7 +2619,7 @@
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: 700;
-  color: #0F172A;
+  color: var(--fm-ink, #0F172A);
   letter-spacing: -0.03em;
   margin: 0;
 }
@@ -4141,7 +4141,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #0F172A;
+  color: var(--fm-ink, #0F172A);
   font-weight: 500;
   font-size: 11px;
 }
@@ -4149,8 +4149,8 @@
 .product-rating-star svg {
   width: 11px;
   height: 11px;
-  color: #0F172A;
-  fill: var(--color-ink-black, #000000);
+  color: var(--fm-ink, #0F172A);
+  fill: var(--fm-ink, #000000);
   flex-shrink: 0;
 }
 
@@ -4857,10 +4857,10 @@
   letter-spacing: -0.01em;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 899px) {
   .wallet-fab-btn {
     right: 14px;
-    bottom: 76px;
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
     padding: 9px 13px;
     font-size: 12px;
     gap: 6px;
@@ -5104,12 +5104,10 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
-@media (max-width: 640px) {
-  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-art-title {
-    background: #1E293B;
-    border-color: #334155;
-    color: #F8FAFC !important;
-  }
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-art-title {
+  background: #1E293B;
+  border-color: #334155;
+  color: #F8FAFC !important;
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-brand-mark,

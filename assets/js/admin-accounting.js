@@ -179,6 +179,117 @@ const AdminAccounting = {
   },
 
   // 1. Jurnal Transaksi
+  handleJournalSearchInput(val) {
+    this.journalSearchKeyword = val;
+    clearTimeout(this._journalSearchTimer);
+    this._journalSearchTimer = setTimeout(() => {
+      if (Array.isArray(this.journalsCache)) {
+        this.renderJournalsPane();
+      } else {
+        this.loadJournals();
+      }
+    }, 180);
+  },
+
+  renderJournalsPane() {
+    const pane = document.getElementById('me-pane-journal');
+    if (!pane) return;
+    const entries = this.journalsCache || [];
+    const kw = (this.journalSearchKeyword || '').trim().toLowerCase();
+    const filtered = kw
+      ? entries.filter(e =>
+        (e.entry_number || '').toLowerCase().includes(kw) ||
+        (e.description || '').toLowerCase().includes(kw) ||
+        (e.order_reference_number || '').toLowerCase().includes(kw))
+      : entries;
+
+    const totalVal = filtered.reduce((s, e) => s + (parseFloat(e.total_amount) || 0), 0);
+    const activeEl = document.activeElement;
+    const restoreSearch = activeEl && activeEl.id === 'admin-acc-journal-search';
+    const selStart = restoreSearch ? activeEl.selectionStart : null;
+    const selEnd = restoreSearch ? activeEl.selectionEnd : null;
+
+    pane.innerHTML = `
+      <div class="workbench-page-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div>
+          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Jurnal Transaksi Platform</h2>
+          <div style="font-size:13px; color:var(--color-muted);">Pencatatan kas, komisi marketplace, modal, dan beban operasional platform.</div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="AdminAccounting.openNewJournalModal()">+ Catat Transaksi</button>
+      </div>
+
+      <div style="margin-bottom:16px;">${this.renderPeriodFilterBar()}</div>
+
+      <div class="metric-strip" style="margin-bottom:16px;">
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Total Bukti Jurnal</div>
+          <div class="metric-strip-value">${filtered.length} Entri</div>
+        </div>
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Total Mutasi Periode</div>
+          <div class="metric-strip-value">${App.formatRupiah(totalVal)}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <input type="text" id="admin-acc-journal-search" class="form-control" style="max-width:320px; font-size:13px;" placeholder="Cari nomor bukti atau keterangan..." value="${App.escapeHtml(this.journalSearchKeyword)}" oninput="AdminAccounting.handleJournalSearchInput(this.value);">
+        </div>
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          ${filtered.length === 0 ? `
+            <div style="padding:32px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada entri jurnal pada periode ini.</div>
+          ` : `
+            <table class="table" style="margin:0;">
+              <thead>
+                <tr>
+                  <th>Tanggal &amp; Bukti</th>
+                  <th>Keterangan</th>
+                  <th>Rincian Akun (Debit / Kredit)</th>
+                  <th class="number-cell">Nominal</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(j => `
+                  <tr>
+                    <td>
+                      <strong>${App.escapeHtml(j.entry_number)}</strong>
+                      <div style="font-size:11px; color:var(--color-muted);">${App.formatDate(j.entry_date)}</div>
+                    </td>
+                    <td>
+                      <div>${App.escapeHtml(j.description)}</div>
+                      ${j.order_reference_number ? `<span class="badge badge-secondary" style="font-size:10px;">Ref: ${App.escapeHtml(j.order_reference_number)}</span>` : ''}
+                    </td>
+                    <td>
+                      ${(j.lines || []).map(l => `
+                        <div style="font-size:12px; display:flex; justify-content:space-between; gap:12px;">
+                          <span>${App.escapeHtml(l.code)} - ${App.escapeHtml(l.account_name)}</span>
+                          <span style="font-family:monospace; color:${l.debit > 0 ? 'var(--color-ink)' : 'var(--color-muted)'};">
+                            ${l.debit > 0 ? 'D ' + App.formatRupiah(l.debit) : 'K ' + App.formatRupiah(l.credit)}
+                          </span>
+                        </div>
+                      `).join('')}
+                    </td>
+                    <td class="number-cell"><strong>${App.formatRupiah(j.total_amount)}</strong></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `}
+        </div>
+      </div>
+    `;
+
+    if (restoreSearch) {
+      const inp = document.getElementById('admin-acc-journal-search');
+      if (inp) {
+        inp.focus();
+        if (selStart !== null && selEnd !== null && typeof inp.setSelectionRange === 'function') {
+          inp.setSelectionRange(selStart, selEnd);
+        }
+      }
+    }
+  },
+
   async loadJournals() {
     const pane = document.getElementById('me-pane-journal');
     if (!pane) return;
@@ -186,87 +297,8 @@ const AdminAccounting = {
 
     try {
       const res = await App.api(this.buildApiUrl('journal_entries'));
-      const entries = res.entries || [];
-      this.journalsCache = entries;
-      const kw = (this.journalSearchKeyword || '').trim().toLowerCase();
-      const filtered = kw
-        ? entries.filter(e =>
-          (e.entry_number || '').toLowerCase().includes(kw) ||
-          (e.description || '').toLowerCase().includes(kw) ||
-          (e.order_reference_number || '').toLowerCase().includes(kw))
-        : entries;
-
-      const totalVal = filtered.reduce((s, e) => s + (parseFloat(e.total_amount) || 0), 0);
-
-      pane.innerHTML = `
-        <div class="workbench-page-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-          <div>
-            <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Jurnal Transaksi Platform</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Pencatatan kas, komisi marketplace, modal, dan beban operasional platform.</div>
-          </div>
-          <button type="button" class="btn btn-primary" onclick="AdminAccounting.openNewJournalModal()">+ Catat Transaksi</button>
-        </div>
-
-        <div style="margin-bottom:16px;">${this.renderPeriodFilterBar()}</div>
-
-        <div class="metric-strip" style="margin-bottom:16px;">
-          <div class="metric-strip-item">
-            <div class="metric-strip-label">Total Bukti Jurnal</div>
-            <div class="metric-strip-value">${filtered.length} Entri</div>
-          </div>
-          <div class="metric-strip-item">
-            <div class="metric-strip-label">Total Mutasi Periode</div>
-            <div class="metric-strip-value">${App.formatRupiah(totalVal)}</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <input type="text" class="form-control" style="max-width:320px; font-size:13px;" placeholder="Cari nomor bukti atau keterangan..." value="${App.escapeHtml(this.journalSearchKeyword)}" oninput="AdminAccounting.journalSearchKeyword=this.value; AdminAccounting.loadJournals();">
-          </div>
-          <div class="card-body" style="padding:0; overflow-x:auto;">
-            ${filtered.length === 0 ? `
-              <div style="padding:32px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada entri jurnal pada periode ini.</div>
-            ` : `
-              <table class="table" style="margin:0;">
-                <thead>
-                  <tr>
-                    <th>Tanggal &amp; Bukti</th>
-                    <th>Keterangan</th>
-                    <th>Rincian Akun (Debit / Kredit)</th>
-                    <th class="number-cell">Nominal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${filtered.map(j => `
-                    <tr>
-                      <td>
-                        <strong>${App.escapeHtml(j.entry_number)}</strong>
-                        <div style="font-size:11px; color:var(--color-muted);">${App.formatDate(j.entry_date)}</div>
-                      </td>
-                      <td>
-                        <div>${App.escapeHtml(j.description)}</div>
-                        ${j.order_reference_number ? `<span class="badge badge-secondary" style="font-size:10px;">Ref: ${App.escapeHtml(j.order_reference_number)}</span>` : ''}
-                      </td>
-                      <td>
-                        ${(j.lines || []).map(l => `
-                          <div style="font-size:12px; display:flex; justify-content:space-between; gap:12px;">
-                            <span>${App.escapeHtml(l.code)} - ${App.escapeHtml(l.account_name)}</span>
-                            <span style="font-family:monospace; color:${l.debit > 0 ? 'var(--color-ink)' : 'var(--color-muted)'};">
-                              ${l.debit > 0 ? 'D ' + App.formatRupiah(l.debit) : 'K ' + App.formatRupiah(l.credit)}
-                            </span>
-                          </div>
-                        `).join('')}
-                      </td>
-                      <td class="number-cell"><strong>${App.formatRupiah(j.total_amount)}</strong></td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            `}
-          </div>
-        </div>
-      `;
+      this.journalsCache = res.entries || [];
+      this.renderJournalsPane();
     } catch (err) {
       pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat jurnal: ${App.escapeHtml(err.message)}</div>`;
     }

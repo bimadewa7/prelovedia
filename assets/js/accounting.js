@@ -246,7 +246,7 @@ const Accounting = {
       // Fallback: backend trigger will still block duplicates on submit
     }
 
-    const cashId = this.findAccountId(['1101'], ['aset']);
+    const cashId = this.findAccountId(['1102'], ['aset']) || this.findAccountId(['1101'], ['aset']);
     const commExpenseId = this.findAccountId(['6101'], ['beban']);
     const revId = this.findAccountId(['4101'], ['pendapatan']);
 
@@ -618,7 +618,9 @@ const Accounting = {
 
       const emptyCapBanner = document.getElementById('journal-empty-capital-banner');
       if (emptyCapBanner) {
-        if (this.journalsCache.length === 0) {
+        const { startDate, endDate } = this.getPeriodRange();
+        const isFilteredPeriod = Boolean(startDate || endDate);
+        if (this.journalsCache.length === 0 && !isFilteredPeriod) {
           emptyCapBanner.style.display = 'flex';
           emptyCapBanner.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 16px; border-radius:12px; background:var(--color-warning-bg); border:1px solid rgba(245, 158, 11, 0.45); margin-bottom:var(--space-4);';
           emptyCapBanner.innerHTML = `
@@ -626,6 +628,14 @@ const Accounting = {
               <strong style="color:var(--color-warning);">Pembukuan Toko Masih Kosong:</strong> Catat <strong>Modal Kerja Awal</strong> (Kas / Modal Pemilik) agar posisi Neraca dan saldo Kas operasional toko Anda akurat sejak transaksi pertama.
             </div>
             <button type="button" class="btn btn-primary btn-sm" style="white-space:nowrap;" onclick="Accounting.openNewJournalModal(); Accounting.applyJournalPreset('capital');">+ Isi Modal Kerja Awal</button>
+          `;
+        } else if (this.journalsCache.length === 0 && isFilteredPeriod) {
+          emptyCapBanner.style.display = 'flex';
+          emptyCapBanner.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; border-radius:12px; background:var(--color-muted-surface, #F8FAFC); border:1px solid var(--color-border); margin-bottom:var(--space-4);';
+          emptyCapBanner.innerHTML = `
+            <div style="font-size:13px; color:var(--color-muted); line-height:1.5;">
+              Belum ada transaksi jurnal pada periode ini. Ubah filter ke <strong>Semua Periode</strong> jika ingin melihat seluruh riwayat pembukuan toko.
+            </div>
           `;
         } else {
           emptyCapBanner.style.display = 'none';
@@ -825,7 +835,7 @@ const Accounting = {
   },
 
   openNewJournalModal() {
-    const cashId = this.findAccountId(['1101'], ['aset']);
+    const cashId = this.findAccountId(['1102'], ['aset']) || this.findAccountId(['1101'], ['aset']);
     const revId = this.findAccountId(['4101'], ['pendapatan']);
 
     this.journalLinesDraft = [
@@ -1837,6 +1847,10 @@ const Accounting = {
     });
 
     const isStocks = this.inventorySubTab !== 'movements';
+    const activeEl = document.activeElement;
+    const restoreSearch = activeEl && activeEl.id === 'acc-inv-search';
+    const selStart = restoreSearch ? activeEl.selectionStart : null;
+    const selEnd = restoreSearch ? activeEl.selectionEnd : null;
 
     pane.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
@@ -1889,7 +1903,7 @@ const Accounting = {
               <option value="low" ${this.inventoryFilter === 'low' ? 'selected' : ''}>Menipis / Habis (&le; 1)</option>
             </select>
           ` : ''}
-          <input type="text" class="form-control toolbar-search-input" style="min-width:210px;" placeholder="Cari barang atau mutasi..." value="${App.escapeHtml(this.inventorySearch)}" oninput="Accounting.inventorySearch = this.value; Accounting.renderInventoryView();">
+          <input type="text" id="acc-inv-search" class="form-control toolbar-search-input" style="min-width:210px;" placeholder="Cari barang atau mutasi..." value="${App.escapeHtml(this.inventorySearch)}" oninput="Accounting.inventorySearch = this.value; Accounting.renderInventoryView();">
         </div>
       </div>
 
@@ -2017,6 +2031,16 @@ const Accounting = {
         </div>
       `}
     `;
+
+    if (restoreSearch) {
+      const inp = document.getElementById('acc-inv-search');
+      if (inp) {
+        inp.focus();
+        if (selStart !== null && selEnd !== null && typeof inp.setSelectionRange === 'function') {
+          inp.setSelectionRange(selStart, selEnd);
+        }
+      }
+    }
   },
 
   openErpStockModal(preselectPid = null) {

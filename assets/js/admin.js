@@ -246,7 +246,7 @@ const Admin = {
             <div class="kpi-value" style="font-size:20px; color:var(--color-forest);">${App.formatRupiah(kpi.total_gmv || 0)}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Komisi (${kpi.commission_rate || 5}%)</div>
+            <div class="kpi-label">Komisi (${kpi.commission_rate ?? 5}%)</div>
             <div class="kpi-value" style="font-size:20px; color:var(--color-clay);">${App.formatRupiah(kpi.total_commission || 0)}</div>
           </div>
         </div>
@@ -610,6 +610,11 @@ const Admin = {
     const filteredGmv = filtered.filter(o => o.order_status !== 'dibatalkan').reduce((s, o) => s + (parseFloat(o.total) || 0), 0);
     const filteredComm = filtered.filter(o => o.order_status !== 'dibatalkan' && o.payment_status === 'diterima').reduce((s, o) => s + (parseFloat(o.commission_amount) || 0), 0);
 
+    const activeEl = document.activeElement;
+    const restoreSearch = activeEl && activeEl.id === 'admin-order-search';
+    const selStart = restoreSearch ? activeEl.selectionStart : null;
+    const selEnd = restoreSearch ? activeEl.selectionEnd : null;
+
     pane.innerHTML = `
       <div style="margin-bottom:16px;">
         <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Cek Transaksi Marketplace</h2>
@@ -652,7 +657,7 @@ const Admin = {
             </div>
             <div>
               <label class="form-label" style="font-size:11px;">Cari Order / Pembeli</label>
-              <input type="text" class="form-control" style="font-size:12px;" placeholder="#ORD / nama..." value="${App.escapeHtml(this.orderFilterSearch)}" oninput="Admin.orderFilterSearch=this.value; Admin.renderOrdersTab();">
+              <input type="text" id="admin-order-search" class="form-control" style="font-size:12px;" placeholder="#ORD / nama..." value="${App.escapeHtml(this.orderFilterSearch)}" oninput="Admin.orderFilterSearch=this.value; Admin.renderOrdersTab();">
             </div>
             <div>
               <button type="button" class="btn btn-secondary btn-sm btn-block" onclick="Admin.resetOrderFilters()">Reset Filter</button>
@@ -735,6 +740,16 @@ const Admin = {
         </div>
       </div>
     `;
+
+    if (restoreSearch) {
+      const inp = document.getElementById('admin-order-search');
+      if (inp) {
+        inp.focus();
+        if (selStart !== null && selEnd !== null && typeof inp.setSelectionRange === 'function') {
+          inp.setSelectionRange(selStart, selEnd);
+        }
+      }
+    }
   },
 
   resetOrderFilters() {
@@ -956,6 +971,16 @@ const Admin = {
         </div>
       </div>
     `;
+
+    if (restoreSearch) {
+      const inp = document.getElementById('admin-order-search');
+      if (inp) {
+        inp.focus();
+        if (selStart !== null && selEnd !== null && typeof inp.setSelectionRange === 'function') {
+          inp.setSelectionRange(selStart, selEnd);
+        }
+      }
+    }
   },
 
   async saveEscrowSettings(e) {
@@ -985,8 +1010,14 @@ const Admin = {
   async processOrderPayment(orderId, decision) {
     let reason = '';
     if (decision === 'reject') {
-      reason = prompt('Masukkan alasan penolakan bukti transfer:') || '';
-      if (!reason.trim()) {
+      const inputReason = await App.prompt('Masukkan alasan penolakan bukti transfer:', {
+        title: 'Tolak Bukti Pembayaran',
+        placeholder: 'Contoh: Nominal transfer tidak sesuai atau bukti buram.',
+        confirmText: 'Tolak Bukti'
+      });
+      if (inputReason === null) return;
+      reason = String(inputReason || '').trim();
+      if (!reason) {
         App.toast('Alasan penolakan wajib diisi.', 'warning');
         return;
       }
@@ -1007,11 +1038,18 @@ const Admin = {
   },
 
   async confirmOrderRefund(orderId, orderNumber) {
-    const ref = prompt(`Masukkan referensi transfer refund untuk pesanan #${orderNumber || orderId} (opsional):`, '') || '';
+    const refInput = await App.prompt(`Masukkan referensi transfer refund untuk pesanan #${orderNumber || orderId} (opsional):`, {
+      title: 'Konfirmasi Refund Pembeli',
+      placeholder: 'Contoh: TRF-REF-12345 (boleh dikosongkan)',
+      confirmText: 'Konfirmasi Refund',
+      allowEmpty: true
+    });
+    if (refInput === null) return;
+    const ref = String(refInput || '').trim();
     try {
       const res = await App.api('api/escrow.php?action=admin_confirm_refund', 'POST', {
         order_id: orderId,
-        refund_reference: ref.trim(),
+        refund_reference: ref,
         refund_note: 'Refund disetujui & ditransfer oleh Admin Escrow'
       });
       if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal mengonfirmasi refund.');
@@ -1181,14 +1219,26 @@ const Admin = {
     let transferRef = '';
     let adminNote = '';
     if (decision === 'paid') {
-      transferRef = prompt('Masukkan nomor referensi transfer bank ke vendor (contoh: TRF-BCA-12345):') || '';
-      if (!transferRef.trim()) {
+      const refInput = await App.prompt('Masukkan nomor referensi transfer bank ke vendor (contoh: TRF-BCA-12345):', {
+        title: 'Konfirmasi Transfer Withdraw',
+        placeholder: 'Contoh: TRF-BCA-12345',
+        confirmText: 'Konfirmasi Transfer'
+      });
+      if (refInput === null) return;
+      transferRef = String(refInput || '').trim();
+      if (!transferRef) {
         App.toast('Referensi transfer wajib diisi saat menandai sudah ditransfer.', 'warning');
         return;
       }
     } else {
-      adminNote = prompt('Masukkan alasan penolakan withdraw:') || '';
-      if (!adminNote.trim()) {
+      const noteInput = await App.prompt('Masukkan alasan penolakan withdraw:', {
+        title: 'Tolak Pengajuan Withdraw',
+        placeholder: 'Contoh: Nomor rekening tidak sesuai nama pemilik toko.',
+        confirmText: 'Tolak Withdraw'
+      });
+      if (noteInput === null) return;
+      adminNote = String(noteInput || '').trim();
+      if (!adminNote) {
         App.toast('Alasan penolakan wajib diisi.', 'warning');
         return;
       }
@@ -1440,7 +1490,7 @@ const Admin = {
               </div>
               <button type="button" class="btn btn-primary btn-sm" onclick="Admin.showBannerForm()">+ Tambah Banner Baru</button>
             </div>
-            <div class="card-body" style="padding:0;">
+            <div class="card-body" style="padding:0; overflow-x:auto;">
               <table class="table" style="margin:0;">
                 <thead>
                   <tr>
@@ -1751,7 +1801,13 @@ const Admin = {
   },
 
   async setVendorStatus(vendorId, newStatus) {
-    if (!confirm(`Ubah status toko ini menjadi "${newStatus}"?`)) return;
+    const ok = await App.confirm(
+      `Ubah status toko ini menjadi "${newStatus}"?`,
+      'Ubah Status Toko',
+      'Ya, Ubah',
+      'Batal'
+    );
+    if (!ok) return;
 
     try {
       const res = await App.api('api/admin.php?action=update_vendor_status', 'POST', {
@@ -1768,11 +1824,22 @@ const Admin = {
   async setUserStatus(userId, newStatus, userName = '') {
     let reason = '';
     if (newStatus === 'suspended') {
-      const inputReason = prompt(`Masukkan alasan penangguhan (ban) untuk akun "${userName || 'Pengguna'}":`, 'Melanggar ketentuan layanan platform.');
+      const inputReason = await App.prompt(`Masukkan alasan penangguhan (ban) untuk akun "${userName || 'Pengguna'}":`, {
+        title: 'Tangguhkan Akun Pengguna',
+        placeholder: 'Alasan penangguhan...',
+        confirmText: 'Tangguhkan Akun',
+        defaultValue: 'Melanggar ketentuan layanan platform.'
+      });
       if (inputReason === null) return;
       reason = inputReason.trim() || 'Ditangguhkan oleh administrator.';
     } else {
-      if (!confirm(`Aktifkan kembali akun "${userName || 'Pengguna'}"?`)) return;
+      const ok = await App.confirm(
+        `Aktifkan kembali akun "${userName || 'Pengguna'}"?`,
+        'Aktifkan Akun',
+        'Ya, Aktifkan',
+        'Batal'
+      );
+      if (!ok) return;
     }
 
     try {
@@ -1790,9 +1857,14 @@ const Admin = {
 
   async resetUserPassword(userId, userName = '') {
     const suggested = 'Plv' + Math.floor(10000 + Math.random() * 90000);
-    const input = prompt(
+    const input = await App.prompt(
       `Masukkan kata sandi baru (minimal 6 karakter) untuk akun "${userName || 'Pengguna'}":`,
-      suggested
+      {
+        title: 'Reset Kata Sandi Pengguna',
+        placeholder: 'Minimal 6 karakter...',
+        confirmText: 'Reset Sandi',
+        defaultValue: suggested
+      }
     );
     if (input === null) return;
     const newPassword = input.trim();
@@ -1982,7 +2054,13 @@ const Admin = {
   },
 
   async deleteBanner(id) {
-    if (!confirm('Hapus banner promosi ini secara permanen?')) return;
+    const ok = await App.confirm(
+      'Hapus banner promosi ini secara permanen?',
+      'Hapus Banner Promosi',
+      'Hapus Permanen',
+      'Batal'
+    );
+    if (!ok) return;
     try {
       const res = await App.api('api/banners.php?action=delete', 'POST', { id });
       App.toast(res.message, 'success');

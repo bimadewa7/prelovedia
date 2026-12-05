@@ -270,18 +270,6 @@ const Catalog = {
       }
     }, true);
 
-    el.addEventListener('pointerdown', (e) => {
-      if (e.button && e.button !== 0) return;
-      if (mouseOnly && e.pointerType !== 'mouse') return;
-      if (ignoreSelector && e.target.closest && e.target.closest(ignoreSelector)) return;
-      active = true;
-      startX = e.clientX;
-      startY = e.clientY;
-      lastDx = 0;
-      isHorizontal = null;
-      if (onStart) onStart(e);
-    });
-
     const handleMove = (e) => {
       if (!active) return;
       const dx = e.clientX - startX;
@@ -291,6 +279,9 @@ const Catalog = {
         isHorizontal = Math.abs(dx) >= Math.abs(dy);
         if (!isHorizontal) {
           active = false;
+          window.removeEventListener('pointermove', handleMove);
+          window.removeEventListener('pointerup', handleUp);
+          window.removeEventListener('pointercancel', handleUp);
           if (onEnd) onEnd(0, true);
           return;
         }
@@ -306,6 +297,9 @@ const Catalog = {
     const handleUp = () => {
       if (!active) return;
       active = false;
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
       el.classList.remove('is-dragging');
       if (Math.abs(lastDx) > 8) {
         suppressNextClick = true;
@@ -314,9 +308,20 @@ const Catalog = {
       if (onEnd) onEnd(lastDx, false);
     };
 
-    window.addEventListener('pointermove', handleMove);
-    window.addEventListener('pointerup', handleUp);
-    window.addEventListener('pointercancel', handleUp);
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      if (mouseOnly && e.pointerType !== 'mouse') return;
+      if (ignoreSelector && e.target.closest && e.target.closest(ignoreSelector)) return;
+      active = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastDx = 0;
+      isHorizontal = null;
+      window.addEventListener('pointermove', handleMove);
+      window.addEventListener('pointerup', handleUp);
+      window.addEventListener('pointercancel', handleUp);
+      if (onStart) onStart(e);
+    });
   },
 
   getHeroTrackTransform(domIdx, dragOffset = 0) {

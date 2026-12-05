@@ -114,7 +114,7 @@ const Order = {
       const isStorePartiallySelected = st.items.some(entry => entry.item.selected);
 
       const itemsInStoreHtml = st.items.map(({ item, idx }) => `
-        <div style="display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--color-line, #F3F4F6);">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 0; border-bottom:1px solid var(--color-line, #F3F4F6);">
           <input type="checkbox" id="cart-item-check-${idx}" style="width:18px; height:18px; accent-color:var(--color-primary, #2563EB); cursor:pointer;" ${item.selected ? 'checked' : ''} onchange="Order.toggleItemSelect(${idx}, this.checked)">
           <label for="cart-item-check-${idx}" style="cursor:pointer; display:flex; align-items:center; gap:12px; flex:1; min-width:0; margin:0;">
             <img src="${App.escapeHtml(item.image_path)}" alt="${App.escapeHtml(item.name)}" style="width:60px; height:60px; border-radius:12px; object-fit:cover; border:1px solid var(--color-border, #E5E7EB); flex-shrink:0;">
@@ -551,7 +551,7 @@ const Order = {
                     Nomor Rekening: <strong style="font-size:16px; color:var(--color-ink);">${App.escapeHtml(pm.account_number || '-')}</strong> 
                     <span style="font-size:12px; color:var(--color-muted);">(a/n ${App.escapeHtml(pm.account_name)})</span>
                   </div>
-                  ${pm.instructions ? `<div style="font-size:12px; color:#525B56;">${App.escapeHtml(pm.instructions)}</div>` : ''}
+                  ${pm.instructions ? `<div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(pm.instructions)}</div>` : ''}
                   ${pm.qr_image_path ? `
                     <div style="margin-top:8px;">
                       <img src="${App.escapeHtml(pm.qr_image_path)}" alt="QRIS" style="max-width:180px; border-radius:6px; border:1px solid var(--color-border);">
@@ -793,7 +793,7 @@ const Order = {
                 Toko telah menyetujui pengembalian barang pesanan ini. Silakan hubungi penjual via WhatsApp resmi toko untuk konfirmasi alamat retur.
               </p>
               ${o.whatsapp_number ? `
-                <a href="https://wa.me/${App.escapeHtml(o.whatsapp_number)}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="background:#25D366; border-color:#25D366;">
+                <a href="https://wa.me/${App.escapeHtml(o.whatsapp_number)}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="background:#15803D; border-color:#15803D; color:#FFFFFF;">
                   Hubungi Penjual via WhatsApp ↗
                 </a>
               ` : ''}
@@ -952,7 +952,13 @@ const Order = {
   },
 
   async markCompleted(orderId) {
-    if (!confirm('Pastikan barang sudah Anda terima dengan baik. Tandai pesanan sebagai selesai?')) return;
+    const ok = await App.confirm(
+      'Pastikan barang sudah Anda terima dengan baik. Tandai pesanan sebagai selesai?',
+      'Konfirmasi Barang Diterima',
+      'Ya, Selesaikan',
+      'Batal'
+    );
+    if (!ok) return;
     try {
       const res = await App.api('api/orders.php?action=update_status', 'POST', {
         id: orderId,
@@ -1058,7 +1064,13 @@ const Order = {
   },
 
   async cancelOrder(orderId) {
-    if (!confirm('Apakah Anda yakin ingin membatalkan pesanan ini?')) return;
+    const ok = await App.confirm(
+      'Apakah Anda yakin ingin membatalkan pesanan ini?',
+      'Batalkan Pesanan',
+      'Ya, Batalkan',
+      'Kembali'
+    );
+    if (!ok) return;
     try {
       const res = await App.api('api/orders.php?action=update_status', 'POST', {
         id: orderId,

@@ -85,7 +85,7 @@
 
 .btn-accent {
   background-color: var(--color-accent, #FACC15);
-  color: var(--color-ink-brand, #1E3A8A);
+  color: #0F172A;
   border: 1px solid var(--color-accent, #FACC15);
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(250, 204, 21, 0.25);
@@ -94,7 +94,7 @@
 .btn-accent:hover {
   background-color: var(--color-accent-hover, #EAB308);
   border-color: var(--color-accent-hover, #EAB308);
-  color: var(--color-ink-brand, #1E3A8A);
+  color: #0F172A;
   box-shadow: 0 4px 12px rgba(234, 179, 8, 0.35);
   text-decoration: none;
 }
@@ -576,6 +576,35 @@ textarea.form-control {
   background-color: var(--color-warning);
 }
 
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .toast {
+  background-color: #1E293B;
+  color: #F8FAFC;
+  border: 1px solid #334155;
+  border-left: 4px solid var(--color-accent, #FACC15);
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.55);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .toast.toast-success {
+  background-color: #064E3B;
+  color: #ECFDF5;
+  border-color: #059669;
+  border-left-color: #34D399;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .toast.toast-error {
+  background-color: #450A0A;
+  color: #FEF2F2;
+  border-color: #B91C1C;
+  border-left-color: #F87171;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .toast.toast-warning {
+  background-color: #451A03;
+  color: #FEF3C7;
+  border-color: #B45309;
+  border-left-color: #FBBF24;
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;
@@ -670,6 +699,11 @@ textarea.form-control {
   mask-image: radial-gradient(ellipse 88% 88% at 50% 48%, #000 68%, transparent 100%);
 }
 
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .empty-state-mascot {
+  mix-blend-mode: normal;
+  border-radius: 12px;
+}
+
 /* -------------------------------------------------------------
    Canvas Image Cropper Interface
    ------------------------------------------------------------- */
@@ -679,7 +713,7 @@ textarea.form-control {
   max-width: 400px;
   height: 340px;
   margin: 0 auto var(--space-4);
-  background-color: var(--color-ink, #0B132B);
+  background-color: #0F172A;
   border-radius: var(--radius-md);
   overflow: hidden;
   display: flex;
@@ -773,6 +807,36 @@ textarea.form-control {
   color: #374151 !important;
   border: 1px solid #E5E7EB !important;
   font-weight: 600 !important;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-coa-aset {
+  background-color: rgba(37, 99, 235, 0.22) !important;
+  color: #93C5FD !important;
+  border-color: rgba(96, 165, 250, 0.35) !important;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-coa-liabilitas {
+  background-color: rgba(217, 119, 6, 0.22) !important;
+  color: #FDE68A !important;
+  border-color: rgba(251, 191, 36, 0.35) !important;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-coa-ekuitas {
+  background-color: rgba(124, 58, 237, 0.22) !important;
+  color: #DDD6FE !important;
+  border-color: rgba(167, 139, 250, 0.35) !important;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-coa-pendapatan {
+  background-color: rgba(5, 150, 105, 0.22) !important;
+  color: #A7F3D0 !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-coa-beban {
+  background-color: rgba(100, 116, 139, 0.25) !important;
+  color: #E2E8F0 !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
 }
 
 /* Guard against orphaned nav-notif-badge (P-11) */

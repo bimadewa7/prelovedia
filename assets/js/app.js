@@ -907,7 +907,7 @@ const App = {
 
         // Tab focus trap loop
         if (e.key === 'Tab') {
-          const elements = Array.from(currentModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+          const elements = Array.from(currentModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(el => el.offsetParent !== null);
           if (elements.length === 0) return;
           const first = elements[0];
           const last = elements[elements.length - 1];
@@ -945,6 +945,12 @@ const App = {
         this._previousActiveElement.focus();
         this._previousActiveElement = null;
       }
+    }
+
+    if (this._modalOnCloseMap && typeof this._modalOnCloseMap[modalId] === 'function') {
+      const cb = this._modalOnCloseMap[modalId];
+      delete this._modalOnCloseMap[modalId];
+      cb();
     }
   },
 
@@ -988,14 +994,22 @@ const App = {
       if (okBtn) okBtn.textContent = confirmText;
       if (cancelBtn) cancelBtn.textContent = cancelText;
 
-      const cleanup = (result) => {
+      this._modalOnCloseMap = this._modalOnCloseMap || {};
+      let settled = false;
+      const cleanup = (result, fromCloseModal = false) => {
+        if (settled) return;
+        settled = true;
         okBtn.onclick = null;
         cancelBtn.onclick = null;
         closeBtn.onclick = null;
-        this.closeModal('modal-app-confirm');
+        delete this._modalOnCloseMap['modal-app-confirm'];
+        if (!fromCloseModal) {
+          this.closeModal('modal-app-confirm');
+        }
         resolve(result);
       };
 
+      this._modalOnCloseMap['modal-app-confirm'] = () => cleanup(false, true);
       okBtn.onclick = () => cleanup(true);
       cancelBtn.onclick = () => cleanup(false);
       closeBtn.onclick = () => cleanup(false);
@@ -1004,7 +1018,7 @@ const App = {
     });
   },
 
-  prompt(message, { title = 'Masukkan Keterangan', placeholder = 'Tulis keterangan...', confirmText = 'Simpan', cancelText = 'Batal', defaultValue = '' } = {}) {
+  prompt(message, { title = 'Masukkan Keterangan', placeholder = 'Tulis keterangan...', confirmText = 'Simpan', cancelText = 'Batal', defaultValue = '', allowEmpty = false } = {}) {
     return new Promise((resolve) => {
       let promptModal = document.getElementById('modal-app-prompt');
       if (!promptModal) {
@@ -1048,22 +1062,31 @@ const App = {
       if (inputEl) {
         inputEl.placeholder = placeholder;
         inputEl.value = defaultValue;
+        inputEl.required = !allowEmpty;
       }
       if (okBtn) okBtn.textContent = confirmText;
       if (cancelBtn) cancelBtn.textContent = cancelText;
 
-      const cleanup = (result) => {
+      this._modalOnCloseMap = this._modalOnCloseMap || {};
+      let settled = false;
+      const cleanup = (result, fromCloseModal = false) => {
+        if (settled) return;
+        settled = true;
         if (formEl) formEl.onsubmit = null;
         cancelBtn.onclick = null;
         closeBtn.onclick = null;
-        this.closeModal('modal-app-prompt');
+        delete this._modalOnCloseMap['modal-app-prompt'];
+        if (!fromCloseModal) {
+          this.closeModal('modal-app-prompt');
+        }
         resolve(result);
       };
 
+      this._modalOnCloseMap['modal-app-prompt'] = () => cleanup(null, true);
       formEl.onsubmit = (e) => {
         e.preventDefault();
         const val = (inputEl.value || '').trim();
-        if (!val) return;
+        if (!allowEmpty && !val) return;
         cleanup(val);
       };
       cancelBtn.onclick = () => cleanup(null);
@@ -2146,7 +2169,13 @@ const App = {
       this.toast('Masukkan kata sandi untuk konfirmasi penghapusan akun.', 'warning');
       return;
     }
-    if (!confirm('Yakin ingin menghapus akun Anda secara permanen? Tindakan ini tidak dapat dibatalkan.')) {
+    const ok = await this.confirm(
+      'Yakin ingin menghapus akun Anda secara permanen? Tindakan ini tidak dapat dibatalkan.',
+      'Hapus Akun Permanen',
+      'Hapus Akun',
+      'Batal'
+    );
+    if (!ok) {
       return;
     }
 

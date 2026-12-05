@@ -88,6 +88,15 @@
       background: #E5E7EB;
     }
 
+    .legal-back-link.legal-back-primary {
+      background: #EFF6FF;
+      color: #1D4ED8;
+    }
+
+    .legal-back-link.legal-back-primary:hover {
+      background: #DBEAFE;
+    }
+
     .legal-main {
       max-width: 960px;
       width: 100%;
@@ -254,6 +263,11 @@
       color: var(--fm-ink, #F8FAFC);
     }
 
+    html[data-theme="dark"] .legal-back-link.legal-back-primary {
+      background: rgba(59, 130, 246, 0.22);
+      color: #93C5FD;
+    }
+
     html[data-theme="dark"] .legal-nav-pill:hover,
     html[data-theme="dark"] .legal-nav-pill.active {
       background: rgba(59, 130, 246, 0.2);
@@ -293,7 +307,7 @@
       </a>
       <div style="display:flex; align-items:center; gap:10px;">
         <a href="login.html" class="legal-back-link">Masuk</a>
-        <a href="index.html#catalog" class="legal-back-link" style="background:#EFF6FF; color:#1D4ED8;">Kembali ke Beranda</a>
+        <a href="index.html#catalog" class="legal-back-link legal-back-primary">Kembali ke Beranda</a>
       </div>
     </div>
   </header>

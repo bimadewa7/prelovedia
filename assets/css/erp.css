@@ -119,12 +119,12 @@
 
 .workbench-brand-badge.cms {
   background: var(--color-accent, #FACC15);
-  color: var(--color-ink-brand, #1E3A8A);
+  color: #0F172A;
 }
 
 .workbench-brand-badge.erp {
   background: #FFFFFF;
-  color: var(--color-ink-brand, #1E3A8A);
+  color: #1E3A8A;
 }
 
 /* Sidebar Navigation Items */
@@ -220,7 +220,7 @@
   padding: 2px 7px;
   border-radius: var(--radius-pill);
   background: var(--color-accent, #FACC15);
-  color: var(--color-ink-brand, #1E3A8A);
+  color: #0F172A;
   margin-left: auto;
 }
 
@@ -1619,7 +1619,8 @@
     min-height: 30px;
   }
 
-  .metric-strip-val {
+  .metric-strip-val,
+  .metric-strip-value {
     font-size: 16.5px;
   }
 

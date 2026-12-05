@@ -1156,7 +1156,7 @@ const Vendor = {
                   </td>
                   <td class="number-cell">
                     <div style="font-weight:700; color:var(--color-ink);">${App.formatRupiah(o.total)}</div>
-                    <div style="font-size:11px; color:var(--color-clay); margin-top:2px;" title="Komisi platform 5%">Komisi: -${App.formatRupiah(o.commission_amount)}</div>
+                    <div style="font-size:11px; color:var(--color-clay); margin-top:2px;" title="Komisi platform">Komisi: -${App.formatRupiah(o.commission_amount)}</div>
                   </td>
                   <td class="number-cell" style="color:var(--color-forest); font-weight:700;">${App.formatRupiah(o.total - o.commission_amount)}</td>
                   <td style="text-align:center;">${getStatusBadge(o)}</td>
@@ -1381,7 +1381,7 @@ const Vendor = {
       const netAmt = o.net_vendor_amount !== undefined ? o.net_vendor_amount : (parseFloat(o.total) - (parseFloat(o.commission_amount) || 0));
       const linkedJournals = Array.isArray(o.linked_journals) ? o.linked_journals : [];
       const hasSaleJournal = Boolean(o.has_sale_journal);
-      const canQuickJournal = !hasSaleJournal && (o.payment_status === 'diterima' || o.order_status === 'selesai');
+      const canQuickJournal = !hasSaleJournal && o.order_status === 'selesai';
       const quickJournalHref = `erp.html?quickOrder=${encodeURIComponent(o.order_number)}&total=${encodeURIComponent(o.total)}&comm=${encodeURIComponent(o.commission_amount || 0)}&net=${encodeURIComponent(netAmt)}`;
       const viewJournalHref = `erp.html?refOrder=${encodeURIComponent(o.order_number)}`;
       const linkedBadgesHtml = linkedJournals.map(j => `<span class="badge badge-success" style="font-size:11px;">#${App.escapeHtml(j.entry_number)}</span>`).join(' ');
@@ -1434,16 +1434,16 @@ const Vendor = {
             <span>${App.formatRupiah(o.total)}</span>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--color-clay); margin-top:4px;">
-            <span>Potongan Komisi Platform (5%)</span>
+            <span>Potongan Komisi Platform${o.commission_rate_snapshot !== undefined ? ` (${o.commission_rate_snapshot}%)` : ''}</span>
             <span>- ${App.formatRupiah(o.commission_amount)}</span>
           </div>
-          <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:700; color:var(--color-forest); border-top:1px solid #CBD5E1; padding-top:6px; margin-top:6px;">
+          <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:700; color:var(--color-forest); border-top:1px solid var(--color-border); padding-top:6px; margin-top:6px;">
             <span>Pendapatan Bersih Toko</span>
             <span>${App.formatRupiah(netAmt)}</span>
           </div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--color-muted); background:${hasSaleJournal ? '#ECFDF5' : '#F8FAFC'}; padding:12px; border-radius:10px; border:1px solid ${hasSaleJournal ? '#A7F3D0' : 'var(--color-border)'};">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--color-muted); background:${hasSaleJournal ? 'var(--color-success-bg, #ECFDF5)' : 'var(--color-muted-surface, #F8FAFC)'}; padding:12px; border-radius:10px; border:1px solid var(--color-border);">
           <div style="flex:1; min-width:200px;">
             <strong style="color:var(--color-ink);">Integrasi Akuntansi UMKM (ME):</strong>
             ${hasSaleJournal
@@ -1658,6 +1658,10 @@ const Vendor = {
     });
 
     const isStocks = this.inventorySubTab !== 'movements';
+    const activeEl = document.activeElement;
+    const restoreSearch = activeEl && activeEl.id === 'vendor-inv-search';
+    const selStart = restoreSearch ? activeEl.selectionStart : null;
+    const selEnd = restoreSearch ? activeEl.selectionEnd : null;
 
     pane.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
@@ -1710,7 +1714,7 @@ const Vendor = {
               <option value="low" ${this.inventoryFilter === 'low' ? 'selected' : ''}>Menipis / Habis (&le; 1)</option>
             </select>
           ` : ''}
-          <input type="text" class="form-control toolbar-search-input" style="min-width:210px;" placeholder="Cari produk atau alasan..." value="${App.escapeHtml(this.inventorySearch)}" oninput="Vendor.inventorySearch = this.value; Vendor.renderInventoryView();">
+          <input type="text" id="vendor-inv-search" class="form-control toolbar-search-input" style="min-width:210px;" placeholder="Cari produk atau alasan..." value="${App.escapeHtml(this.inventorySearch)}" oninput="Vendor.inventorySearch = this.value; Vendor.renderInventoryView();">
         </div>
       </div>
 
@@ -1846,6 +1850,16 @@ const Vendor = {
         </div>
       `}
     `;
+
+    if (restoreSearch) {
+      const inp = document.getElementById('vendor-inv-search');
+      if (inp) {
+        inp.focus();
+        if (selStart !== null && selEnd !== null && typeof inp.setSelectionRange === 'function') {
+          inp.setSelectionRange(selStart, selEnd);
+        }
+      }
+    }
   },
 
   openStockAdjustmentModal(preselectPid = null) {

@@ -163,10 +163,62 @@
     return 'png';
   }
 
+  const PRIVATE_MEDIA_BUCKETS = new Set(['payment-proofs', 'vendor-qris']);
+  const PRIVATE_MEDIA_URL_RE = /\/storage\/v1\/object\/(?:authenticated|public)\/(?:payment-proofs|vendor-qris)\/[^?#]+/i;
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Gagal membaca data gambar.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function callPrivateMediaFn(body) {
+    const env = getEnv();
+    const token = getToken();
+    const baseUrl = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const anonKey = String(env.SUPABASE_ANON_KEY || '');
+    if (!baseUrl || !anonKey || !token) {
+      throw new Error('Sesi autentikasi atau konfigurasi Supabase tidak tersedia.');
+    }
+
+    const res = await fetch(`${baseUrl}/functions/v1/private-media`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        'x-session-token': token
+      },
+      body: JSON.stringify(body)
+    });
+
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || json.success === false) {
+      throw new Error((json && json.message) || `Permintaan media privat gagal (${res.status}).`);
+    }
+    return json;
+  }
+
   async function uploadMedia(bucket, fileOrDataUrl, prefix = 'img') {
     if (!fileOrDataUrl) return null;
     if (typeof fileOrDataUrl === 'string' && !fileOrDataUrl.startsWith('data:')) {
       return fileOrDataUrl;
+    }
+
+    if (PRIVATE_MEDIA_BUCKETS.has(bucket)) {
+      const dataUrl = typeof fileOrDataUrl === 'string'
+        ? fileOrDataUrl
+        : await blobToDataUrl(fileOrDataUrl);
+      const res = await callPrivateMediaFn({
+        action: 'upload',
+        bucket,
+        dataUrl,
+        prefix
+      });
+      return res.authenticatedUrl || res.signedUrl;
     }
 
     const client = getClient();
@@ -205,6 +257,61 @@
     }
   }
 
+  async function hydratePrivateMedia(data) {
+    if (!data || typeof data !== 'object' || !getToken()) return data;
+    const urls = new Set();
+
+    const collect = (node) => {
+      if (!node) return;
+      if (Array.isArray(node)) {
+        for (const item of node) collect(item);
+        return;
+      }
+      if (typeof node === 'object') {
+        for (const k of Object.keys(node)) {
+          const v = node[k];
+          if (typeof v === 'string' && PRIVATE_MEDIA_URL_RE.test(v)) {
+            urls.add(v);
+          } else if (v && typeof v === 'object') {
+            collect(v);
+          }
+        }
+      }
+    };
+
+    collect(data);
+    if (urls.size === 0) return data;
+
+    try {
+      const res = await callPrivateMediaFn({
+        action: 'sign_batch',
+        urls: Array.from(urls)
+      });
+      const signedMap = (res && res.signedMap) ? res.signedMap : {};
+      const replace = (node) => {
+        if (!node) return;
+        if (Array.isArray(node)) {
+          for (const item of node) replace(item);
+          return;
+        }
+        if (typeof node === 'object') {
+          for (const k of Object.keys(node)) {
+            const v = node[k];
+            if (typeof v === 'string' && signedMap[v]) {
+              node[k] = signedMap[v];
+            } else if (v && typeof v === 'object') {
+              replace(v);
+            }
+          }
+        }
+      };
+      replace(data);
+    } catch (e) {
+      console.warn('[SupabaseBridge] Gagal menandatangani media privat:', e);
+    }
+    return data;
+  }
+
   global.SupabaseBridge = {
     isConfigured,
     getClient,
@@ -212,6 +319,7 @@
     setToken,
     clearToken,
     rpc,
-    uploadMedia
+    uploadMedia,
+    hydratePrivateMedia
   };
 })(window);

@@ -139,12 +139,16 @@
 
     // 5. Orders, Payments & Reviews
     if (urlPath.includes('orders.php')) {
-      return await bridge.rpc('rpc_orders_action', {
+      const res = await bridge.rpc('rpc_orders_action', {
         p_action: `orders:${action}`,
         p_token: token,
         p_params: paramsObj,
         p_payload: payload
       });
+      if (action === 'detail') {
+        await bridge.hydratePrivateMedia(res);
+      }
+      return res;
     }
 
     if (urlPath.includes('payments.php')) {
@@ -187,12 +191,13 @@
         const uploadedCover = await bridge.uploadMedia('cms-banners', payload.cover_image_url, 'store-banner');
         payload.cover_image_url = uploadedCover || payload.cover_image_url;
       }
-      return await bridge.rpc('rpc_vendor_inventory_action', {
+      const res = await bridge.rpc('rpc_vendor_inventory_action', {
         p_action: `vendor:${action}`,
         p_token: token,
         p_params: paramsObj,
         p_payload: payload
       });
+      return await bridge.hydratePrivateMedia(res);
     }
 
     if (urlPath.includes('inventory.php')) {
@@ -233,11 +238,12 @@
         const uploadedWdProof = await bridge.uploadMedia('payment-proofs', payload.transfer_proof_url, 'withdraw-proof');
         payload.transfer_proof_url = uploadedWdProof || payload.transfer_proof_url;
       }
-      return await bridge.rpc('rpc_escrow_action', {
+      const res = await bridge.rpc('rpc_escrow_action', {
         p_action: action,
         p_token: token,
         p_payload: Object.keys(payload).length > 0 ? payload : paramsObj
       });
+      return await bridge.hydratePrivateMedia(res);
     }
 
     // 9. Admin Operations

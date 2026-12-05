@@ -56,6 +56,16 @@ const App = {
   // API Fetch Wrapper (Supports LocalStorage DB & Live Fetch)
   // -------------------------------------------------------------
   async api(endpoint, method = 'GET', data = null) {
+    const endpointStr = String(endpoint || '');
+    const isAuthEndpoint = endpointStr.includes('auth.php');
+    if (!this._inactivityLoggingOut && this.currentUser && !isAuthEndpoint) {
+      if (this.isSessionTimedOutByInactivity()) {
+        await this.handleInactivityTimeout();
+        throw new Error('Sesi Anda telah berakhir karena tidak ada aktivitas selama 10 menit.');
+      }
+      this.touchActivity(false);
+    }
+
     const useSupabase = Boolean(window.SupabaseAPI && typeof window.SupabaseAPI.isEnabled === 'function' && window.SupabaseAPI.isEnabled());
     const useMockDb = Boolean(window.DB && typeof window.DB.handleRequest === 'function');
 
@@ -232,8 +242,20 @@ const App = {
       localStorage.removeItem(this.INACTIVITY_STORAGE_KEY);
     } catch (e) {}
 
+    const prevToken = (window.SupabaseBridge && typeof window.SupabaseBridge.getToken === 'function')
+      ? window.SupabaseBridge.getToken()
+      : null;
+
+    if (window.SupabaseBridge && typeof window.SupabaseBridge.clearToken === 'function') {
+      window.SupabaseBridge.clearToken();
+    }
+
     try {
-      await this.api('api/auth.php?action=logout');
+      if (prevToken) {
+        await this.api('api/auth.php?action=logout', 'POST', { token: prevToken });
+      } else {
+        await this.api('api/auth.php?action=logout');
+      }
     } catch (err) {
       // Tetap lanjutkan pembersihan sesi lokal meski request logout gagal
     }
@@ -319,7 +341,7 @@ const App = {
         if (this.currentUser && this.isSessionTimedOutByInactivity()) {
           this.handleInactivityTimeout();
         }
-      }, 15000);
+      }, 5000);
     }
   },
 
@@ -347,18 +369,24 @@ const App = {
       this.touchActivity(false);
     };
 
-    ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach(evt => {
+    ['pointerdown', 'click', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
       window.addEventListener(evt, onActivity, { passive: true });
     });
 
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.currentUser && this.isSessionTimedOutByInactivity()) {
+    const checkExpiryNow = () => {
+      if (this.currentUser && this.isSessionTimedOutByInactivity()) {
         this.handleInactivityTimeout();
       }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkExpiryNow();
     });
+    window.addEventListener('focus', checkExpiryNow);
+    window.addEventListener('pageshow', checkExpiryNow);
 
     window.addEventListener('storage', (e) => {
-      if (e.key === this.INACTIVITY_STORAGE_KEY && !e.newValue && this.currentUser && !this._inactivityLoggingOut) {
+      if ((e.key === this.INACTIVITY_STORAGE_KEY || e.key === 'prelovedia_session_token') && !e.newValue && this.currentUser && !this._inactivityLoggingOut) {
         this.handleInactivityTimeout();
       } else if (e.key === this.INACTIVITY_STORAGE_KEY && e.newValue && this.currentUser) {
         this.scheduleInactivityTimer();

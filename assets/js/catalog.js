@@ -908,19 +908,20 @@ const Catalog = {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 639;
     const cardW = (cardEls[0] && cardEls[0].offsetWidth) ? cardEls[0].offsetWidth : (isMobile ? 185 : 216);
 
-    const step1 = isMobile
+    const pos2 = isMobile
+      ? Math.round(Math.max(132, Math.min(176, Math.round(vw * 0.44))) * 1.75)
+      : Math.max(240, Math.round(Math.min(cardW * 1.92, (vw - cardW * 0.84) / 2 - 14)));
+    const pos1 = isMobile
       ? Math.max(132, Math.min(176, Math.round(vw * 0.44)))
-      : Math.round(Math.min(cardW * 0.96, vw * 0.21));
-    const step2 = isMobile
-      ? Math.round(step1 * 1.75)
-      : Math.round(Math.min(step1 * 1.88, (vw - cardW * 0.86) / 2));
-    const step3 = isMobile
-      ? Math.round(step1 * 2.1)
-      : Math.round(step2 + cardW * 0.65);
+      : Math.round(pos2 * 0.525);
+    const pos3 = isMobile
+      ? Math.round(pos1 * 2.1)
+      : Math.round(pos2 + cardW * 0.65);
     const half = Math.floor(total / 2);
 
     cardEls.forEach((card, idx) => {
       const delta = ((idx - centerIdx + total + half) % total) - half;
+      const sign = delta >= 0 ? 1 : -1;
       let x = 0;
       let scale = 1.06;
       let opacity = 1;
@@ -933,18 +934,18 @@ const Catalog = {
         opacity = 1;
         z = 10;
       } else if (Math.abs(delta) === 1) {
-        x = delta * step1;
+        x = sign * pos1;
         scale = isMobile ? 0.88 : 0.92;
         opacity = isMobile ? 0.64 : 0.72;
         z = 6;
       } else if (Math.abs(delta) === 2) {
-        x = delta * step2;
-        scale = isMobile ? 0.76 : 0.83;
+        x = sign * pos2;
+        scale = isMobile ? 0.76 : 0.84;
         opacity = isMobile ? 0 : 0.45;
         z = isMobile ? 2 : 3;
         pointer = isMobile ? 'none' : 'auto';
       } else {
-        x = (delta >= 0 ? 1 : -1) * step3;
+        x = sign * pos3;
         scale = 0.74;
         opacity = 0;
         z = 1;
@@ -954,7 +955,7 @@ const Catalog = {
       const prevDelta = card.dataset.catDelta !== undefined ? Number(card.dataset.catDelta) : NaN;
       if (!Number.isNaN(prevDelta) && Math.abs(delta - prevDelta) > 2) {
         card.style.transition = 'none';
-        card.style.setProperty('--cat-x', `${(delta >= 0 ? 1 : -1) * step3}px`);
+        card.style.setProperty('--cat-x', `${sign * pos3}px`);
         card.style.setProperty('--cat-scale', '0.74');
         card.style.setProperty('--cat-opacity', '0');
         card.style.setProperty('--cat-z', '1');

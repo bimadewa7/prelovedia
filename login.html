@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light only">
   <meta name="supported-color-schemes" content="light only">
+  <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Masuk : Prelovedia</title>
   <meta name="description" content="Masuk ke akun Prelovedia Marketplace Preloved &amp; Pembukuan UMKM.">
   <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
@@ -17,7 +18,7 @@
   <link rel="stylesheet" href="assets/css/variables.css">
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/components.css">
-  <link rel="stylesheet" href="assets/css/marketplace.css">
+  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205f">
 
   <style>
     html, body {
@@ -642,6 +643,172 @@
     .forgot-btn-secondary:hover {
       background: #EFF6FF;
     }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) body,
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-form-column {
+      background-color: #0B1120;
+      color: #F8FAFC;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-hero-showcase {
+      background: #0F172A;
+      border-right-color: #1E293B;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-back-btn {
+      background: rgba(30, 41, 59, 0.92);
+      color: #F8FAFC;
+      border: 1px solid #334155;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-back-btn:hover {
+      background: #1E293B;
+      color: #60A5FA;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-brand-wordmark {
+      color: #93C5FD;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-title-h1 {
+      color: #F8FAFC;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-sub-text {
+      color: #CBD5E1;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-sub-text a {
+      color: #60A5FA;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-field-label {
+      color: #CBD5E1;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-input-pill {
+      background: #1E293B;
+      border-color: #334155;
+      color: #F8FAFC;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-input-pill::placeholder {
+      color: #94A3B8;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-input-pill:focus {
+      background: #0F172A;
+      border-color: #3B82F6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-pwd-toggle {
+      color: #94A3B8;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-pwd-toggle:hover {
+      background: #334155;
+      color: #F8FAFC;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-forgot-link {
+      color: #60A5FA;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-forgot-link:hover {
+      background: rgba(59, 130, 246, 0.14);
+      color: #93C5FD;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-legal-copy {
+      color: #94A3B8;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-legal-copy a {
+      color: #93C5FD;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-role-switcher {
+      background: #1E293B;
+      border-color: #334155;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-role-btn {
+      color: #94A3B8;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-role-btn.active {
+      background: #0F172A;
+      color: #F8FAFC;
+      border-color: #3B82F6;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .vendor-dest-wrap {
+      background: #1E293B;
+      border-color: #334155;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .vendor-dest-label {
+      color: #CBD5E1;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .vendor-dest-chip {
+      background: #0F172A;
+      border-color: #334155;
+      color: #CBD5E1;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .vendor-dest-chip.active {
+      background: rgba(37, 99, 235, 0.2);
+      border-color: #3B82F6;
+      color: #93C5FD;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-error-box,
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-error-box {
+      background: rgba(127, 29, 29, 0.35);
+      border-color: #7F1D1D;
+      color: #FCA5A5;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-modal-card {
+      background: #111827;
+      border-color: #334155;
+      color: #F8FAFC;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-modal-close {
+      background: #1E293B;
+      border-color: #334155;
+      color: #CBD5E1;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-tabs {
+      background: #1E293B;
+      border-color: #334155;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-tab-btn {
+      color: #94A3B8;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-tab-btn.active {
+      background: #0F172A;
+      color: #93C5FD;
+      border-color: #3B82F6;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-info-box {
+      background: rgba(37, 99, 235, 0.16);
+      border-color: rgba(59, 130, 246, 0.35);
+      color: #BFDBFE;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .forgot-btn-secondary {
+      background: #1E293B;
+      border-color: #334155;
+      color: #93C5FD;
+    }
   </style>
 </head>
 <body>
@@ -785,7 +952,7 @@
   <script src="assets/js/supabase-client.js"></script>
   <script src="assets/js/supabase-api.js"></script>
   <script src="assets/js/db.js"></script>
-  <script src="assets/js/app.js"></script>
+  <script src="assets/js/app.js?v=20261205f"></script>
 
   <script>
     // Read returnTo and role from URL query parameters

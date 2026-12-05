@@ -386,6 +386,10 @@ const App = {
     window.addEventListener('pageshow', checkExpiryNow);
 
     window.addEventListener('storage', (e) => {
+      if (e.key === this.THEME_STORAGE_KEY) {
+        this.applyTheme(this.getTheme());
+        return;
+      }
       if ((e.key === this.INACTIVITY_STORAGE_KEY || e.key === 'prelovedia_session_token') && !e.newValue && this.currentUser && !this._inactivityLoggingOut) {
         this.handleInactivityTimeout();
       } else if (e.key === this.INACTIVITY_STORAGE_KEY && e.newValue && this.currentUser) {

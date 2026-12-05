@@ -819,20 +819,10 @@ const Catalog = {
 
     section.innerHTML = `
       <div class="categories-section-header">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
           <h3 class="section-headline" style="margin:0;">Kategori Pilihan &rsaquo;</h3>
-          <span class="categories-active-pill" id="categories-active-pill" style="${this.activeCategory && this.activeCategory !== 'Semua' ? '' : 'display:none;'}">
-            Filter: <strong id="categories-active-pill-name">${App.escapeHtml(this.activeCategory || 'Semua')}</strong>
-            <button type="button" onclick="Catalog.selectCategoryFromCard('Semua')" aria-label="Reset filter kategori" title="Tampilkan Semua">&times;</button>
-          </span>
         </div>
         <div class="categories-header-controls">
-          <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(-1);" aria-label="Kategori sebelumnya" title="Sebelumnya">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          </button>
-          <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(1);" aria-label="Kategori berikutnya" title="Berikutnya">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('explore');">Lihat Semua &rarr;</button>
         </div>
       </div>
@@ -880,10 +870,56 @@ const Catalog = {
       });
 
       this.bindSwipeGesture(viewport, {
+        onStart: () => {
+          this._catCarouselPaused = true;
+          viewport.classList.add('is-dragging');
+        },
+        onMove: (dx) => {
+          const trackEl = document.getElementById('categories-carousel-track');
+          if (!trackEl) return;
+          const pos1 = this._catPos1 || 200;
+          const clampedDx = Math.max(-pos1 * 1.15, Math.min(pos1 * 1.15, dx * 0.78));
+          const progress = Math.max(-1, Math.min(1, clampedDx / pos1));
+          const isMob = typeof window !== 'undefined' && window.innerWidth <= 639;
+          trackEl.querySelectorAll('.category-feature-card').forEach(card => {
+            const d = Number(card.dataset.catDelta || 0);
+            card.style.setProperty('--cat-drag-x', `${Math.round(clampedDx)}px`);
+            const eff = d + progress;
+            const absEff = Math.abs(eff);
+            let dynScale;
+            let dynOpacity;
+            if (isMob) {
+              dynScale = absEff <= 1 ? (1 - 0.08 * absEff) : Math.max(0.82, 0.92 - 0.08 * (absEff - 1));
+              dynOpacity = absEff <= 1 ? (1 - 0.42 * absEff) : Math.max(0, 0.58 * (1 - (absEff - 1)));
+            } else {
+              if (absEff <= 1) {
+                dynScale = 1.08 - 0.14 * absEff;
+                dynOpacity = 1 - 0.28 * absEff;
+              } else if (absEff <= 2) {
+                dynScale = 0.94 - 0.09 * (absEff - 1);
+                dynOpacity = 0.72 - 0.27 * (absEff - 1);
+              } else {
+                dynScale = Math.max(0.74, 0.85 - 0.11 * (absEff - 2));
+                dynOpacity = Math.max(0, 0.45 * (1 - (absEff - 2)));
+              }
+            }
+            card.style.setProperty('--cat-scale', dynScale.toFixed(3));
+            card.style.setProperty('--cat-opacity', dynOpacity.toFixed(3));
+          });
+        },
         onEnd: (dx) => {
           this._catCarouselPaused = false;
-          if (Math.abs(dx) > 40) {
+          viewport.classList.remove('is-dragging');
+          const trackEl = document.getElementById('categories-carousel-track');
+          if (trackEl) {
+            trackEl.querySelectorAll('.category-feature-card').forEach(card => {
+              card.style.setProperty('--cat-drag-x', '0px');
+            });
+          }
+          if (Math.abs(dx) > 34) {
             this.rotateCategoryCarousel(dx < 0 ? 1 : -1);
+          } else {
+            this.layoutCategoryFadingCarousel();
           }
         }
       });
@@ -906,17 +942,18 @@ const Catalog = {
 
     const vw = (viewport && viewport.clientWidth) ? viewport.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1024);
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 639;
-    const cardW = (cardEls[0] && cardEls[0].offsetWidth) ? cardEls[0].offsetWidth : (isMobile ? 204 : 252);
+    const cardW = (cardEls[0] && cardEls[0].offsetWidth) ? cardEls[0].offsetWidth : (isMobile ? Math.min(268, Math.max(200, vw - 104)) : 252);
 
-    const pos2 = isMobile
-      ? Math.round(Math.max(142, Math.min(190, Math.round(vw * 0.46))) * 1.75)
-      : Math.max(260, Math.round(Math.min(cardW * 1.88, (vw - cardW * 0.86) / 2 - 10)));
     const pos1 = isMobile
-      ? Math.max(142, Math.min(190, Math.round(vw * 0.46)))
-      : Math.round(pos2 * 0.53);
+      ? Math.round(cardW * 0.96 + 12)
+      : Math.round(Math.max(260, Math.round(Math.min(cardW * 1.88, (vw - cardW * 0.86) / 2 - 10))) * 0.53);
+    const pos2 = isMobile
+      ? Math.round(pos1 * 1.95)
+      : Math.max(260, Math.round(Math.min(cardW * 1.88, (vw - cardW * 0.86) / 2 - 10)));
     const pos3 = isMobile
-      ? Math.round(pos1 * 2.1)
+      ? Math.round(pos1 * 2.5)
       : Math.round(pos2 + cardW * 0.65);
+    this._catPos1 = pos1;
     const half = Math.floor(total / 2);
 
     cardEls.forEach((card, idx) => {
@@ -930,17 +967,17 @@ const Catalog = {
 
       if (delta === 0) {
         x = 0;
-        scale = isMobile ? 1.05 : 1.08;
+        scale = isMobile ? 1 : 1.08;
         opacity = 1;
         z = 10;
       } else if (Math.abs(delta) === 1) {
         x = sign * pos1;
-        scale = isMobile ? 0.89 : 0.94;
-        opacity = isMobile ? 0.64 : 0.72;
+        scale = isMobile ? 0.92 : 0.94;
+        opacity = isMobile ? 0.58 : 0.72;
         z = 6;
       } else if (Math.abs(delta) === 2) {
         x = sign * pos2;
-        scale = isMobile ? 0.78 : 0.85;
+        scale = isMobile ? 0.86 : 0.85;
         opacity = isMobile ? 0 : 0.45;
         z = isMobile ? 2 : 3;
         pointer = isMobile ? 'none' : 'auto';
@@ -956,6 +993,7 @@ const Catalog = {
       if (!Number.isNaN(prevDelta) && Math.abs(delta - prevDelta) > 2) {
         card.style.transition = 'none';
         card.style.setProperty('--cat-x', `${sign * pos3}px`);
+        card.style.setProperty('--cat-drag-x', '0px');
         card.style.setProperty('--cat-scale', '0.74');
         card.style.setProperty('--cat-opacity', '0');
         card.style.setProperty('--cat-z', '1');
@@ -964,6 +1002,7 @@ const Catalog = {
       }
 
       card.style.setProperty('--cat-x', `${x}px`);
+      card.style.setProperty('--cat-drag-x', '0px');
       card.style.setProperty('--cat-scale', String(scale));
       card.style.setProperty('--cat-opacity', String(opacity));
       card.style.removeProperty('--cat-blur');
@@ -1004,17 +1043,6 @@ const Catalog = {
       card.setAttribute('aria-pressed', String(isActive));
     });
     this.layoutCategoryFadingCarousel();
-
-    const pill = document.getElementById('categories-active-pill');
-    const pillName = document.getElementById('categories-active-pill-name');
-    if (pill && pillName) {
-      if (current && current !== 'Semua') {
-        pillName.textContent = current;
-        pill.style.display = 'inline-flex';
-      } else {
-        pill.style.display = 'none';
-      }
-    }
   },
 
   rotateCategoryCarousel(direction = 1) {

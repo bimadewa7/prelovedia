@@ -78,6 +78,13 @@ td.number-cell,
 th.number-cell {
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
+}
+
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Accessible Focus States (Five Mart: 2px primary ring, 2px offset) */

@@ -1435,11 +1435,11 @@ const Accounting = {
             <table class="table">
               <thead>
                 <tr>
-                  <th style="width:130px;">Kode Akun</th>
+                  <th style="width:96px;">Kode Akun</th>
                   <th>Nama Akun</th>
-                  <th>Klasifikasi</th>
-                  <th class="number-cell">Saldo Debit</th>
-                  <th class="number-cell">Saldo Kredit</th>
+                  <th style="width:120px;">Klasifikasi</th>
+                  <th class="number-cell" style="width:150px;">Saldo Debit</th>
+                  <th class="number-cell" style="width:150px;">Saldo Kredit</th>
                 </tr>
               </thead>
               <tbody>
@@ -1452,7 +1452,7 @@ const Accounting = {
                     <td class="number-cell">${r.balance_credit > 0 ? App.formatRupiah(r.balance_credit) : '-'}</td>
                   </tr>
                 `).join('')}
-                <tr class="financial-row grand-total" style="font-weight:700; background:var(--color-primary-soft);">
+                <tr class="trial-balance-total-row">
                   <td colspan="3">TOTAL KESELURUHAN</td>
                   <td class="number-cell">${App.formatRupiah(res.grand_debit)}</td>
                   <td class="number-cell">${App.formatRupiah(res.grand_credit)}</td>
@@ -1535,7 +1535,7 @@ const Accounting = {
           ${this.renderPeriodBar()}
         </div>
 
-        <div class="input-row input-row-2">
+        <div class="input-row input-row-2" style="align-items:start;">
           <!-- Income Statement -->
           <div class="financial-sheet" style="margin:0;">
             <div class="financial-header">

@@ -760,6 +760,10 @@
   min-width: 960px;
 }
 
+.financial-sheet .desktop-table-view table {
+  min-width: 100%;
+}
+
 .mobile-cards-view {
   display: none;
   flex-direction: column;
@@ -859,7 +863,7 @@
   border-radius: 14px;
   padding: var(--space-6);
   box-shadow: var(--shadow-card);
-  max-width: 900px;
+  max-width: 1040px;
   margin: 0 auto;
 }
 
@@ -903,9 +907,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   padding: var(--space-2) 0;
   border-bottom: 1px dashed var(--color-border, #E2E8F0);
   font-size: var(--text-sm);
+}
+
+.trial-balance-total-row td {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  background: var(--color-primary-soft, #EFF6FF);
+  border-top: 2px solid var(--color-border-strong, #CBD5E1);
+  border-bottom: 2px solid var(--color-border-strong, #CBD5E1);
+  color: var(--color-ink);
 }
 
 .financial-row.total {

@@ -906,14 +906,14 @@ const Catalog = {
 
     const vw = (viewport && viewport.clientWidth) ? viewport.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1024);
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 639;
-    const cardW = (cardEls[0] && cardEls[0].offsetWidth) ? cardEls[0].offsetWidth : (isMobile ? 185 : 216);
+    const cardW = (cardEls[0] && cardEls[0].offsetWidth) ? cardEls[0].offsetWidth : (isMobile ? 204 : 252);
 
     const pos2 = isMobile
-      ? Math.round(Math.max(132, Math.min(176, Math.round(vw * 0.44))) * 1.75)
-      : Math.max(240, Math.round(Math.min(cardW * 1.92, (vw - cardW * 0.84) / 2 - 14)));
+      ? Math.round(Math.max(142, Math.min(190, Math.round(vw * 0.46))) * 1.75)
+      : Math.max(260, Math.round(Math.min(cardW * 1.88, (vw - cardW * 0.86) / 2 - 10)));
     const pos1 = isMobile
-      ? Math.max(132, Math.min(176, Math.round(vw * 0.44)))
-      : Math.round(pos2 * 0.525);
+      ? Math.max(142, Math.min(190, Math.round(vw * 0.46)))
+      : Math.round(pos2 * 0.53);
     const pos3 = isMobile
       ? Math.round(pos1 * 2.1)
       : Math.round(pos2 + cardW * 0.65);
@@ -923,24 +923,24 @@ const Catalog = {
       const delta = ((idx - centerIdx + total + half) % total) - half;
       const sign = delta >= 0 ? 1 : -1;
       let x = 0;
-      let scale = 1.06;
+      let scale = 1.08;
       let opacity = 1;
       let z = 10;
       let pointer = 'auto';
 
       if (delta === 0) {
         x = 0;
-        scale = isMobile ? 1.04 : 1.06;
+        scale = isMobile ? 1.05 : 1.08;
         opacity = 1;
         z = 10;
       } else if (Math.abs(delta) === 1) {
         x = sign * pos1;
-        scale = isMobile ? 0.88 : 0.92;
+        scale = isMobile ? 0.89 : 0.94;
         opacity = isMobile ? 0.64 : 0.72;
         z = 6;
       } else if (Math.abs(delta) === 2) {
         x = sign * pos2;
-        scale = isMobile ? 0.76 : 0.84;
+        scale = isMobile ? 0.78 : 0.85;
         opacity = isMobile ? 0 : 0.45;
         z = isMobile ? 2 : 3;
         pointer = isMobile ? 'none' : 'auto';

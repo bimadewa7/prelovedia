@@ -432,6 +432,17 @@ const Order = {
       const o = res.order;
       this.currentOrder = o;
 
+      let escrowCfg = this._escrowSettings || null;
+      if (!escrowCfg) {
+        try {
+          const escRes = await App.api('api/escrow.php?action=get_platform_settings');
+          if (escRes && escRes.settings) {
+            escrowCfg = escRes.settings;
+            this._escrowSettings = escrowCfg;
+          }
+        } catch (e) {}
+      }
+
       // Status Badge
       let badgeClass = 'badge-muted';
       if (o.order_status === 'menunggu_pembayaran') badgeClass = 'badge-warning';
@@ -458,9 +469,36 @@ const Order = {
         </div>
       `).join('');
 
-      // Payment Instructions Card
+      // Payment Instructions Card (Platform Escrow Bank)
       let paymentInstrHtml = '';
-      if (o.vendor_payment_methods && o.vendor_payment_methods.length > 0) {
+      if (escrowCfg && escrowCfg.escrow_account_number) {
+        paymentInstrHtml = `
+          <div class="card" style="margin-bottom:24px; border-color:var(--color-primary-line, #BFDBFE);">
+            <div class="card-header" style="background:var(--color-primary-soft, #EFF6FF);">
+              <h3 class="card-title" style="color:var(--color-ink-brand, #1E3A8A);">Rekening Escrow Resmi Prelovedia (Rekber)</h3>
+            </div>
+            <div class="card-body">
+              <p style="font-size:13px; color:var(--color-muted); margin-bottom:12px;">
+                Silakan transfer sesuai total tagihan <strong>${App.formatRupiah(o.total)}</strong> ke Rekening Bersama Prelovedia berikut:
+              </p>
+              <div style="padding:14px; background:var(--color-paper); border-radius:10px; margin-bottom:10px; border:1px solid var(--color-border);">
+                <div style="font-weight:700; color:var(--color-primary, #2563EB);">${App.escapeHtml(escrowCfg.escrow_bank_name || 'Bank Resmi Prelovedia')}</div>
+                <div style="font-size:14px; margin:6px 0; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                  <div>
+                    Nomor Rekening: <strong style="font-size:16px; color:var(--color-ink); letter-spacing:0.5px;">${App.escapeHtml(escrowCfg.escrow_account_number)}</strong>
+                    <span style="font-size:12px; color:var(--color-muted);"> (a/n ${App.escapeHtml(escrowCfg.escrow_account_holder || 'Prelovedia')})</span>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="App.copyTextValue('${App.escapeHtml(escrowCfg.escrow_account_number)}', 'Nomor rekening Escrow disalin.')">Salin No. Rek</button>
+                </div>
+                ${escrowCfg.escrow_instructions ? `<div style="font-size:12px; color:var(--color-muted); line-height:1.5;">${App.escapeHtml(escrowCfg.escrow_instructions)}</div>` : ''}
+              </div>
+              <div style="font-size:12px; color:var(--color-success, #047857); font-weight:600;">
+                Dana aman ditahan di Rekening Escrow Prelovedia hingga pesanan selesai dan dikonfirmasi.
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (o.vendor_payment_methods && o.vendor_payment_methods.length > 0) {
         paymentInstrHtml = `
           <div class="card" style="margin-bottom:24px;">
             <div class="card-header">
@@ -717,14 +755,27 @@ const Order = {
         }
       }
 
+      const escStatus = String(o.escrow_status || '').toLowerCase();
+      let escBadgeHtml = '';
+      if (escStatus === 'held') {
+        escBadgeHtml = `<span class="badge badge-info" style="font-size:12px; padding:5px 10px;">Escrow: Dana Ditahan</span>`;
+      } else if (escStatus === 'released') {
+        escBadgeHtml = `<span class="badge badge-success" style="font-size:12px; padding:5px 10px;">Escrow: Dana Cair ke Penjual</span>`;
+      } else if (escStatus === 'refunded') {
+        escBadgeHtml = `<span class="badge badge-danger" style="font-size:12px; padding:5px 10px;">Escrow: Dana Direfund</span>`;
+      }
+
       container.innerHTML = `
-        <div style="margin-bottom:24px; display:flex; justify-content:space-between; align-items:center;">
+        <div style="margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <a href="#orders" onclick="App.navigate('orders')" style="font-size:13px; font-weight:600;">&larr; Kembali ke Daftar Pesanan</a>
             <h2 style="font-size:24px; margin-top:4px;">Pesanan #${App.escapeHtml(o.order_number)}</h2>
             <div style="font-size:12px; color:var(--color-muted);">Dibuat pada: ${App.formatDateTime(o.created_at)}</div>
           </div>
-          <span class="badge ${badgeClass}" style="font-size:14px; padding:6px 14px;">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            ${escBadgeHtml}
+            <span class="badge ${badgeClass}" style="font-size:14px; padding:6px 14px;">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
+          </div>
         </div>
 
         ${completeActionBtn}

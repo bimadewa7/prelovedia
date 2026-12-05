@@ -207,7 +207,16 @@
       });
     }
 
-    // 8. Admin Operations
+    // 8. Escrow / Rekening Bersama
+    if (urlPath.includes('escrow.php')) {
+      return await bridge.rpc('rpc_escrow_action', {
+        p_action: action,
+        p_token: token,
+        p_payload: Object.keys(payload).length > 0 ? payload : paramsObj
+      });
+    }
+
+    // 9. Admin Operations
     if (urlPath.includes('admin.php')) {
       if (action === 'update_login_image' && typeof payload.login_showcase_image === 'string' && payload.login_showcase_image.startsWith('data:')) {
         payload.login_showcase_image = await bridge.uploadMedia('cms-banners', payload.login_showcase_image, 'showcase');

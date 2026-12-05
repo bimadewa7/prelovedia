@@ -199,17 +199,17 @@ const Vendor = {
         actionQueueHtml = `
           <div class="action-queue-grid">
             ${paymentVerifOrders.map(o => `
-              <div class="action-card urgent">
+              <div class="action-card">
                 <div class="action-card-header">
                   <div>
-                    <div class="action-card-title">Verifikasi Pembayaran #${App.escapeHtml(o.order_number)}</div>
-                    <div class="action-card-desc">Pembeli: <strong>${App.escapeHtml(o.buyer_name)}</strong> • <strong>${App.escapeHtml(o.first_item_name || 'Barang')}</strong> (${o.total_quantity || o.item_count || 1} unit) • Total: <strong>${App.formatRupiah(o.total)}</strong>. Bukti transfer telah diunggah.</div>
+                    <div class="action-card-title">Menunggu Verifikasi Admin #${App.escapeHtml(o.order_number)}</div>
+                    <div class="action-card-desc">Pembeli: <strong>${App.escapeHtml(o.buyer_name)}</strong> • <strong>${App.escapeHtml(o.first_item_name || 'Barang')}</strong> (${o.total_quantity || o.item_count || 1} unit) • Total: <strong>${App.formatRupiah(o.total)}</strong>. Bukti transfer Escrow sedang diperiksa Admin Platform.</div>
                   </div>
-                  <span class="action-card-badge urgent">Perlu Bukti</span>
+                  <span class="action-card-badge info">Escrow Admin</span>
                 </div>
                 <div class="action-card-footer">
-                  <button type="button" class="btn btn-primary btn-sm" onclick="Vendor.openOrderModal(${o.id})">
-                    Periksa Bukti &rarr;
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.openOrderModal(${o.id})">
+                    Lihat Detail &rarr;
                   </button>
                 </div>
               </div>
@@ -1189,62 +1189,28 @@ const Vendor = {
               <span class="badge badge-warning">Menunggu Pembayaran</span>
             </div>
             <p style="font-size:13px; color:var(--color-ink); margin-bottom:12px;">
-              Pembeli belum mengunggah bukti pembayaran. Jika pembeli telah mentransfer dana atau membayar langsung, Anda dapat menandai pesanan ini langsung Lunas sekarang.
+              Pembeli belum mengunggah bukti pembayaran ke Rekening Escrow Prelovedia. Setelah pembeli mengunggah bukti dan disetujui Admin, Anda dapat memproses pengiriman.
             </p>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="Vendor.quickMarkPaid(${o.id})">Tandai Sudah Lunas (Verifikasi Cepat)</button>
               <button type="button" class="btn btn-danger btn-sm" onclick="Vendor.promptCancelOrder(${o.id})">Batalkan Pesanan</button>
             </div>
           </div>
         `;
       }
 
-      // 2. Action: Verifikasi Bukti Pembayaran
+      // 2. Action: Bukti Pembayaran (Diproses oleh Admin Escrow)
       let paymentReviewHtml = '';
       if (latestSub && latestSub.status === 'menunggu_verifikasi') {
         paymentReviewHtml = `
-          <div style="padding:16px; background:#FFFBEB; border:1px solid #FCD34D; border-radius:10px; margin-bottom:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
-              <h4 style="color:#B45309; margin:0; font-size:14px; font-weight:700;">Verifikasi Bukti Pembayaran</h4>
-              <span class="badge badge-warning">Menunggu Konfirmasi Penjual</span>
+          <div style="padding:16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+              <h4 style="color:#1E3A8A; margin:0; font-size:14px; font-weight:700;">Verifikasi Pembayaran Escrow oleh Admin</h4>
+              <span class="badge badge-info">Menunggu Approval Admin</span>
             </div>
-
-            <!-- Payment Verification Summary Box -->
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:14px; padding:12px; background:#FFFFFF; border-radius:8px; border:1px solid #E2E8F0;">
-              <div>
-                <div style="font-size:11px; color:#64748B; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Nominal Tagihan Pesanan</div>
-                <div style="font-size:18px; font-weight:800; color:var(--color-ink); margin:2px 0;">${App.formatRupiah(o.total)}</div>
-                <div style="font-size:12px; color:#334155;">Pembeli: <strong>${App.escapeHtml(o.buyer_name)}</strong></div>
-              </div>
-              <div style="border-left:2px solid #E2E8F0; padding-left:14px;">
-                <div style="font-size:11px; color:#64748B; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">Metode &amp; Verifikasi Mutasi</div>
-                <div style="font-size:14px; font-weight:700; color:var(--color-ink); margin:4px 0;">${App.escapeHtml(latestSub.method_snapshot)}</div>
-                <div style="font-size:12px; color:#B45309;">Cocokkan nominal gambar resi dengan mutasi rekening masuk sebelum menyetujui.</div>
-              </div>
+            <div style="font-size:13px; color:var(--color-ink); line-height:1.5; margin-bottom:10px;">
+              Pembayaran melalui Rekening Escrow Prelovedia sedang menunggu verifikasi Admin (Nominal: <strong>${App.formatRupiah(o.total)}</strong>). Anda dapat memproses pengiriman dan menginput resi setelah Admin menyetujui pembayaran.
             </div>
-
-            <div style="display:flex; gap:16px; margin-bottom:14px; flex-wrap:wrap; align-items:flex-start;">
-              ${latestSub.proof_path && latestSub.proof_path !== 'assets/images/proof-sample.svg' ? `
-                <div style="text-align:center;">
-                  <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="max-width:160px; max-height:220px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); box-shadow:0 2px 4px rgba(15,23,42,0.06); cursor:pointer;" onclick="window.open('${App.escapeHtml(latestSub.proof_path)}', '_blank')">
-                  <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">Klik untuk perbesar resi</div>
-                </div>
-              ` : ''}
-              <div style="font-size:13px; flex:1; min-width:200px;">
-                <div style="padding:10px 12px; background:#F8FAFC; border-radius:8px; border:1px solid #E2E8F0; margin-bottom:8px;">
-                  <div><strong>Pengirim:</strong> ${App.escapeHtml(o.buyer_name)}</div>
-                  <div><strong>Catatan Pembeli:</strong> <em>${App.escapeHtml(latestSub.notes || '-')}</em></div>
-                  <div><strong>Waktu Unggah:</strong> ${App.formatDateTime(latestSub.created_at)}</div>
-                </div>
-                <div style="font-size:12px; color:var(--color-muted); line-height:1.4;">
-                  Pastikan dana telah masuk ke rekening atau dompet digital Anda sebelum mengonfirmasi terima pembayaran. Setelah diterima, pesanan akan beralih ke status <strong>Diproses (Perlu Dikirim)</strong>.
-                </div>
-              </div>
-            </div>
-
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="Vendor.reviewPayment(${o.id}, 'diterima')">Terima Pembayaran (Lunas &amp; Proses)</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.promptRejectPayment(${o.id})">Tolak Bukti Transfer</button>
               <button type="button" class="btn btn-danger btn-sm" onclick="Vendor.promptCancelOrder(${o.id})">Batalkan Pesanan</button>
             </div>
           </div>

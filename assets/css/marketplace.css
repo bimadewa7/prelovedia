@@ -4704,6 +4704,57 @@
 }
 
 /* ============================================================
+   Floating Escrow Wallet & Withdraw Button (vendor.html & erp.html)
+   ============================================================ */
+.wallet-fab-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, var(--color-primary, #2563EB) 0%, var(--color-ink-brand, #1E3A8A) 100%);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(30, 58, 138, 0.32);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.wallet-fab-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(30, 58, 138, 0.4);
+}
+
+.wallet-fab-balance {
+  background: rgba(255, 255, 255, 0.18);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 767px) {
+  .wallet-fab-btn {
+    right: 14px;
+    bottom: 76px;
+    padding: 9px 13px;
+    font-size: 12px;
+    gap: 6px;
+  }
+
+  .wallet-fab-label {
+    display: none;
+  }
+}
+
+/* ============================================================
    Theme Switch UI & Dark Theme Styles ([data-theme="dark"] / forced dark)
    Standard devices default strictly to Light Mode until switched.
    ============================================================ */

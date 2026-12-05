@@ -1234,6 +1234,9 @@ const App = {
         `;
       }
     }
+    if (window.EscrowWallet && typeof window.EscrowWallet.refreshFabBalance === 'function') {
+      window.EscrowWallet.refreshFabBalance();
+    }
   },
 
   async loadNotifications() {
@@ -1442,6 +1445,10 @@ const App = {
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
             <span>ME Akuntansi UMKM &rarr;</span>
           </a>
+          <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); if (window.EscrowWallet) EscrowWallet.openModal();">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path></svg>
+            <span>Dompet &amp; Withdraw &rarr;</span>
+          </button>
           <div class="dropdown-menu-divider"></div>
         ` : ''}
 
@@ -1568,6 +1575,10 @@ const App = {
             <a href="erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
               ME Akuntansi &rarr;
             </a>
+            <button type="button" class="btn btn-primary btn-sm" style="grid-column:1 / -1; padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); if (window.EscrowWallet) EscrowWallet.openModal();">
+              <span>Dompet Escrow &amp; Withdraw</span>
+              <span>&rarr;</span>
+            </button>
           ` : ''}
           ${isAdmin ? `
             <a href="admin.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">

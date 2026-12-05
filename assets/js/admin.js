@@ -93,8 +93,9 @@ const Admin = {
 
     const titles = {
       overview: 'Ringkasan Platform',
-      orders: 'Cek Transaksi Marketplace',
-      website: 'Pengaturan Website & Kurasi',
+      orders: 'Cek Transaksi & Escrow',
+      withdrawals: 'Withdraw Vendor',
+      website: 'Pengaturan Website & Escrow',
       users: 'Toko & Akun Pengguna'
     };
     const titleEl = document.getElementById('admin-current-title');
@@ -109,14 +110,30 @@ const Admin = {
       activePane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat data CMS Admin...</div>';
     }
     try {
-      const [ovRes, venRes, usrRes, banRes, ordRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
         App.api('api/banners.php?action=list'),
-        App.api('api/orders.php?action=list')
+        App.api('api/orders.php?action=list'),
+        App.api('api/escrow.php?action=get_platform_settings').catch(() => null),
+        App.api('api/escrow.php?action=admin_list_orders').catch(() => null),
+        App.api('api/escrow.php?action=admin_list_withdrawals').catch(() => null)
       ]);
       const kpi = ovRes.kpi || {};
+      const escrowOrders = (escOrdRes && escOrdRes.success && Array.isArray(escOrdRes.orders)) ? escOrdRes.orders : [];
+      const baseOrders = ordRes.orders || [];
+      const escrowMap = new Map(escrowOrders.map(e => [Number(e.id), e]));
+      const mergedOrders = baseOrders.map(o => {
+        const eo = escrowMap.get(Number(o.id));
+        return eo ? { ...o, ...eo } : o;
+      });
+      escrowOrders.forEach(eo => {
+        if (!mergedOrders.some(o => Number(o.id) === Number(eo.id))) {
+          mergedOrders.push(eo);
+        }
+      });
+
       this._trendingMode = kpi.trending_stores_mode || 'random';
       this._trendingLimit = parseInt(kpi.trending_stores_limit, 10) || 4;
       this._data = {
@@ -124,8 +141,27 @@ const Admin = {
         vendors: venRes.vendors || [],
         users: usrRes.users || [],
         banners: banRes.banners || [],
-        orders: ordRes.orders || []
+        orders: mergedOrders,
+        escrowOrders,
+        escrowSettings: (escSetRes && escSetRes.settings) ? escSetRes.settings : {},
+        withdrawals: (escWdRes && escWdRes.success && Array.isArray(escWdRes.withdrawals)) ? escWdRes.withdrawals : []
       };
+
+      const pendingApprovals = mergedOrders.filter(o => o.payment_status === 'menunggu_verifikasi').length;
+      const pendingRefunds = mergedOrders.filter(o => o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur')).length;
+      const ordBadgeEl = document.getElementById('admin-nav-orders-badge');
+      if (ordBadgeEl) {
+        const totalOrdAct = pendingApprovals + pendingRefunds;
+        ordBadgeEl.textContent = String(totalOrdAct);
+        ordBadgeEl.style.display = totalOrdAct > 0 ? 'inline-flex' : 'none';
+      }
+      const pendingWd = this._data.withdrawals.filter(w => w.status === 'pending').length;
+      const wdBadgeEl = document.getElementById('admin-nav-wd-badge');
+      if (wdBadgeEl) {
+        wdBadgeEl.textContent = String(pendingWd);
+        wdBadgeEl.style.display = pendingWd > 0 ? 'inline-flex' : 'none';
+      }
+
       this.renderWorkbenchTab(this.activeTab || 'overview');
     } catch (err) {
       if (activePane) {
@@ -136,8 +172,11 @@ const Admin = {
 
   renderWorkbenchTab(tabName) {
     if (!this._data) return;
-    const { kpi, vendors, users, banners, orders } = this._data;
+    const { kpi, vendors, users, banners, orders, withdrawals = [], escrowSettings = {} } = this._data;
     const shippedOrders = orders.filter(o => o.order_status === 'dikirim');
+    const waitingApprovalOrders = orders.filter(o => o.payment_status === 'menunggu_verifikasi');
+    const pendingRefundOrders = orders.filter(o => o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur'));
+    const pendingWithdrawals = withdrawals.filter(w => w.status === 'pending');
 
     if (tabName === 'overview') {
       const pane = document.getElementById('admin-pane-overview');
@@ -146,12 +185,44 @@ const Admin = {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
           <div>
             <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Ringkasan Platform Prelovedia</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Pantau metrik utama marketplace dan pengiriman aktif.</div>
+            <div style="font-size:13px; color:var(--color-muted);">Pantau metrik utama marketplace, antrean verifikasi Escrow, refund, withdraw vendor, dan pengiriman aktif.</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.downloadDatabaseBackup()">Backup JSON</button>
           </div>
         </div>
+
+        ${(waitingApprovalOrders.length > 0 || pendingRefundOrders.length > 0 || pendingWithdrawals.length > 0) ? `
+          <div class="input-row input-row-3" style="margin-bottom:20px;">
+            <div class="card" style="border-color:${waitingApprovalOrders.length > 0 ? '#FCD34D' : 'var(--color-border)'};">
+              <div class="card-body" style="padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <div>
+                  <div style="font-size:11px; font-weight:700; color:var(--color-muted); text-transform:uppercase;">Perlu Approve Bayar</div>
+                  <div style="font-size:20px; font-weight:800; color:#B45309;">${waitingApprovalOrders.length} Order</div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Admin.orderFilterStatus='menunggu_approval'; Admin.switchTab('orders');">Periksa</button>
+              </div>
+            </div>
+            <div class="card" style="border-color:${pendingRefundOrders.length > 0 ? '#FCA5A5' : 'var(--color-border)'};">
+              <div class="card-body" style="padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <div>
+                  <div style="font-size:11px; font-weight:700; color:var(--color-muted); text-transform:uppercase;">Menunggu Refund</div>
+                  <div style="font-size:20px; font-weight:800; color:var(--color-danger);">${pendingRefundOrders.length} Order</div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.orderFilterStatus='menunggu_refund'; Admin.switchTab('orders');">Periksa</button>
+              </div>
+            </div>
+            <div class="card" style="border-color:${pendingWithdrawals.length > 0 ? '#93C5FD' : 'var(--color-border)'};">
+              <div class="card-body" style="padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <div>
+                  <div style="font-size:11px; font-weight:700; color:var(--color-muted); text-transform:uppercase;">Antrean Withdraw</div>
+                  <div style="font-size:20px; font-weight:800; color:var(--color-primary);">${pendingWithdrawals.length} Ajuan</div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Admin.switchTab('withdrawals');">Proses</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
 
         <div class="kpi-grid" style="margin-bottom:24px;">
           <div class="kpi-card">
@@ -223,40 +294,86 @@ const Admin = {
       return;
     }
 
+    if (tabName === 'withdrawals') {
+      this.renderWithdrawalsTab();
+      return;
+    }
+
     if (tabName === 'website') {
       const pane = document.getElementById('admin-pane-website');
       if (!pane) return;
+      const esc = escrowSettings || {};
       pane.innerHTML = `
         <div style="margin-bottom:16px;">
-          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Pengaturan Website &amp; Konten</h2>
-          <div style="font-size:13px; color:var(--color-muted);">Atur komisi platform, garansi retur, banner promosi, showcase login, dan webhook OTP Gmail.</div>
+          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Pengaturan Website &amp; Rekening Escrow</h2>
+          <div style="font-size:13px; color:var(--color-muted);">Atur komisi berjenjang, rekening bersama (Escrow) Prelovedia, garansi retur, banner promosi, showcase login, dan webhook OTP Gmail.</div>
         </div>
 
-        <div class="input-row input-row-2" style="margin-bottom:24px;">
-          <div class="card">
-            <div class="card-header"><h3 class="card-title">Tarif Komisi Platform</h3></div>
-            <div class="card-body">
-              <form onsubmit="Admin.updateCommission(event)" style="display:flex; gap:12px; align-items:flex-end;">
-                <div style="flex:1;">
-                  <label class="form-label" for="adm-comm-rate">Persentase Komisi (%)</label>
-                  <input type="number" step="0.5" id="adm-comm-rate" class="form-control" value="${kpi.commission_rate || 5}" min="0" max="50" required>
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header"><h3 class="card-title">Skema Komisi Berjenjang + Cap &amp; Rekening Escrow Resmi</h3></div>
+          <div class="card-body">
+            <form onsubmit="Admin.saveEscrowSettings(event)">
+              <div class="input-row input-row-3" style="margin-bottom:12px;">
+                <div class="form-group">
+                  <label class="form-label" for="esc-threshold">Batas Nominal Flat vs Persen (Rp)</label>
+                  <input type="number" id="esc-threshold" class="form-control" value="${esc.commission_threshold ?? 100000}" min="0" step="1000" required>
                 </div>
-                <button type="submit" class="btn btn-primary">Simpan Komisi</button>
-              </form>
-            </div>
-          </div>
+                <div class="form-group">
+                  <label class="form-label" for="esc-flat-fee">Komisi Flat (&lt; Batas Nominal) (Rp)</label>
+                  <input type="number" id="esc-flat-fee" class="form-control" value="${esc.commission_flat_fee ?? 3000}" min="0" step="500" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="esc-rate">Komisi Persen (&ge; Batas) (%)</label>
+                  <input type="number" id="esc-rate" class="form-control" value="${esc.commission_rate ?? kpi.commission_rate ?? 5}" min="0" max="50" step="0.5" required>
+                </div>
+              </div>
+              <div class="input-row input-row-2" style="margin-bottom:14px;">
+                <div class="form-group">
+                  <label class="form-label" for="esc-cap">Batas Maksimal / Cap Komisi per Order (Rp)</label>
+                  <input type="number" id="esc-cap" class="form-control" value="${esc.commission_cap ?? 50000}" min="0" step="1000" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="esc-min-wd">Minimal Nominal Withdraw Vendor (Rp)</label>
+                  <input type="number" id="esc-min-wd" class="form-control" value="${esc.min_withdraw_amount ?? 20000}" min="0" step="1000" required>
+                </div>
+              </div>
 
-          <div class="card">
-            <div class="card-header"><h3 class="card-title">Kebijakan Garansi Retur</h3></div>
-            <div class="card-body">
-              <form onsubmit="Admin.updateOrderRules(event)" style="display:flex; gap:12px; align-items:flex-end;">
-                <div style="flex:1;">
-                  <label class="form-label" for="adm-return-days">Masa Garansi Retur (Hari)</label>
-                  <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
+              <div style="border-top:1px dashed var(--color-border); padding-top:14px; margin-bottom:12px;">
+                <div style="font-size:13px; font-weight:700; color:var(--color-ink); margin-bottom:10px;">Rekening Bersama (Escrow) Tujuan Transfer Pembeli</div>
+                <div class="input-row input-row-3" style="margin-bottom:10px;">
+                  <div class="form-group">
+                    <label class="form-label" for="esc-bank-name">Nama Bank / E-Wallet Escrow</label>
+                    <input type="text" id="esc-bank-name" class="form-control" value="${App.escapeHtml(esc.escrow_bank_name || '')}" placeholder="Bank BCA (Escrow Prelovedia)" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="esc-acc-number">Nomor Rekening Escrow</label>
+                    <input type="text" id="esc-acc-number" class="form-control" value="${App.escapeHtml(esc.escrow_account_number || '')}" placeholder="1234567890" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="esc-acc-holder">Atas Nama Pemilik Rekening</label>
+                    <input type="text" id="esc-acc-holder" class="form-control" value="${App.escapeHtml(esc.escrow_account_holder || '')}" placeholder="PT Prelovedia Escrow Indonesia" required>
+                  </div>
                 </div>
-                <button type="submit" class="btn btn-primary">Simpan Aturan</button>
-              </form>
-            </div>
+                <div class="form-group">
+                  <label class="form-label" for="esc-instructions">Instruksi Pembayaran untuk Pembeli</label>
+                  <textarea id="esc-instructions" class="form-control" rows="2">${App.escapeHtml(esc.escrow_instructions || '')}</textarea>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Simpan Pengaturan Komisi &amp; Escrow</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header"><h3 class="card-title">Kebijakan Garansi Retur</h3></div>
+          <div class="card-body">
+            <form onsubmit="Admin.updateOrderRules(event)" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+              <div style="flex:1; min-width:200px;">
+                <label class="form-label" for="adm-return-days">Masa Garansi Retur (Hari)</label>
+                <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Simpan Aturan</button>
+            </form>
           </div>
         </div>
 
@@ -470,7 +587,13 @@ const Admin = {
       if (this.orderFilterStart && dateStr < this.orderFilterStart) return false;
       if (this.orderFilterEnd && dateStr > this.orderFilterEnd) return false;
       if (this.orderFilterVendorId !== 'all' && String(o.vendor_id) !== String(this.orderFilterVendorId)) return false;
-      if (this.orderFilterStatus !== 'all' && o.order_status !== this.orderFilterStatus) return false;
+      if (this.orderFilterStatus === 'menunggu_approval') {
+        if (o.payment_status !== 'menunggu_verifikasi') return false;
+      } else if (this.orderFilterStatus === 'menunggu_refund') {
+        if (!(o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur'))) return false;
+      } else if (this.orderFilterStatus !== 'all' && o.order_status !== this.orderFilterStatus) {
+        return false;
+      }
       if (kw) {
         const hay = `${o.order_number} ${o.buyer_name || ''} ${o.store_name || ''}`.toLowerCase();
         if (!hay.includes(kw)) return false;
@@ -509,6 +632,8 @@ const Admin = {
               <label class="form-label" style="font-size:11px;">Status Pesanan</label>
               <select class="form-control" style="font-size:12px;" onchange="Admin.orderFilterStatus=this.value; Admin.renderOrdersTab();">
                 <option value="all" ${this.orderFilterStatus === 'all' ? 'selected' : ''}>Semua Status</option>
+                <option value="menunggu_approval" ${this.orderFilterStatus === 'menunggu_approval' ? 'selected' : ''}>Perlu Approve Pembayaran (Escrow)</option>
+                <option value="menunggu_refund" ${this.orderFilterStatus === 'menunggu_refund' ? 'selected' : ''}>Menunggu Refund Admin</option>
                 <option value="menunggu_pembayaran" ${this.orderFilterStatus === 'menunggu_pembayaran' ? 'selected' : ''}>Menunggu Pembayaran</option>
                 <option value="menunggu_konfirmasi" ${this.orderFilterStatus === 'menunggu_konfirmasi' ? 'selected' : ''}>Menunggu Konfirmasi</option>
                 <option value="diproses" ${this.orderFilterStatus === 'diproses' ? 'selected' : ''}>Diproses</option>
@@ -556,14 +681,21 @@ const Admin = {
                   <th>No. Order &amp; Tanggal</th>
                   <th>Pembeli</th>
                   <th>Toko Penjual</th>
-                  <th>Status</th>
+                  <th>Status &amp; Escrow</th>
                   <th class="number-cell">Total</th>
-                  <th class="number-cell">Komisi</th>
+                  <th class="number-cell">Komisi &amp; Hak Vendor</th>
                   <th style="text-align:right;">Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                ${filtered.map(o => `
+                ${filtered.map(o => {
+                  const needsApprove = o.payment_status === 'menunggu_verifikasi';
+                  const needsRefund = o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur');
+                  const escStatus = o.escrow_status || 'unpaid';
+                  const escLabel = needsRefund ? 'Menunggu Refund' : (escStatus === 'held' ? 'Ditahan Escrow' : (escStatus === 'released' ? 'Cair ke Vendor' : (escStatus === 'refunded' ? 'Sudah Direfund' : 'Belum Bayar')));
+                  const escBadge = needsRefund ? 'badge-danger' : (escStatus === 'held' ? 'badge-info' : (escStatus === 'released' ? 'badge-success' : 'badge-muted'));
+                  const vendorNet = o.vendor_net_amount !== undefined ? o.vendor_net_amount : Math.max(0, (parseFloat(o.total) || 0) - (parseFloat(o.commission_amount) || 0));
+                  return `
                   <tr>
                     <td>
                       <strong>#${App.escapeHtml(o.order_number)}</strong>
@@ -572,17 +704,24 @@ const Admin = {
                     <td>${App.escapeHtml(o.buyer_name || '-')}</td>
                     <td>${App.escapeHtml(o.store_name || '-')}</td>
                     <td>
-                      <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
-                      <div style="font-size:11px; color:var(--color-muted); margin-top:2px;">Bayar: ${App.escapeHtml((o.payment_status || '').replace(/_/g, ' '))}</div>
+                      <div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">
+                        <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
+                        <span class="badge ${escBadge}" style="font-size:10px;">${escLabel}</span>
+                      </div>
                     </td>
                     <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
-                    <td class="number-cell">${App.formatRupiah(o.commission_amount || 0)}</td>
+                    <td class="number-cell">
+                      <div>${App.formatRupiah(o.commission_amount || 0)}</div>
+                      <div style="font-size:11px; color:var(--color-muted);">Hak: ${App.formatRupiah(vendorNet)}</div>
+                    </td>
                     <td style="text-align:right; white-space:nowrap;">
+                      ${needsApprove ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.openOrderModal(${o.id})">Approve Bayar</button>` : ''}
+                      ${needsRefund ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.confirmOrderRefund(${o.id}, '${App.escapeHtml(o.order_number)}')">Konfirmasi Refund</button>` : ''}
                       <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.openOrderModal(${o.id})">Detail</button>
                       ${o.order_status === 'dikirim' ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan</button>` : ''}
                     </td>
                   </tr>
-                `).join('')}
+                `; }).join('')}
               </tbody>
             </table>
           `}
@@ -607,20 +746,52 @@ const Admin = {
     App.showModal('modal-admin-order');
     try {
       const res = await App.api(`api/orders.php?action=detail&id=${orderId}`);
-      const o = res.order;
+      const baseO = res.order;
+      const cachedEsc = (this._data && Array.isArray(this._data.escrowOrders))
+        ? this._data.escrowOrders.find(x => Number(x.id) === Number(orderId))
+        : null;
+      const o = cachedEsc ? { ...baseO, ...cachedEsc } : baseO;
+      const latestSub = (Array.isArray(o.payment_submissions) && o.payment_submissions[0]) || o.payment_proof || null;
+      const needsApprove = o.payment_status === 'menunggu_verifikasi' || (latestSub && latestSub.status === 'menunggu_verifikasi');
+      const needsRefund = o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur');
+      const vendorNet = o.vendor_net_amount !== undefined ? o.vendor_net_amount : Math.max(0, (parseFloat(o.total) || 0) - (parseFloat(o.commission_amount) || 0));
+
       body.innerHTML = `
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <div>
             <h4 style="margin:0; font-size:18px;">#${App.escapeHtml(o.order_number)}</h4>
             <div style="font-size:12px; color:var(--color-muted);">Pembeli: <strong>${App.escapeHtml(o.buyer_name)}</strong> &bull; Toko: <strong>${App.escapeHtml(o.store_name)}</strong></div>
           </div>
-          <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : 'badge-warning'}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span class="badge ${o.escrow_status === 'released' ? 'badge-success' : (o.escrow_status === 'held' ? 'badge-info' : (o.escrow_status === 'refunded' ? 'badge-danger' : 'badge-muted'))}">Escrow: ${App.escapeHtml(o.escrow_status || 'unpaid')}</span>
+            <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : 'badge-warning'}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
+          </div>
         </div>
         <div style="font-size:13px; margin-bottom:14px; padding:12px; background:var(--color-paper); border-radius:8px; border:1px solid var(--color-border);">
           <div><strong>Alamat:</strong> ${App.escapeHtml(o.shipping_address || '-')}</div>
           <div><strong>Ekspedisi / Resi:</strong> ${App.escapeHtml(o.courier_name || '-')} / ${App.escapeHtml(o.tracking_number || '-')}</div>
           <div><strong>Waktu Kirim:</strong> ${o.shipped_at ? App.formatDateTime(o.shipped_at) : '-'}</div>
         </div>
+
+        ${latestSub ? `
+          <div style="padding:12px; margin-bottom:14px; border-radius:10px; background:var(--color-primary-soft, #EFF6FF); border:1px solid var(--color-primary-line, #BFDBFE);">
+            <div style="font-size:12px; font-weight:700; color:var(--color-ink-brand, #1E3A8A); margin-bottom:8px;">Bukti Transfer Pembeli</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start;">
+              ${latestSub.proof_path ? `
+                <a href="${App.escapeHtml(latestSub.proof_path)}" target="_blank" rel="noopener">
+                  <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="width:120px; height:120px; object-fit:cover; border-radius:8px; border:1px solid var(--color-border);">
+                </a>
+              ` : ''}
+              <div style="flex:1; font-size:12.5px;">
+                <div><strong>Metode:</strong> ${App.escapeHtml(latestSub.method_snapshot || '-')}</div>
+                <div><strong>Catatan:</strong> ${App.escapeHtml(latestSub.notes || '-')}</div>
+                <div><strong>Status Bukti:</strong> ${App.escapeHtml(latestSub.status || '-')}</div>
+                <div><strong>Diunggah:</strong> ${latestSub.created_at ? App.formatDateTime(latestSub.created_at) : '-'}</div>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
         <div style="margin-bottom:14px;">
           ${(o.items || []).map(it => `
             <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--color-border); font-size:13px;">
@@ -634,15 +805,204 @@ const Admin = {
           <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--color-muted);">
             <span>Komisi Platform</span><span>${App.formatRupiah(o.commission_amount || 0)}</span>
           </div>
-        </div>
-        ${o.order_status === 'dikirim' ? `
-          <div style="text-align:right;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="App.closeModal('modal-admin-order'); Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan Pesanan (Resi Delivered)</button>
+          <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; color:var(--color-success);">
+            <span>Hak Bersih Penjual (Dompet)</span><span>${App.formatRupiah(vendorNet)}</span>
           </div>
-        ` : ''}
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          ${needsApprove ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="Admin.processOrderPayment(${o.id}, 'approve')">Approve Pembayaran Escrow</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processOrderPayment(${o.id}, 'reject')">Tolak Pembayaran</button>
+          ` : ''}
+          ${needsRefund ? `
+            <button type="button" class="btn btn-danger btn-sm" onclick="Admin.confirmOrderRefund(${o.id}, '${App.escapeHtml(o.order_number)}')">Konfirmasi Refund ke Pembeli</button>
+          ` : ''}
+          ${o.order_status === 'dikirim' ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.closeModal('modal-admin-order'); Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan Pesanan (Resi Delivered)</button>
+          ` : ''}
+        </div>
       `;
     } catch (err) {
       body.innerHTML = `<div style="color:var(--color-danger); padding:16px;">${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
+  renderWithdrawalsTab() {
+    const pane = document.getElementById('admin-pane-withdrawals');
+    if (!pane || !this._data) return;
+    const withdrawals = this._data.withdrawals || [];
+    const pendingList = withdrawals.filter(w => w.status === 'pending');
+    const pendingTotal = pendingList.reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
+    const paidTotal = withdrawals.filter(w => w.status === 'paid').reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
+
+    pane.innerHTML = `
+      <div style="margin-bottom:16px;">
+        <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Antrean Pencairan Dana Vendor (Withdraw)</h2>
+        <div style="font-size:13px; color:var(--color-muted);">Verifikasi permintaan penarikan saldo dari dompet penjual dan catat nomor referensi transfer bank agar otomatis masuk ke Mini ERP Admin &amp; Vendor.</div>
+      </div>
+
+      <div class="metric-strip" style="margin-bottom:16px;">
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Menunggu Transfer</div>
+          <div class="metric-strip-value">${pendingList.length} Ajuan</div>
+        </div>
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Nominal Pending</div>
+          <div class="metric-strip-value">${App.formatRupiah(pendingTotal)}</div>
+        </div>
+        <div class="metric-strip-item">
+          <div class="metric-strip-label">Total Sudah Ditransfer</div>
+          <div class="metric-strip-value">${App.formatRupiah(paidTotal)}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          ${withdrawals.length === 0 ? `
+            <div style="padding:32px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada pengajuan withdraw dari vendor.</div>
+          ` : `
+            <table class="table" style="margin:0;">
+              <thead>
+                <tr>
+                  <th>Tanggal Ajuan</th>
+                  <th>Toko &amp; Pemilik</th>
+                  <th>Rekening Tujuan</th>
+                  <th class="number-cell">Nominal</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${withdrawals.map(w => {
+                  const badge = w.status === 'paid' ? 'badge-success' : (w.status === 'rejected' ? 'badge-danger' : 'badge-warning');
+                  const label = w.status === 'paid' ? 'Sudah Ditransfer' : (w.status === 'rejected' ? 'Ditolak' : 'Pending');
+                  return `
+                    <tr>
+                      <td style="font-size:12px;">${App.formatDateTime(w.requested_at)}</td>
+                      <td>
+                        <strong>${App.escapeHtml(w.store_name)}</strong>
+                        <div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.owner_name || '-')}</div>
+                      </td>
+                      <td style="font-size:12px;">
+                        <strong>${App.escapeHtml(w.bank_name)}</strong><br>
+                        <span>${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</span>
+                      </td>
+                      <td class="number-cell"><strong>${App.formatRupiah(w.amount)}</strong></td>
+                      <td>
+                        <span class="badge ${badge}">${label}</span>
+                        ${w.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:2px;">Ref: ${App.escapeHtml(w.transfer_ref)}</div>` : ''}
+                        ${w.admin_note ? `<div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.admin_note)}</div>` : ''}
+                      </td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        ${w.status === 'pending' ? `
+                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'paid')">Tandai Ditransfer</button>
+                          <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
+                        ` : '<span style="font-size:12px; color:var(--color-muted);">Selesai</span>'}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          `}
+        </div>
+      </div>
+    `;
+  },
+
+  async saveEscrowSettings(e) {
+    e.preventDefault();
+    const payload = {
+      commission_threshold: parseFloat(document.getElementById('esc-threshold')?.value || 100000),
+      commission_flat_fee: parseFloat(document.getElementById('esc-flat-fee')?.value || 3000),
+      commission_rate: parseFloat(document.getElementById('esc-rate')?.value || 5),
+      commission_cap: parseFloat(document.getElementById('esc-cap')?.value || 50000),
+      min_withdraw_amount: parseFloat(document.getElementById('esc-min-wd')?.value || 20000),
+      escrow_bank_name: (document.getElementById('esc-bank-name')?.value || '').trim(),
+      escrow_account_number: (document.getElementById('esc-acc-number')?.value || '').trim(),
+      escrow_account_holder: (document.getElementById('esc-acc-holder')?.value || '').trim(),
+      escrow_instructions: (document.getElementById('esc-instructions')?.value || '').trim()
+    };
+    try {
+      const res = await App.api('api/escrow.php?action=admin_update_platform_settings', 'POST', payload);
+      if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal menyimpan pengaturan.');
+      App.toast(res.message || 'Pengaturan komisi & Escrow disimpan.', 'success');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async processOrderPayment(orderId, decision) {
+    let reason = '';
+    if (decision === 'reject') {
+      reason = prompt('Masukkan alasan penolakan bukti transfer:') || '';
+      if (!reason.trim()) {
+        App.toast('Alasan penolakan wajib diisi.', 'warning');
+        return;
+      }
+    }
+    try {
+      const res = await App.api('api/escrow.php?action=admin_approve_payment', 'POST', {
+        order_id: orderId,
+        decision,
+        reason: reason.trim()
+      });
+      if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal memproses pembayaran.');
+      App.toast(res.message, 'success');
+      App.closeModal('modal-admin-order');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async confirmOrderRefund(orderId, orderNumber) {
+    const ref = prompt(`Masukkan referensi transfer refund untuk pesanan #${orderNumber || orderId} (opsional):`, '') || '';
+    try {
+      const res = await App.api('api/escrow.php?action=admin_confirm_refund', 'POST', {
+        order_id: orderId,
+        refund_reference: ref.trim(),
+        refund_note: 'Refund disetujui & ditransfer oleh Admin Escrow'
+      });
+      if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal mengonfirmasi refund.');
+      App.toast(res.message, 'success');
+      App.closeModal('modal-admin-order');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async processWithdrawal(withdrawalId, decision) {
+    let transferRef = '';
+    let adminNote = '';
+    if (decision === 'paid') {
+      transferRef = prompt('Masukkan nomor referensi transfer bank ke vendor (contoh: TRF-BCA-12345):') || '';
+      if (!transferRef.trim()) {
+        App.toast('Referensi transfer wajib diisi saat menandai sudah ditransfer.', 'warning');
+        return;
+      }
+    } else {
+      adminNote = prompt('Masukkan alasan penolakan withdraw:') || '';
+      if (!adminNote.trim()) {
+        App.toast('Alasan penolakan wajib diisi.', 'warning');
+        return;
+      }
+    }
+    try {
+      const res = await App.api('api/escrow.php?action=admin_process_withdraw', 'POST', {
+        withdrawal_id: withdrawalId,
+        decision,
+        transfer_ref: transferRef.trim(),
+        admin_note: adminNote.trim()
+      });
+      if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal memproses withdraw.');
+      App.toast(res.message, 'success');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
     }
   },
 

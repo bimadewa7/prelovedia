@@ -180,7 +180,7 @@ const Vendor = {
       // Action queue items
       const paymentVerifOrders = orders.filter(o => o.payment_status === 'menunggu_verifikasi');
       const pendingShipmentOrders = orders.filter(o => o.order_status === 'diproses');
-      const lowStocks = stocks.filter(s => s.stock_quantity <= 1);
+      const lowStocks = stocks.filter(s => Boolean(s.low_stock_alert) && (parseInt(s.stock_quantity, 10) || 0) <= 1);
 
       // Update badges in sidebar & mobile bottom bar
       this.syncOrderBadges(orders);
@@ -749,6 +749,8 @@ const Vendor = {
         if (fundEl) fundEl.value = 'kas';
         const autoJrnEl = document.getElementById('vprod-auto-journal');
         if (autoJrnEl) autoJrnEl.checked = true;
+        const lowAlertEl = document.getElementById('vprod-low-stock-alert');
+        if (lowAlertEl) lowAlertEl.checked = Boolean(p.low_stock_alert);
 
         const hasVar = !!p.has_variants;
         if (hasVarCheckbox) hasVarCheckbox.checked = hasVar;
@@ -783,6 +785,8 @@ const Vendor = {
       if (fundEl) fundEl.value = 'kas';
       const autoJrnEl = document.getElementById('vprod-auto-journal');
       if (autoJrnEl) autoJrnEl.checked = true;
+      const lowAlertEl = document.getElementById('vprod-low-stock-alert');
+      if (lowAlertEl) lowAlertEl.checked = false;
       document.getElementById('vprod-stock').value = 1;
       document.getElementById('vprod-status').value = 'aktif';
       if (hasVarCheckbox) hasVarCheckbox.checked = false;
@@ -872,6 +876,7 @@ const Vendor = {
     const fundingSource = document.getElementById('vprod-funding-source')?.value || 'kas';
     const autoJournal = document.getElementById('vprod-auto-journal') ? !!document.getElementById('vprod-auto-journal').checked : true;
     let stock = parseInt(document.getElementById('vprod-stock').value) || 0;
+    const lowStockAlert = !!document.getElementById('vprod-low-stock-alert')?.checked;
     const status = document.getElementById('vprod-status').value;
     const desc = document.getElementById('vprod-desc').value.trim();
 
@@ -923,6 +928,7 @@ const Vendor = {
       funding_source: fundingSource,
       auto_journal: autoJournal,
       stock_quantity: stock,
+      low_stock_alert: lowStockAlert,
       status,
       description: desc,
       has_variants: hasVariants,
@@ -1623,13 +1629,14 @@ const Vendor = {
     const movements = this._invMovesCache || [];
     const totalSku = stocks.length;
     const totalUnits = stocks.reduce((s, x) => s + (parseInt(x.stock_quantity) || 0), 0);
-    const lowCount = stocks.filter(x => (parseInt(x.stock_quantity) || 0) <= 1).length;
+    const lowCount = stocks.filter(x => Boolean(x.low_stock_alert) && (parseInt(x.stock_quantity) || 0) <= 1).length;
     const totalValue = stocks.reduce((s, x) => s + ((parseFloat(x.price) || 0) * (parseInt(x.stock_quantity) || 0)), 0);
 
     const kw = (this.inventorySearch || '').toLowerCase().trim();
     const filteredStocks = stocks.filter(s => {
-      if (this.inventoryFilter === 'low' && (parseInt(s.stock_quantity) || 0) > 1) return false;
-      if (this.inventoryFilter === 'ok' && (parseInt(s.stock_quantity) || 0) <= 1) return false;
+      const isLowAlerted = Boolean(s.low_stock_alert) && (parseInt(s.stock_quantity) || 0) <= 1;
+      if (this.inventoryFilter === 'low' && !isLowAlerted) return false;
+      if (this.inventoryFilter === 'ok' && isLowAlerted) return false;
       if (kw) {
         const hay = `${s.name || ''} ${s.category || ''} ${s.condition_desc || ''}`.toLowerCase();
         if (!hay.includes(kw)) return false;
@@ -1735,7 +1742,7 @@ const Vendor = {
                         <td class="number-cell" style="color:var(--color-muted);">${App.formatRupiah(s.cost_price || 0)}</td>
                         <td class="number-cell">${s.total_sold ? Math.abs(s.total_sold) : 0} unit</td>
                         <td class="number-cell">
-                          <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
+                          <span class="badge ${(s.low_stock_alert && s.stock_quantity <= 1) ? 'badge-danger' : (s.stock_quantity <= 0 ? 'badge-muted' : 'badge-success')}">${s.stock_quantity} unit</span>
                         </td>
                         <td style="text-align:right;">
                           <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.openStockAdjustmentModal(${s.id})">Sesuaikan</button>
@@ -1754,7 +1761,7 @@ const Vendor = {
                         <div class="mobile-data-card-title">${App.escapeHtml(s.name)}</div>
                         <div class="mobile-data-card-meta">${App.escapeHtml(s.category || '')} &bull; Jual: ${App.formatRupiah(s.price || 0)}</div>
                       </div>
-                      <span class="badge ${s.stock_quantity > 1 ? 'badge-success' : 'badge-danger'}">${s.stock_quantity} unit</span>
+                      <span class="badge ${(s.low_stock_alert && s.stock_quantity <= 1) ? 'badge-danger' : (s.stock_quantity <= 0 ? 'badge-muted' : 'badge-success')}">${s.stock_quantity} unit</span>
                     </div>
                     <div class="mobile-data-card-body">
                       <div class="mobile-data-card-row">

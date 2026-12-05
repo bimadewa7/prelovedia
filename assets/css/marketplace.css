@@ -1766,7 +1766,8 @@
 
 .category-carousel-track .product-card-store {
   font-size: 11px;
-  color: #6B7280;
+  color: var(--color-muted, #4B5563);
+  font-weight: 500;
 }
 
 .category-carousel-track .product-name {
@@ -3860,7 +3861,8 @@
 
 .product-card-store {
   font-size: 11px;
-  color: var(--color-subtle, #6B7280);
+  color: var(--color-muted, #4B5563);
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4967,6 +4969,16 @@
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .modal-title,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-art-title {
   color: var(--fm-ink) !important;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-carousel-track .product-card-store,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .product-card-store {
+  color: #CBD5E1 !important;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-carousel-track .product-price-strike,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .product-price-strike {
+  color: #94A3B8 !important;
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .btn-secondary {

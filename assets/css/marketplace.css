@@ -3092,11 +3092,14 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 4px 2px;
+  padding: 4px 4px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
   border-radius: 9999px;
   color: var(--color-subtle, #64748B);
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -3112,7 +3115,8 @@
   transform: scale(0.95);
 }
 
-.mobile-bottom-tab.active {
+.mobile-bottom-tab.active,
+.mobile-bottom-tab.is-popover-open {
   color: var(--color-primary, #2563EB);
   background: #EFF6FF;
   font-weight: 700;
@@ -3141,6 +3145,86 @@
   align-items: center;
   justify-content: center;
   box-shadow: 0 1px 4px rgba(37, 99, 235, 0.35);
+}
+
+/* Mobile Manage Popover (CMS & ERP Shortcut above Bottom Tab Bar) */
+.mobile-manage-popover {
+  position: fixed;
+  right: 12px;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 265;
+  width: min(272px, calc(100vw - 24px));
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 20px;
+  box-shadow: 0 14px 36px -6px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+  padding: 8px;
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.mobile-manage-popover.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.mobile-manage-popover-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mobile-manage-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--color-ink, #0F172A);
+  background: var(--color-muted-surface, #F8FAFC);
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.mobile-manage-item:hover,
+.mobile-manage-item:active {
+  text-decoration: none;
+  background: #EFF6FF;
+  transform: scale(0.985);
+}
+
+.mobile-manage-item-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #DBEAFE;
+  color: var(--color-primary, #2563EB);
+  flex-shrink: 0;
+}
+
+.mobile-manage-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mobile-manage-item-text strong {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.mobile-manage-item-text small {
+  font-size: 11px;
+  color: var(--color-subtle, #64748B);
+  line-height: 1.25;
 }
 
 /* Floating Bottom Handle Pill (Legacy Fallback) */
@@ -3364,6 +3448,7 @@
   .nav-mobile-drawer,
   .mobile-drawer-dock,
   .mobile-bottom-nav,
+  .mobile-manage-popover,
   .mobile-drawer-backdrop {
     display: none !important;
   }
@@ -5030,6 +5115,7 @@
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-header-omnibox,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-left-rail,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-bottom-nav,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-manage-popover,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .nav-mobile-drawer,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .floating-bottom-omnibox,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-profile-dropdown,
@@ -5053,6 +5139,32 @@
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workspace-segmented {
   background: var(--fm-muted-surface);
   border-color: var(--fm-border);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-bottom-tab.active,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-bottom-tab.is-popover-open {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60A5FA;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-manage-item {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.16);
+  color: #F8FAFC;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-manage-item:hover,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-manage-item:active {
+  background: rgba(59, 130, 246, 0.2);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-manage-item-icon {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60A5FA;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .mobile-manage-item-text small {
+  color: #94A3B8;
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workspace-seg-item.active {

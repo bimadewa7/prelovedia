@@ -1214,14 +1214,19 @@ const App = {
       if (drawerAdmin) drawerAdmin.style.display = isAdmin ? '' : 'none';
       if (drawerAdminErp) drawerAdminErp.style.display = isAdmin ? '' : 'none';
 
-      const bottomVendor = document.getElementById('bottom-btn-vendor');
-      const bottomErp = document.getElementById('bottom-btn-erp');
-      const bottomAdmin = document.getElementById('bottom-btn-admin');
-      const bottomAdminErp = document.getElementById('bottom-btn-admin-erp');
-      if (bottomVendor) bottomVendor.style.display = isVendor ? '' : 'none';
-      if (bottomErp) bottomErp.style.display = isVendor ? '' : 'none';
-      if (bottomAdmin) bottomAdmin.style.display = isAdmin ? '' : 'none';
-      if (bottomAdminErp) bottomAdminErp.style.display = isAdmin ? '' : 'none';
+      const bottomDeals = document.getElementById('bottom-btn-deals');
+      const bottomManage = document.getElementById('bottom-btn-manage');
+      const manageVendor = document.getElementById('mobile-manage-vendor');
+      const manageErp = document.getElementById('mobile-manage-erp');
+      const manageAdmin = document.getElementById('mobile-manage-admin');
+      const manageAdminErp = document.getElementById('mobile-manage-admin-erp');
+      if (bottomDeals) bottomDeals.style.display = isVendor ? 'none' : '';
+      if (bottomManage) bottomManage.style.display = (isVendor || isAdmin) ? '' : 'none';
+      if (manageVendor) manageVendor.style.display = isVendor ? '' : 'none';
+      if (manageErp) manageErp.style.display = isVendor ? '' : 'none';
+      if (manageAdmin) manageAdmin.style.display = isAdmin ? '' : 'none';
+      if (manageAdminErp) manageAdminErp.style.display = isAdmin ? '' : 'none';
+      if (!isVendor && !isAdmin) this.closeMobileManageMenu();
 
       if (authActionsMobile) {
         authActionsMobile.innerHTML = `
@@ -1241,10 +1246,13 @@ const App = {
         const el = document.querySelector(`#nav-mobile-menu-drawer [data-drawer-view="${v}"]`);
         if (el) el.style.display = '';
       });
-      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'rail-btn-admin-erp', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp', 'bottom-btn-vendor', 'bottom-btn-erp', 'bottom-btn-admin', 'bottom-btn-admin-erp'].forEach(id => {
+      const bottomDeals = document.getElementById('bottom-btn-deals');
+      if (bottomDeals) bottomDeals.style.display = '';
+      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'rail-btn-admin-erp', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp', 'bottom-btn-manage', 'mobile-manage-vendor', 'mobile-manage-erp', 'mobile-manage-admin', 'mobile-manage-admin-erp'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
       });
+      this.closeMobileManageMenu();
 
       if (railAuthLabel) railAuthLabel.textContent = 'Sign in';
       if (railAvatarIcon) {
@@ -1332,23 +1340,54 @@ const App = {
     if (isVendor) {
       applyBadge('rail-btn-vendor', cmsCount, 'shop-rail-badge', wb.cms_hint);
       applyBadge('rail-btn-erp', erpCount, 'shop-rail-badge', wb.erp_hint);
-      applyBadge('bottom-btn-vendor', cmsCount, 'shop-bottom-badge');
-      applyBadge('bottom-btn-erp', erpCount, 'shop-bottom-badge');
+      applyBadge('bottom-btn-manage', totalCount, 'shop-bottom-badge');
+      applyBadge('mobile-manage-vendor', cmsCount, 'shop-inline-badge');
+      applyBadge('mobile-manage-erp', erpCount, 'shop-inline-badge');
       applyBadge('drawer-btn-vendor', cmsCount, 'shop-inline-badge');
       applyBadge('drawer-btn-erp', erpCount, 'shop-inline-badge');
     } else if (isAdmin) {
       applyBadge('rail-btn-admin', cmsCount, 'shop-rail-badge', wb.cms_hint);
       applyBadge('rail-btn-admin-erp', erpCount, 'shop-rail-badge', wb.erp_hint);
-      applyBadge('bottom-btn-admin', cmsCount, 'shop-bottom-badge');
-      applyBadge('bottom-btn-admin-erp', erpCount, 'shop-bottom-badge');
+      applyBadge('bottom-btn-manage', totalCount, 'shop-bottom-badge');
+      applyBadge('mobile-manage-admin', cmsCount, 'shop-inline-badge');
+      applyBadge('mobile-manage-admin-erp', erpCount, 'shop-inline-badge');
       applyBadge('drawer-btn-admin', cmsCount, 'shop-inline-badge');
       applyBadge('drawer-btn-admin-erp', erpCount, 'shop-inline-badge');
     } else {
       ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'rail-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-rail-badge'));
-      ['bottom-btn-vendor', 'bottom-btn-erp', 'bottom-btn-admin', 'bottom-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-bottom-badge'));
-      ['drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-inline-badge'));
+      applyBadge('bottom-btn-manage', 0, 'shop-bottom-badge');
+      ['mobile-manage-vendor', 'mobile-manage-erp', 'mobile-manage-admin', 'mobile-manage-admin-erp', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-inline-badge'));
     }
     applyBadge('rail-btn-auth', (isVendor || isAdmin) ? totalCount : 0, 'shop-rail-badge');
+  },
+
+  toggleMobileManageMenu(e) {
+    if (e) e.stopPropagation();
+    const popover = document.getElementById('mobile-manage-popover');
+    const btn = document.getElementById('bottom-btn-manage');
+    if (!popover || !btn) return;
+    const isOpen = !popover.hasAttribute('hidden');
+    if (isOpen) {
+      this.closeMobileManageMenu();
+    } else {
+      popover.removeAttribute('hidden');
+      popover.classList.add('is-open');
+      btn.setAttribute('aria-expanded', 'true');
+      btn.classList.add('is-popover-open');
+    }
+  },
+
+  closeMobileManageMenu() {
+    const popover = document.getElementById('mobile-manage-popover');
+    const btn = document.getElementById('bottom-btn-manage');
+    if (popover) {
+      popover.classList.remove('is-open');
+      popover.setAttribute('hidden', '');
+    }
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      btn.classList.remove('is-popover-open');
+    }
   },
 
   bindEvents() {
@@ -1380,6 +1419,7 @@ const App = {
         }
         this.closeProfileDropdown();
         this.closeMobileMenu();
+        this.closeMobileManageMenu();
       }
     });
 
@@ -1402,6 +1442,11 @@ const App = {
       const dockBtn = document.getElementById('btn-toggle-mobile-menu');
       if (drawer && drawer.style.display !== 'none' && !drawer.contains(e.target) && (!dockBtn || !dockBtn.contains(e.target))) {
         this.closeMobileMenu();
+      }
+      const managePopover = document.getElementById('mobile-manage-popover');
+      const manageBtn = document.getElementById('bottom-btn-manage');
+      if (managePopover && !managePopover.hasAttribute('hidden') && !managePopover.contains(e.target) && (!manageBtn || !manageBtn.contains(e.target))) {
+        this.closeMobileManageMenu();
       }
     });
   },

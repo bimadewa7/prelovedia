@@ -2156,27 +2156,41 @@ const App = {
     const isDark = theme === 'dark';
     const sunSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
     const moonSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    const sunSvg15 = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+    const moonSvg15 = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    const nextModeLabel = isDark ? 'Light Mode' : 'Dark Mode';
     document.querySelectorAll('.theme-switch-btn').forEach(btn => {
       btn.setAttribute('aria-pressed', String(isDark));
       const iconEl = btn.querySelector('.theme-switch-icon');
       const labelEl = btn.querySelector('.theme-switch-label');
       if (iconEl) iconEl.innerHTML = isDark ? sunSvg : moonSvg;
-      if (labelEl) labelEl.textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
+      if (labelEl) labelEl.textContent = nextModeLabel;
     });
-    document.querySelectorAll('.theme-drawer-switch').forEach(btn => {
+    document.querySelectorAll('.theme-drawer-switch, .theme-dropdown-row').forEach(btn => {
       btn.setAttribute('aria-checked', String(isDark));
       const track = btn.querySelector('.theme-pill-track');
       if (track) track.classList.toggle('is-dark', isDark);
+      const labelWrap = btn.querySelector('span');
+      if (labelWrap) {
+        const svgEl = labelWrap.querySelector('svg');
+        if (svgEl) svgEl.outerHTML = isDark ? sunSvg15 : moonSvg15;
+        const textSpan = labelWrap.querySelector('span');
+        if (textSpan) textSpan.textContent = nextModeLabel;
+      }
     });
   },
 
   renderThemeSwitchRowHtml() {
     const isDark = this.getTheme() === 'dark';
+    const iconSvg = isDark
+      ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+      : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    const label = isDark ? 'Light Mode' : 'Dark Mode';
     return `
       <button type="button" class="theme-dropdown-row" role="switch" aria-checked="${isDark}" onclick="App.toggleTheme()">
         <span style="display:inline-flex; align-items:center; gap:8px;">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-          <span>Mode Gelap</span>
+          ${iconSvg}
+          <span>${label}</span>
         </span>
         <span class="theme-pill-track ${isDark ? 'is-dark' : ''}" aria-hidden="true"></span>
       </button>

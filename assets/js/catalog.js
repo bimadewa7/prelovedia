@@ -819,9 +819,11 @@ const Catalog = {
 
     section.innerHTML = `
       <div class="categories-section-header">
-        <button type="button" class="categories-unified-trigger" onclick="App.navigate('explore');" title="Jelajahi Semua Kategori">
+        <button type="button" class="categories-unified-trigger" onclick="App.navigate('explore');" title="Lihat Semua Kategori" aria-label="Kategori Pilihan, Lihat Semua">
           <span class="section-headline" style="margin:0;">Kategori Pilihan</span>
-          <span class="categories-unified-cta">Lihat Semua &rarr;</span>
+          <span class="categories-unified-cta" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </span>
         </button>
       </div>
       <div class="categories-carousel-viewport" id="categories-carousel-viewport">

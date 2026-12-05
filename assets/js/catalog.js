@@ -814,9 +814,8 @@ const Catalog = {
       { name: 'Hobi & Koleksi', label: 'Hobi & Koleksi' }
     ];
 
-    const isMobileCat = typeof window !== 'undefined' && window.innerWidth <= 639;
-    this._catMobileMode = isMobileCat;
-    const cardsToRender = isMobileCat ? [...cards, ...cards, ...cards] : cards;
+    this._categoryCardList = cards;
+    this._catMobileMode = typeof window !== 'undefined' && window.innerWidth <= 639;
 
     section.innerHTML = `
       <div class="categories-section-header">
@@ -828,15 +827,21 @@ const Catalog = {
           </span>
         </div>
         <div class="categories-header-controls">
+          <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(-1);" aria-label="Kategori sebelumnya" title="Sebelumnya">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateCategoryCarousel(1);" aria-label="Kategori berikutnya" title="Berikutnya">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('explore');">Lihat Semua &rarr;</button>
         </div>
       </div>
       <div class="categories-carousel-viewport" id="categories-carousel-viewport">
         <div class="categories-carousel-track" id="categories-carousel-track">
-          ${cardsToRender.map((c, idx) => {
+          ${cards.map((c, idx) => {
             const isActive = (this.activeCategory || 'Semua') === c.name;
             return `
-              <button type="button" class="category-feature-card reveal-stagger ${isActive ? 'is-active' : ''}" data-cat-name="${App.escapeHtml(c.name)}" style="--stagger-i:${idx % cards.length};" onclick="Catalog.selectCategoryFromCard('${App.escapeHtml(c.name)}')" aria-pressed="${isActive ? 'true' : 'false'}">
+              <button type="button" class="category-feature-card ${isActive ? 'is-active' : ''}" data-cat-name="${App.escapeHtml(c.name)}" data-cat-idx="${idx}" onclick="Catalog.selectCategoryFromCard('${App.escapeHtml(c.name)}')" aria-pressed="${isActive ? 'true' : 'false'}">
                 <div class="category-feature-content">
                   <span class="category-feature-title">${App.escapeHtml(c.label)}</span>
                 </div>
@@ -851,18 +856,12 @@ const Catalog = {
     `;
 
     const viewport = document.getElementById('categories-carousel-viewport');
-    const track = document.getElementById('categories-carousel-track');
-    if (isMobileCat && viewport && track) {
-      track.scrollLeft = 0;
-    }
+    this.layoutCategoryFadingCarousel();
 
     if (!this._catResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       this._catResizeBound = true;
       window.addEventListener('resize', () => {
-        const nextMobile = window.innerWidth <= 639;
-        if (nextMobile !== this._catMobileMode) {
-          this.renderCategoriesFeatureGrid();
-        }
+        this.layoutCategoryFadingCarousel();
       });
     }
     if (viewport && !viewport.dataset.carouselBound) {
@@ -881,41 +880,80 @@ const Catalog = {
       });
 
       this.bindSwipeGesture(viewport, {
-        onStart: () => {
-          if (typeof window !== 'undefined' && window.innerWidth <= 640) return;
-          this._catCarouselPaused = true;
-          const tr = document.getElementById('categories-carousel-track');
-          if (tr && !this._catCarouselTransitioning) tr.style.transition = 'none';
-        },
-        onMove: (dx) => {
-          if (typeof window !== 'undefined' && window.innerWidth <= 640) return;
-          const tr = document.getElementById('categories-carousel-track');
-          if (tr && !this._catCarouselTransitioning) {
-            tr.style.transform = `translateX(${Math.round(dx * 0.65)}px)`;
-          }
-        },
         onEnd: (dx) => {
-          if (typeof window !== 'undefined' && window.innerWidth <= 640) return;
           this._catCarouselPaused = false;
-          const tr = document.getElementById('categories-carousel-track');
-          if (this._catCarouselTransitioning) return;
-
-          if (Math.abs(dx) > 45) {
-            if (tr) {
-              tr.style.transition = 'none';
-              tr.style.transform = 'translateX(0)';
-              void tr.offsetWidth;
-            }
+          if (Math.abs(dx) > 40) {
             this.rotateCategoryCarousel(dx < 0 ? 1 : -1);
-          } else if (tr) {
-            tr.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)';
-            tr.style.transform = 'translateX(0)';
           }
         }
       });
     }
 
     this.stopCategoryCarouselAutoplay();
+  },
+
+  layoutCategoryFadingCarousel() {
+    const viewport = document.getElementById('categories-carousel-viewport');
+    const track = document.getElementById('categories-carousel-track');
+    if (!track) return;
+    const cardEls = Array.from(track.querySelectorAll('.category-feature-card'));
+    const total = cardEls.length;
+    if (!total) return;
+
+    const current = this.activeCategory || 'Semua';
+    let centerIdx = cardEls.findIndex(el => el.getAttribute('data-cat-name') === current);
+    if (centerIdx < 0) centerIdx = 0;
+
+    const vw = (viewport && viewport.clientWidth) ? viewport.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1024);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 639;
+    const step1 = isMobile ? Math.max(138, Math.min(182, Math.round(vw * 0.45))) : (vw < 900 ? 215 : 246);
+    const step2 = isMobile ? Math.round(step1 * 1.85) : Math.round(step1 * 1.86);
+    const step3 = Math.round(step1 * 2.25);
+    const half = Math.floor(total / 2);
+
+    cardEls.forEach((card, idx) => {
+      let delta = ((idx - centerIdx + total + half) % total) - half;
+      let x = 0;
+      let scale = 1.06;
+      let opacity = 1;
+      let blur = 0;
+      let z = 10;
+      let pointer = 'auto';
+
+      if (delta === 0) {
+        x = 0;
+        scale = isMobile ? 1.04 : 1.06;
+        opacity = 1;
+        blur = 0;
+        z = 10;
+      } else if (Math.abs(delta) === 1) {
+        x = delta * step1;
+        scale = isMobile ? 0.86 : 0.89;
+        opacity = isMobile ? 0.62 : 0.72;
+        blur = 0.6;
+        z = 6;
+      } else if (Math.abs(delta) === 2) {
+        x = delta * step2;
+        scale = isMobile ? 0.74 : 0.77;
+        opacity = isMobile ? 0.22 : 0.34;
+        blur = 1.6;
+        z = 3;
+      } else {
+        x = (delta >= 0 ? 1 : -1) * step3;
+        scale = 0.64;
+        opacity = 0;
+        blur = 2.5;
+        z = 1;
+        pointer = 'none';
+      }
+
+      card.style.setProperty('--cat-x', `${x}px`);
+      card.style.setProperty('--cat-scale', String(scale));
+      card.style.setProperty('--cat-opacity', String(opacity));
+      card.style.setProperty('--cat-blur', `${blur}px`);
+      card.style.setProperty('--cat-z', String(z));
+      card.style.setProperty('--cat-pointer', pointer);
+    });
   },
 
   scrollToCategoriesShowcase() {
@@ -932,8 +970,12 @@ const Catalog = {
   },
 
   selectCategoryFromCard(catName) {
-    const nextCat = (this.activeCategory === catName && catName !== 'Semua') ? 'Semua' : catName;
-    this.setCategory(nextCat, { keepScroll: true });
+    const current = this.activeCategory || 'Semua';
+    if (current === catName) {
+      this.layoutCategoryFadingCarousel();
+      return;
+    }
+    this.setCategory(catName, { keepScroll: true });
     this.scrollToCategoriesShowcase();
   },
 
@@ -944,6 +986,7 @@ const Catalog = {
       card.classList.toggle('is-active', isActive);
       card.setAttribute('aria-pressed', String(isActive));
     });
+    this.layoutCategoryFadingCarousel();
 
     const pill = document.getElementById('categories-active-pill');
     const pillName = document.getElementById('categories-active-pill-name');
@@ -959,57 +1002,15 @@ const Catalog = {
 
   rotateCategoryCarousel(direction = 1) {
     const track = document.getElementById('categories-carousel-track');
-    if (!track || track.children.length <= 1 || this._catCarouselTransitioning) return;
-
-    const firstCard = track.firstElementChild;
-    const gap = 14;
-    const step = (firstCard ? firstCard.getBoundingClientRect().width : 220) + gap;
-    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (reduced || !firstCard || firstCard.getBoundingClientRect().width === 0) {
-      if (direction > 0) {
-        track.appendChild(track.firstElementChild);
-      } else {
-        track.insertBefore(track.lastElementChild, track.firstElementChild);
-      }
-      return;
-    }
-
-    this._catCarouselTransitioning = true;
-
-    if (direction > 0) {
-      track.style.transition = 'transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)';
-      track.style.transform = `translateX(-${step}px)`;
-
-      const finishForward = () => {
-        track.removeEventListener('transitionend', finishForward);
-        clearTimeout(fallbackTimer);
-        track.style.transition = 'none';
-        if (track.firstElementChild) track.appendChild(track.firstElementChild);
-        track.style.transform = 'translateX(0)';
-        void track.offsetWidth;
-        this._catCarouselTransitioning = false;
-      };
-      const fallbackTimer = setTimeout(finishForward, 560);
-      track.addEventListener('transitionend', finishForward, { once: true });
-    } else {
-      track.style.transition = 'none';
-      if (track.lastElementChild) track.insertBefore(track.lastElementChild, track.firstElementChild);
-      track.style.transform = `translateX(-${step}px)`;
-      void track.offsetWidth;
-
-      track.style.transition = 'transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)';
-      track.style.transform = 'translateX(0)';
-
-      const finishBack = () => {
-        track.removeEventListener('transitionend', finishBack);
-        clearTimeout(fallbackTimer);
-        this._catCarouselTransitioning = false;
-      };
-      const fallbackTimer = setTimeout(finishBack, 560);
-      track.addEventListener('transitionend', finishBack, { once: true });
-    }
+    if (!track) return;
+    const cardEls = Array.from(track.querySelectorAll('.category-feature-card'));
+    if (cardEls.length <= 1) return;
+    const current = this.activeCategory || 'Semua';
+    let idx = cardEls.findIndex(el => el.getAttribute('data-cat-name') === current);
+    if (idx < 0) idx = 0;
+    const nextIdx = (idx + (direction >= 0 ? 1 : -1) + cardEls.length) % cardEls.length;
+    const nextCat = cardEls[nextIdx].getAttribute('data-cat-name') || 'Semua';
+    this.setCategory(nextCat, { keepScroll: true });
   },
 
   startCategoryCarouselAutoplay() {

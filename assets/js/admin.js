@@ -349,10 +349,16 @@ const Admin = {
                     <label class="form-label" for="esc-acc-number">Nomor Rekening Escrow</label>
                     <input type="text" id="esc-acc-number" class="form-control" value="${App.escapeHtml(esc.escrow_account_number || '')}" placeholder="1234567890" required>
                   </div>
+                <div class="input-row input-row-2" style="margin-bottom:10px;">
                   <div class="form-group">
                     <label class="form-label" for="esc-acc-holder">Atas Nama Pemilik Rekening</label>
                     <input type="text" id="esc-acc-holder" class="form-control" value="${App.escapeHtml(esc.escrow_account_holder || '')}" placeholder="PT Prelovedia Escrow Indonesia" required>
                   </div>
+                  <div class="form-group">
+                    <label class="form-label" for="esc-admin-wa">Nomor WhatsApp Admin Escrow (untuk Buyer kirim bukti)</label>
+                    <input type="text" id="esc-admin-wa" class="form-control" value="${App.escapeHtml(esc.escrow_admin_whatsapp || '')}" placeholder="6281234567890" required>
+                  </div>
+                </div>
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="esc-instructions">Instruksi Pembayaran untuk Pembeli</label>
@@ -877,6 +883,11 @@ const Admin = {
                 ${withdrawals.map(w => {
                   const badge = w.status === 'paid' ? 'badge-success' : (w.status === 'rejected' ? 'badge-danger' : 'badge-warning');
                   const label = w.status === 'paid' ? 'Sudah Ditransfer' : (w.status === 'rejected' ? 'Ditolak' : 'Pending');
+                  const mLabel = (w.payout_method_type || 'bank').toUpperCase();
+                  let waDigits = String(w.vendor_whatsapp || '').replace(/[^0-9]/g, '');
+                  if (waDigits.startsWith('0')) waDigits = '62' + waDigits.slice(1);
+                  const waText = encodeURIComponent(`Halo ${w.store_name}, terkait pengajuan withdraw Anda sebesar ${App.formatRupiah(w.amount)} di Prelovedia.`);
+                  const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${waText}` : '';
                   return `
                     <tr>
                       <td style="font-size:12px;">${App.formatDateTime(w.requested_at)}</td>
@@ -885,20 +896,32 @@ const Admin = {
                         <div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.owner_name || '-')}</div>
                       </td>
                       <td style="font-size:12px;">
-                        <strong>${App.escapeHtml(w.bank_name)}</strong><br>
-                        <span>${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</span>
+                        <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
+                        ${w.payout_method_type === 'qris' ? `
+                          <strong>QRIS a/n ${App.escapeHtml(w.account_holder)}</strong>
+                          ${w.qris_image_url ? `
+                            <div style="margin-top:4px;">
+                              <a href="${App.escapeHtml(w.qris_image_url)}" target="_blank" rel="noopener" style="font-size:11px; font-weight:600;">Lihat / Scan QRIS &rarr;</a>
+                            </div>
+                          ` : ''}
+                        ` : `
+                          <strong>${App.escapeHtml(w.bank_name)}</strong><br>
+                          <span>${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</span>
+                        `}
                       </td>
                       <td class="number-cell"><strong>${App.formatRupiah(w.amount)}</strong></td>
                       <td>
                         <span class="badge ${badge}">${label}</span>
                         ${w.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:2px;">Ref: ${App.escapeHtml(w.transfer_ref)}</div>` : ''}
+                        ${w.transfer_proof_url ? `<div><a href="${App.escapeHtml(w.transfer_proof_url)}" target="_blank" rel="noopener" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer &rarr;</a></div>` : ''}
                         ${w.admin_note ? `<div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.admin_note)}</div>` : ''}
                       </td>
                       <td style="text-align:right; white-space:nowrap;">
+                        ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA</a>` : ''}
                         ${w.status === 'pending' ? `
-                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'paid')">Tandai Ditransfer</button>
+                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
                           <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
-                        ` : '<span style="font-size:12px; color:var(--color-muted);">Selesai</span>'}
+                        ` : ''}
                       </td>
                     </tr>
                   `;
@@ -922,6 +945,7 @@ const Admin = {
       escrow_bank_name: (document.getElementById('esc-bank-name')?.value || '').trim(),
       escrow_account_number: (document.getElementById('esc-acc-number')?.value || '').trim(),
       escrow_account_holder: (document.getElementById('esc-acc-holder')?.value || '').trim(),
+      escrow_admin_whatsapp: (document.getElementById('esc-admin-wa')?.value || '').trim(),
       escrow_instructions: (document.getElementById('esc-instructions')?.value || '').trim()
     };
     try {
@@ -972,6 +996,127 @@ const Admin = {
       await this.loadWorkbenchData();
     } catch (err) {
       App.toast(err.message, 'error');
+    }
+  },
+
+  openWithdrawProcessModal(withdrawalId) {
+    const w = (this._data && Array.isArray(this._data.withdrawals))
+      ? this._data.withdrawals.find(x => Number(x.id) === Number(withdrawalId))
+      : null;
+    const body = document.getElementById('modal-admin-order-body');
+    if (!w || !body) return;
+
+    let waDigits = String(w.vendor_whatsapp || '').replace(/[^0-9]/g, '');
+    if (waDigits.startsWith('0')) waDigits = '62' + waDigits.slice(1);
+    const waText = encodeURIComponent(`Halo ${w.store_name}, dana withdraw sebesar ${App.formatRupiah(w.amount)} sedang diproses oleh Admin Prelovedia.`);
+    const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${waText}` : '';
+
+    body.innerHTML = `
+      <div style="margin-bottom:14px;">
+        <h4 style="margin:0 0 4px; font-size:17px;">Proses Transfer Withdraw Vendor</h4>
+        <div style="font-size:12.5px; color:var(--color-muted);">Toko: <strong>${App.escapeHtml(w.store_name)}</strong> (${App.escapeHtml(w.owner_name || '-')})</div>
+      </div>
+
+      <div style="padding:12px 14px; border-radius:10px; background:var(--color-paper); border:1px solid var(--color-border); margin-bottom:14px; font-size:13px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span>Nominal Harus Ditransfer:</span>
+          <strong style="font-size:18px; color:var(--color-primary);">${App.formatRupiah(w.amount)}</strong>
+        </div>
+        <div><strong>Metode:</strong> ${App.escapeHtml((w.payout_method_type || 'bank').toUpperCase())}</div>
+        ${w.payout_method_type === 'qris' ? `
+          <div><strong>Atas Nama:</strong> ${App.escapeHtml(w.account_holder)}</div>
+          ${w.qris_image_url ? `
+            <div style="margin-top:8px;">
+              <a href="${App.escapeHtml(w.qris_image_url)}" target="_blank" rel="noopener">
+                <img src="${App.escapeHtml(w.qris_image_url)}" alt="QRIS Toko" style="width:150px; height:150px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); background:#FFFFFF;">
+              </a>
+              <div style="font-size:11px; color:var(--color-muted); margin-top:2px;">Klik gambar QRIS untuk memperbesar &amp; scan.</div>
+            </div>
+          ` : ''}
+        ` : `
+          <div><strong>Bank / E-Wallet:</strong> ${App.escapeHtml(w.bank_name)}</div>
+          <div><strong>Nomor Rekening / HP:</strong> ${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</div>
+        `}
+        ${waUrl ? `
+          <div style="margin-top:10px;">
+            <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA Vendor (Kirim Bukti via WA) &rarr;</a>
+          </div>
+        ` : ''}
+      </div>
+
+      <form onsubmit="Admin.submitWithdrawTransfer(event, ${w.id})">
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" for="adm-wd-ref" style="font-size:12px;">Nomor Referensi Transfer (Opsional jika upload bukti / WA)</label>
+          <input type="text" id="adm-wd-ref" class="form-control" placeholder="Contoh: TRF-BCA-998877">
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" for="adm-wd-proof-file" style="font-size:12px;">Upload Foto Bukti Transfer Admin (Opsional)</label>
+          <input type="hidden" id="adm-wd-proof-data" value="">
+          <input type="file" id="adm-wd-proof-file" class="form-control" accept="image/*" onchange="Admin.handleWithdrawProofUpload(this)" style="font-size:12px;">
+          <img id="adm-wd-proof-preview" src="" alt="Preview Bukti Transfer" style="display:none; width:140px; height:140px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); margin-top:8px;">
+        </div>
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="adm-wd-note" style="font-size:12px;">Catatan Admin (Opsional)</label>
+          <input type="text" id="adm-wd-note" class="form-control" placeholder="Contoh: Sudah ditransfer via BCA / bukti dikirim lewat WA">
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.closeModal('modal-admin-order')">Batal</button>
+          <button type="submit" id="btn-submit-wd-paid" class="btn btn-primary btn-sm">Konfirmasi Sudah Ditransfer</button>
+        </div>
+      </form>
+    `;
+    App.showModal('modal-admin-order');
+  },
+
+  async handleWithdrawProofUpload(input) {
+    if (!input || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    if (!file.type || !file.type.startsWith('image/')) {
+      App.toast('Pilih file gambar bukti transfer yang valid.', 'warning');
+      return;
+    }
+    try {
+      const dataUrl = await App.compressImageFile(file, {
+        keepOriginalBelowBytes: 1.0 * 1024 * 1024,
+        maxWidth: 1200,
+        maxHeight: 1600,
+        quality: 0.88
+      });
+      const hidden = document.getElementById('adm-wd-proof-data');
+      const preview = document.getElementById('adm-wd-proof-preview');
+      if (hidden) hidden.value = dataUrl;
+      if (preview) {
+        preview.src = dataUrl;
+        preview.style.display = 'block';
+      }
+    } catch (err) {
+      App.toast('Gagal memproses gambar bukti: ' + err.message, 'error');
+    }
+  },
+
+  async submitWithdrawTransfer(e, withdrawalId) {
+    e.preventDefault();
+    const transferRef = (document.getElementById('adm-wd-ref')?.value || '').trim();
+    const transferProofUrl = (document.getElementById('adm-wd-proof-data')?.value || '').trim();
+    const adminNote = (document.getElementById('adm-wd-note')?.value || '').trim();
+    const btn = document.getElementById('btn-submit-wd-paid');
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await App.api('api/escrow.php?action=admin_process_withdraw', 'POST', {
+        withdrawal_id: withdrawalId,
+        decision: 'paid',
+        transfer_ref: transferRef,
+        transfer_proof_url: transferProofUrl,
+        admin_note: adminNote || (transferProofUrl ? 'Bukti transfer diunggah di sistem' : 'Dikonfirmasi Admin')
+      });
+      if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal memproses withdraw.');
+      App.toast(res.message, 'success');
+      App.closeModal('modal-admin-order');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+      if (btn) btn.disabled = false;
     }
   },
 

@@ -93,6 +93,54 @@ const EscrowWallet = {
     await this.loadWalletModalContent();
   },
 
+  onMethodTypeChange(methodType) {
+    const bankFields = document.getElementById('wd-bank-fields');
+    const qrisFields = document.getElementById('wd-qris-fields');
+    const bankNameInput = document.getElementById('wd-bank-name');
+    const accNumInput = document.getElementById('wd-acc-number');
+    const bankLabel = document.getElementById('wd-bank-label');
+    const accLabel = document.getElementById('wd-acc-label');
+    const isQris = methodType === 'qris';
+
+    if (bankFields) bankFields.style.display = isQris ? 'none' : 'block';
+    if (qrisFields) qrisFields.style.display = isQris ? 'block' : 'none';
+    if (bankNameInput) bankNameInput.required = !isQris;
+    if (accNumInput) accNumInput.required = !isQris;
+    if (bankLabel) {
+      bankLabel.textContent = methodType === 'ewallet' ? 'Nama E-Wallet (GoPay, OVO, DANA, ShopeePay) *' : 'Nama Bank *';
+    }
+    if (accLabel) {
+      accLabel.textContent = methodType === 'ewallet' ? 'Nomor HP E-Wallet *' : 'Nomor Rekening *';
+    }
+  },
+
+  async handleQrisUpload(input) {
+    if (!input || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    if (!file.type || !file.type.startsWith('image/')) {
+      App.toast('Pilih file gambar QRIS yang valid (JPG, PNG, WEBP).', 'warning');
+      return;
+    }
+    try {
+      const dataUrl = await App.compressImageFile(file, {
+        keepOriginalBelowBytes: 1.0 * 1024 * 1024,
+        maxWidth: 1000,
+        maxHeight: 1000,
+        quality: 0.9
+      });
+      const hidden = document.getElementById('wd-qris-data');
+      const preview = document.getElementById('wd-qris-preview');
+      if (hidden) hidden.value = dataUrl;
+      if (preview) {
+        preview.src = dataUrl;
+        preview.style.display = 'block';
+      }
+      App.toast('Gambar QRIS siap disimpan.', 'info');
+    } catch (err) {
+      App.toast('Gagal memproses gambar QRIS: ' + err.message, 'error');
+    }
+  },
+
   async loadWalletModalContent() {
     const body = document.getElementById('modal-vendor-wallet-body');
     if (!body) return;
@@ -107,8 +155,21 @@ const EscrowWallet = {
       const badgeEl = document.getElementById('floating-wallet-fab-balance');
       if (badgeEl) badgeEl.textContent = App.formatRupiah(w.wallet_balance || 0);
 
+      const methodType = (w.payout_method_type || 'bank').toLowerCase();
+      const isQris = methodType === 'qris';
+      const hasPayout = isQris
+        ? Boolean(w.payout_qris_url && w.payout_account_holder)
+        : Boolean(w.payout_bank_name && w.payout_account_number && w.payout_account_holder);
       const minWd = parseFloat(w.min_withdraw_amount || 20000);
-      const canWithdraw = parseFloat(w.wallet_balance || 0) >= minWd;
+      const hasBalance = parseFloat(w.wallet_balance || 0) >= minWd;
+      const canWithdraw = hasPayout && hasBalance;
+
+      let payoutSummaryText = 'Belum diatur';
+      if (hasPayout) {
+        payoutSummaryText = isQris
+          ? `QRIS a/n ${w.payout_account_holder}`
+          : `${w.payout_bank_name} ${w.payout_account_number} a/n ${w.payout_account_holder}`;
+      }
 
       body.innerHTML = `
         <div class="input-row input-row-3" style="margin-bottom:18px;">
@@ -131,20 +192,36 @@ const EscrowWallet = {
 
         <div class="input-row input-row-2" style="gap:16px; margin-bottom:20px;">
           <form onsubmit="EscrowWallet.savePayoutAccount(event)" style="padding:14px; border-radius:12px; background:var(--color-paper); border:1px solid var(--color-border);">
-            <h4 style="font-size:14px; font-weight:700; margin:0 0 10px;">Rekening Tujuan Pencairan</h4>
+            <h4 style="font-size:14px; font-weight:700; margin:0 0 10px;">Rekening / E-Wallet / QRIS Pencairan (Wajib)</h4>
             <div class="form-group" style="margin-bottom:10px;">
-              <label class="form-label" for="wd-bank-name" style="font-size:12px;">Nama Bank / E-Wallet *</label>
-              <input type="text" id="wd-bank-name" class="form-control" value="${App.escapeHtml(w.payout_bank_name || '')}" placeholder="Contoh: Bank BCA / Mandiri / GoPay" required>
+              <label class="form-label" for="wd-method-type" style="font-size:12px;">Jenis Tujuan Pencairan *</label>
+              <select id="wd-method-type" class="form-control" onchange="EscrowWallet.onMethodTypeChange(this.value)">
+                <option value="bank" ${methodType === 'bank' ? 'selected' : ''}>Transfer Bank</option>
+                <option value="ewallet" ${methodType === 'ewallet' ? 'selected' : ''}>E-Wallet (GoPay / OVO / DANA)</option>
+                <option value="qris" ${methodType === 'qris' ? 'selected' : ''}>QRIS Toko</option>
+              </select>
             </div>
-            <div class="form-group" style="margin-bottom:10px;">
-              <label class="form-label" for="wd-acc-number" style="font-size:12px;">Nomor Rekening / HP *</label>
-              <input type="text" id="wd-acc-number" class="form-control" value="${App.escapeHtml(w.payout_account_number || '')}" placeholder="Nomor rekening pencairan" required>
+            <div id="wd-bank-fields" style="display:${isQris ? 'none' : 'block'};">
+              <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" id="wd-bank-label" for="wd-bank-name" style="font-size:12px;">${methodType === 'ewallet' ? 'Nama E-Wallet (GoPay, OVO, DANA, ShopeePay) *' : 'Nama Bank *'}</label>
+                <input type="text" id="wd-bank-name" class="form-control" value="${App.escapeHtml(w.payout_bank_name || '')}" placeholder="Contoh: Bank BCA / GoPay" ${isQris ? '' : 'required'}>
+              </div>
+              <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" id="wd-acc-label" for="wd-acc-number" style="font-size:12px;">${methodType === 'ewallet' ? 'Nomor HP E-Wallet *' : 'Nomor Rekening *'}</label>
+                <input type="text" id="wd-acc-number" class="form-control" value="${App.escapeHtml(w.payout_account_number || '')}" placeholder="Nomor rekening atau HP" ${isQris ? '' : 'required'}>
+              </div>
+            </div>
+            <div id="wd-qris-fields" style="display:${isQris ? 'block' : 'none'}; margin-bottom:10px;">
+              <label class="form-label" for="wd-qris-file" style="font-size:12px;">Upload Gambar QRIS Toko *</label>
+              <input type="hidden" id="wd-qris-data" value="${App.escapeHtml(w.payout_qris_url || '')}">
+              <input type="file" id="wd-qris-file" class="form-control" accept="image/*" onchange="EscrowWallet.handleQrisUpload(this)" style="font-size:12px;">
+              <img id="wd-qris-preview" src="${App.escapeHtml(w.payout_qris_url || '')}" alt="Preview QRIS" style="display:${w.payout_qris_url ? 'block' : 'none'}; width:120px; height:120px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); margin-top:8px; background:#FFFFFF;">
             </div>
             <div class="form-group" style="margin-bottom:12px;">
-              <label class="form-label" for="wd-acc-holder" style="font-size:12px;">Atas Nama Pemilik Rekening *</label>
-              <input type="text" id="wd-acc-holder" class="form-control" value="${App.escapeHtml(w.payout_account_holder || '')}" placeholder="Nama sesuai buku tabungan" required>
+              <label class="form-label" for="wd-acc-holder" style="font-size:12px;">Atas Nama Pemilik *</label>
+              <input type="text" id="wd-acc-holder" class="form-control" value="${App.escapeHtml(w.payout_account_holder || '')}" placeholder="Nama sesuai rekening / merchant QRIS" required>
             </div>
-            <button type="submit" class="btn btn-secondary btn-sm btn-block">Simpan Rekening Pencairan</button>
+            <button type="submit" class="btn btn-secondary btn-sm btn-block">Simpan Tujuan Pencairan</button>
           </form>
 
           <form onsubmit="EscrowWallet.requestWithdraw(event)" style="padding:14px; border-radius:12px; background:var(--color-paper); border:1px solid var(--color-border); display:flex; flex-direction:column; justify-content:space-between;">
@@ -155,11 +232,11 @@ const EscrowWallet = {
                 <input type="number" id="wd-request-amount" class="form-control" min="${minWd}" max="${Math.floor(w.wallet_balance || 0)}" step="1000" value="${canWithdraw ? Math.floor(w.wallet_balance || 0) : ''}" placeholder="Min. ${minWd}" required ${!canWithdraw ? 'disabled' : ''}>
               </div>
               <div style="font-size:12px; color:var(--color-muted); line-height:1.5; margin-bottom:12px;">
-                Dana akan ditransfer manual oleh Admin Prelovedia ke rekening di samping (${App.escapeHtml(w.payout_bank_name || 'belum diatur')} ${App.escapeHtml(w.payout_account_number || '')}).
+                Saldo yang masuk sudah bersih setelah potongan komisi platform. Tujuan pencairan aktif: <strong>${App.escapeHtml(payoutSummaryText)}</strong>.
               </div>
             </div>
             <button type="submit" class="btn btn-primary btn-sm btn-block" ${!canWithdraw ? 'disabled' : ''}>
-              ${canWithdraw ? 'Ajukan Withdraw Sekarang' : `Saldo Belum Mencukupi (Min. ${App.formatRupiah(minWd)})`}
+              ${!hasPayout ? 'Lengkapi Rekening / E-Wallet / QRIS Dulu' : (hasBalance ? 'Ajukan Withdraw Sekarang' : `Saldo Belum Mencukupi (Min. ${App.formatRupiah(minWd)})`)}
             </button>
           </form>
         </div>
@@ -178,24 +255,36 @@ const EscrowWallet = {
                     <th>Tanggal</th>
                     <th>Tujuan Transfer</th>
                     <th class="number-cell">Nominal</th>
-                    <th>Status &amp; Referensi</th>
+                    <th>Status &amp; Bukti Admin</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${withdrawals.map(wd => {
                     const badge = wd.status === 'paid' ? 'badge-success' : (wd.status === 'rejected' ? 'badge-danger' : 'badge-warning');
                     const statusLabel = wd.status === 'paid' ? 'Sudah Ditransfer' : (wd.status === 'rejected' ? 'Ditolak' : 'Menunggu Transfer Admin');
+                    const mLabel = (wd.payout_method_type || 'bank').toUpperCase();
                     return `
                       <tr>
                         <td style="font-size:12px;">${App.formatDateTime(wd.requested_at)}</td>
                         <td style="font-size:12px;">
-                          <strong>${App.escapeHtml(wd.bank_name)}</strong><br>
-                          <span style="color:var(--color-muted);">${App.escapeHtml(wd.account_number)} a/n ${App.escapeHtml(wd.account_holder)}</span>
+                          <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
+                          ${wd.payout_method_type === 'qris' ? `
+                            <strong>QRIS a/n ${App.escapeHtml(wd.account_holder)}</strong>
+                            ${wd.qris_image_url ? `<div><a href="${App.escapeHtml(wd.qris_image_url)}" target="_blank" rel="noopener" style="font-size:11px;">Lihat QRIS</a></div>` : ''}
+                          ` : `
+                            <strong>${App.escapeHtml(wd.bank_name)}</strong><br>
+                            <span style="color:var(--color-muted);">${App.escapeHtml(wd.account_number)} a/n ${App.escapeHtml(wd.account_holder)}</span>
+                          `}
                         </td>
                         <td class="number-cell" style="font-weight:700;">${App.formatRupiah(wd.amount)}</td>
                         <td>
                           <span class="badge ${badge}">${statusLabel}</span>
                           ${wd.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:3px;">Ref: ${App.escapeHtml(wd.transfer_ref)}</div>` : ''}
+                          ${wd.transfer_proof_url ? `
+                            <div style="margin-top:4px;">
+                              <a href="${App.escapeHtml(wd.transfer_proof_url)}" target="_blank" rel="noopener" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer Admin &rarr;</a>
+                            </div>
+                          ` : ''}
                           ${wd.admin_note ? `<div style="font-size:11px; color:var(--color-muted); margin-top:2px;">${App.escapeHtml(wd.admin_note)}</div>` : ''}
                         </td>
                       </tr>
@@ -214,19 +303,37 @@ const EscrowWallet = {
 
   async savePayoutAccount(e) {
     e.preventDefault();
+    const methodType = document.getElementById('wd-method-type')?.value || 'bank';
     const bankName = (document.getElementById('wd-bank-name')?.value || '').trim();
     const accNumber = (document.getElementById('wd-acc-number')?.value || '').trim();
     const accHolder = (document.getElementById('wd-acc-holder')?.value || '').trim();
+    const qrisUrl = (document.getElementById('wd-qris-data')?.value || '').trim();
+
+    if (!accHolder) {
+      App.toast('Nama pemilik rekening / QRIS wajib diisi.', 'warning');
+      return;
+    }
+    if (methodType === 'qris' && !qrisUrl) {
+      App.toast('Silakan unggah gambar QRIS toko Anda terlebih dahulu.', 'warning');
+      return;
+    }
+    if (methodType !== 'qris' && (!bankName || !accNumber)) {
+      App.toast('Nama bank/e-wallet dan nomor rekening/HP wajib diisi.', 'warning');
+      return;
+    }
+
     try {
       const res = await App.api('api/escrow.php?action=vendor_save_payout_account', 'POST', {
-        bank_name: bankName,
-        account_number: accNumber,
-        account_holder: accHolder
+        payout_method_type: methodType,
+        bank_name: methodType === 'qris' ? 'QRIS' : bankName,
+        account_number: methodType === 'qris' ? '-' : accNumber,
+        account_holder: accHolder,
+        qris_image_url: methodType === 'qris' ? qrisUrl : ''
       });
       if (!res || res.success === false) {
-        throw new Error((res && res.message) || 'Gagal menyimpan rekening pencairan.');
+        throw new Error((res && res.message) || 'Gagal menyimpan tujuan pencairan.');
       }
-      App.toast(res.message || 'Rekening pencairan disimpan.', 'success');
+      App.toast(res.message || 'Tujuan pencairan disimpan.', 'success');
       await this.loadWalletModalContent();
     } catch (err) {
       App.toast(err.message, 'error');

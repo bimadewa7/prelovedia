@@ -534,27 +534,45 @@ const Order = {
       const isVendor = (App.currentUser && App.currentUser.role === 'vendor' && App.currentUser.vendor_id == o.vendor_id);
 
       if (o.order_status === 'menunggu_pembayaran' && isBuyer) {
+        const rawAdminWa = (escrowCfg && escrowCfg.escrow_admin_whatsapp) ? String(escrowCfg.escrow_admin_whatsapp) : '6281234567890';
+        let adminWaDigits = rawAdminWa.replace(/[^0-9]/g, '');
+        if (adminWaDigits.startsWith('0')) adminWaDigits = '62' + adminWaDigits.slice(1);
+        const waMsg = encodeURIComponent(
+          `Halo Admin Escrow Prelovedia, saya ingin mengirim bukti transfer untuk pesanan #${o.order_number} senilai ${App.formatRupiah(o.total)} (Pembeli: ${App.currentUser ? App.currentUser.name : o.recipient_name}, Toko: ${o.store_name || '-'}).`
+        );
+        const waHref = adminWaDigits ? `https://wa.me/${adminWaDigits}?text=${waMsg}` : '';
+
         proofSectionHtml = `
-          <div class="card" style="margin-bottom:24px; border-color:var(--color-clay);">
-            <div class="card-header" style="background:#FAF6F2;">
-              <h3 class="card-title" style="color:var(--color-clay);">Unggah Bukti Pembayaran</h3>
+          <div class="card" style="margin-bottom:24px; border-color:var(--color-primary-line, #BFDBFE);">
+            <div class="card-header" style="background:var(--color-primary-soft, #EFF6FF);">
+              <h3 class="card-title" style="color:var(--color-ink-brand, #1E3A8A);">Konfirmasi &amp; Kirim Bukti Pembayaran</h3>
             </div>
             <div class="card-body">
+              <p style="font-size:13px; color:var(--color-muted); margin-bottom:12px;">
+                Anda dapat mengunggah foto bukti transfer di bawah ini <strong>(opsional)</strong> atau langsung mengirimkannya lewat <strong>Chat WhatsApp Admin Escrow</strong>, lalu klik tombol konfirmasi agar pesanan segera diverifikasi Admin.
+              </p>
               <form id="form-upload-proof" onsubmit="Order.submitPaymentProof(event, ${o.id})">
                 <div class="form-group">
-                  <label class="form-label" for="proof-file">Pilih Foto / Screenshot Bukti Transfer (JPG, PNG, WEBP)</label>
-                  <input type="file" id="proof-file" class="form-control" accept="image/*" required onchange="Order.previewProofFile(this)">
+                  <label class="form-label" for="proof-file">Unggah Foto / Screenshot Bukti Transfer (Opsional jika kirim via WA)</label>
+                  <input type="file" id="proof-file" class="form-control" accept="image/*" onchange="Order.previewProofFile(this)">
                 </div>
                 <div id="proof-preview-wrap" style="display:none; margin-bottom:16px;">
                   <img id="proof-preview-img" style="max-height:200px; border-radius:6px; border:1px solid var(--color-border);">
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="proof-notes">Catatan Tambahan (Opsional)</label>
-                  <input type="text" id="proof-notes" class="form-control" placeholder="Catatan transfer (opsional)...">
+                  <input type="text" id="proof-notes" class="form-control" placeholder="Contoh: Sudah transfer dari BCA a/n ... atau bukti dikirim via WA">
                 </div>
-                <button type="submit" id="btn-submit-proof" class="btn btn-accent btn-lg btn-block">
-                  Kirim Bukti Pembayaran &rarr;
-                </button>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  ${waHref ? `
+                    <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-secondary btn-lg" style="flex:1; min-width:190px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-color:#16A34A; color:#15803D;">
+                      <span>Chat WA Admin Escrow &rarr;</span>
+                    </a>
+                  ` : ''}
+                  <button type="submit" id="btn-submit-proof" class="btn btn-primary btn-lg" style="flex:1.4; min-width:210px;">
+                    Konfirmasi Sudah Transfer &rarr;
+                  </button>
+                </div>
               </form>
             </div>
           </div>
@@ -868,10 +886,15 @@ const Order = {
 
     const formData = new FormData();
     formData.append('order_id', orderId);
-    if (fileInput.files[0]) {
+    const hasFile = Boolean(fileInput && fileInput.files && fileInput.files[0]);
+    if (hasFile) {
       formData.append('proof_file', fileInput.files[0]);
+      formData.append('method_snapshot', 'Upload Bukti Transfer Web');
+    } else {
+      formData.append('method_snapshot', 'Konfirmasi via WhatsApp Admin');
     }
-    formData.append('notes', notesInput ? notesInput.value.trim() : '');
+    const rawNotes = notesInput ? notesInput.value.trim() : '';
+    formData.append('notes', rawNotes || (hasFile ? '' : 'Bukti transfer dikirim via WhatsApp Admin'));
 
     try {
       const res = await App.api('api/payments.php?action=submit_proof', 'POST', formData);

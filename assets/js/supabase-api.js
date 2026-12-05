@@ -135,10 +135,12 @@
 
     if (urlPath.includes('payments.php')) {
       if (action === 'submit_proof') {
-        const rawProof = payload.proof_path || payload.proof;
+        const rawProof = payload.proof_path || payload.proof || '';
         if (typeof rawProof === 'string' && rawProof.startsWith('data:')) {
           const uploadedProof = await bridge.uploadMedia('payment-proofs', rawProof, 'proofs');
           payload.proof_path = uploadedProof || rawProof;
+        } else if (!rawProof) {
+          payload.proof_path = '';
         }
       }
       return await bridge.rpc('rpc_orders_action', {
@@ -209,6 +211,14 @@
 
     // 8. Escrow / Rekening Bersama
     if (urlPath.includes('escrow.php')) {
+      if (action === 'vendor_save_payout_account' && typeof payload.qris_image_url === 'string' && payload.qris_image_url.startsWith('data:')) {
+        const uploadedQris = await bridge.uploadMedia('payment-proofs', payload.qris_image_url, 'vendor-qris');
+        payload.qris_image_url = uploadedQris || payload.qris_image_url;
+      }
+      if (action === 'admin_process_withdraw' && typeof payload.transfer_proof_url === 'string' && payload.transfer_proof_url.startsWith('data:')) {
+        const uploadedWdProof = await bridge.uploadMedia('payment-proofs', payload.transfer_proof_url, 'withdraw-proof');
+        payload.transfer_proof_url = uploadedWdProof || payload.transfer_proof_url;
+      }
       return await bridge.rpc('rpc_escrow_action', {
         p_action: action,
         p_token: token,

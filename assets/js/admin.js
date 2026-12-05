@@ -470,7 +470,7 @@ const Admin = {
         <div class="card">
           <div class="card-header"><h3 class="card-title">Layanan OTP Gmail (Lupa Kata Sandi)</h3></div>
           <div class="card-body">
-            <form onsubmit="Admin.updateOtpWebhook(event)" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+            <form onsubmit="Admin.saveOtpWebhook(event)" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
               <div style="flex:2; min-width:220px;">
                 <label class="form-label" for="adm-otp-webhook-url" style="font-size:12px;">URL Webhook Google Apps Script</label>
                 <input type="url" id="adm-otp-webhook-url" class="form-control" value="${App.escapeHtml(kpi.otp_webhook_url || '')}" placeholder="https://script.google.com/macros/s/.../exec">
@@ -1902,7 +1902,7 @@ const Admin = {
     const cta = document.getElementById('ban-cta').value.trim();
     const img = (document.getElementById('ban-img-data')?.value || '').trim();
     const placement = document.getElementById('ban-placement').value;
-    const action = document.getElementById('ban-action').value;
+    const action = document.getElementById('ban-target').value;
 
     if (!img) {
       App.toast('Silakan upload foto banner terlebih dahulu.', 'warning');

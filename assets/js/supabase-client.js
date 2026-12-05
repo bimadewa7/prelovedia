@@ -132,7 +132,7 @@
 
     const client = getClient();
     if (!client) {
-      return typeof fileOrDataUrl === 'string' ? fileOrDataUrl : null;
+      throw new Error('Layanan penyimpanan media belum terhubung.');
     }
 
     try {
@@ -152,15 +152,17 @@
         });
 
       if (uploadError) {
-        console.warn('[SupabaseBridge] Upload Storage gagal, gunakan fallback:', uploadError.message);
-        return typeof fileOrDataUrl === 'string' ? fileOrDataUrl : null;
+        throw new Error(uploadError.message || 'Gagal mengunggah gambar.');
       }
 
       const { data: pub } = client.storage.from(bucket).getPublicUrl(filePath);
-      return (pub && pub.publicUrl) ? pub.publicUrl : (typeof fileOrDataUrl === 'string' ? fileOrDataUrl : null);
+      if (!pub || !pub.publicUrl) {
+        throw new Error('URL publik gambar tidak tersedia.');
+      }
+      return pub.publicUrl;
     } catch (e) {
-      console.warn('[SupabaseBridge] Exception upload Storage:', e);
-      return typeof fileOrDataUrl === 'string' ? fileOrDataUrl : null;
+      console.warn('[SupabaseBridge] Upload Storage gagal:', e);
+      throw new Error((e && e.message) ? `Gagal mengunggah gambar: ${e.message}` : 'Gagal mengunggah gambar ke server penyimpanan. Silakan coba lagi.');
     }
   }
 

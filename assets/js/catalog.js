@@ -534,11 +534,7 @@ const Catalog = {
     if (prod.primary_image) return prod.primary_image;
     const fromCatalog = this.products.find(cp => cp.id === prod.id);
     if (fromCatalog && fromCatalog.primary_image) return fromCatalog.primary_image;
-    const imgEntry = (db && db.product_images)
-      ? ((db.product_images.find(pi => pi.product_id === prod.id && pi.is_primary))
-        || db.product_images.find(pi => pi.product_id === prod.id))
-      : null;
-    return (imgEntry && imgEntry.image_path) || 'assets/images/leather-bag.svg';
+    return 'assets/images/leather-bag.svg';
   },
 
   setupInfiniteHorizontalLoop(scrollEl, originalCount, opts = {}) {
@@ -607,10 +603,8 @@ const Catalog = {
     const gridEl = document.querySelector('.trending-stores-grid');
     if (!gridEl) return;
 
-    const db = window.DB ? window.DB.getData() : null;
-    const rawVendors = (Array.isArray(this.vendors) && this.vendors.length > 0)
-      ? this.vendors
-      : (db && Array.isArray(db.vendors) ? db.vendors : []);
+    const db = null;
+    const rawVendors = Array.isArray(this.vendors) ? this.vendors : [];
     if (!rawVendors.length) return;
 
     const mode = this.trendingMode || 'random';
@@ -639,9 +633,8 @@ const Catalog = {
 
     const storeCards = vendorsList.map((v, idx) => {
       const liveVendorProds = (this.products || []).filter(p => p.vendor_id == v.id && p.is_active !== false);
-      const dbVendorProds = db ? db.products.filter(p => p.vendor_id == v.id && p.is_active !== false) : [];
       const fallbackPreviews = Array.isArray(v.preview_products) ? v.preview_products : [];
-      const vendorProds = liveVendorProds.length ? liveVendorProds : (fallbackPreviews.length ? fallbackPreviews : dbVendorProds);
+      const vendorProds = liveVendorProds.length ? liveVendorProds : fallbackPreviews;
       const topTwo = (fallbackPreviews.length ? fallbackPreviews : vendorProds).slice(0, 2);
       const customCover = (v.cover_image_url || '').trim();
       const coverImage = customCover || resolveImage(topTwo[0] || vendorProds[0]);
@@ -2054,14 +2047,16 @@ const Catalog = {
   renderExploreStoreCardHtml(v, db, allProds) {
     const storeProds = allProds.filter(p => parseInt(p.vendor_id, 10) === parseInt(v.id, 10));
     const coverImg = this.resolveProductImage(db, storeProds[0]);
-    const rating = (4.7 + (v.id * 0.1)).toFixed(1);
+    const reviewCount = Number(v.review_count || 0);
+    const avgRating = Number(v.avg_rating || 0);
+    const ratingLabel = (reviewCount > 0 && avgRating > 0) ? `${avgRating.toFixed(1)} ★` : 'Terverifikasi';
     const cityMap = { 1: 'Bandung', 2: 'Jakarta', 3: 'Surabaya' };
     const storeCity = v.city || cityMap[v.id] || 'Indonesia';
 
     return `
       <button type="button" class="explore-store-card" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.selectExploreStore(Number(this.dataset.vendorId), this.dataset.storeName)">
         <div style="min-width:0; flex:1;">
-          <span class="explore-store-meta">${storeProds.length} barang &bull; ${rating} ★</span>
+          <span class="explore-store-meta">${storeProds.length} barang &bull; ${ratingLabel}</span>
           <div class="explore-store-title">${App.escapeHtml(v.store_name)}</div>
           <div class="explore-store-sub">${App.escapeHtml(storeCity)}</div>
         </div>
@@ -2107,12 +2102,8 @@ const Catalog = {
       if (Array.isArray(res.vendors)) {
         this.vendors = res.vendors;
       }
-      const db = window.DB ? window.DB.getData() : null;
-      const activeVendors = (Array.isArray(res.vendors) && res.vendors.length > 0)
-        ? res.vendors
-        : ((db && Array.isArray(db.vendors))
-          ? db.vendors.filter(v => v.status === 'aktif' || !v.status)
-          : []);
+      const db = null;
+      const activeVendors = Array.isArray(res.vendors) ? res.vendors : [];
 
       const pByCat = {};
       allProds.forEach(p => {

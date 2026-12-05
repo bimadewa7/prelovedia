@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light only">
-  <meta name="supported-color-schemes" content="light only">
+  <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Prelovedia : Mode CMS Penjual &amp; Operasional Toko</title>
   <meta name="description" content="Dashboard CMS Penjual Prelovedia: kelola katalog produk preloved, crop foto persegi (1:1), verifikasi pembayaran manual, dan pantau persediaan stok.">
@@ -15,98 +14,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS Play CDN & Five Mart Light Palette Theme Configuration -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              blue: '#2563EB',
-              blueHover: '#1D4ED8',
-              darkblue: '#1E3A8A',
-              lightblue: '#EFF6FF',
-              tint: '#DBEAFE',
-              line: '#BFDBFE',
-              yellow: '#FACC15',
-              yellowHover: '#EAB308'
-            },
-            ui: {
-              page: '#F9FAFB',
-              line: '#F3F4F6',
-              lineStrong: '#E5E7EB',
-              text: '#1F2937',
-              text2: '#4B5563',
-              muted: '#6B7280',
-              icon: '#9CA3AF'
-            },
-            status: {
-              successText: '#15803D', successBg: '#DCFCE7',
-              warningText: '#92400E', warningBg: '#FEF3C7',
-              dangerText: '#B91C1C',  dangerBg: '#FEE2E2',
-              infoText: '#1D4ED8',    infoBg: '#DBEAFE'
-            },
-            forest: {
-              DEFAULT: '#2563EB',
-              dark: '#1E3A8A',
-              light: '#3B82F6',
-              soft: '#EFF6FF',
-              tint: '#DBEAFE',
-              50: '#EFF6FF',
-              100: '#DBEAFE',
-              200: '#BFDBFE',
-              500: '#3B82F6',
-              600: '#2563EB',
-              700: '#1D4ED8',
-              800: '#1E40AF',
-              900: '#1E3A8A'
-            },
-            clay: {
-              DEFAULT: '#FACC15',
-              dark: '#EAB308',
-              light: '#FDE047',
-              tint: '#FEF9C3',
-              50: '#FEFCE8',
-              100: '#FEF9C3',
-              200: '#FEF08A',
-              500: '#FACC15',
-              700: '#EAB308'
-            },
-            sand: {
-              DEFAULT: '#DBEAFE',
-              light: '#EFF6FF',
-              dark: '#BFDBFE'
-            },
-            paper: '#F9FAFB',
-            surface: '#FFFFFF',
-            ink: {
-              DEFAULT: '#1F2937',
-              muted: '#6B7280',
-              light: '#4B5563',
-              dark: '#111827',
-              brand: '#1E3A8A'
-            },
-            accent: '#FACC15',
-            'accent-warm': '#FACC15',
-            sky: '#2563EB'
-          },
-          fontFamily: {
-            sans: ['DM Sans', 'sans-serif'],
-            display: ['Plus Jakarta Sans', 'sans-serif'],
-            serif: ['Fraunces', 'serif']
-          }
-        }
-      }
-    };
-  </script>
-
   <!-- Core CSS Tokens & Modules -->
-  <link rel="stylesheet" href="assets/css/variables.css?v=20261205h">
-  <link rel="stylesheet" href="assets/css/base.css?v=20261205h">
-  <link rel="stylesheet" href="assets/css/components.css?v=20261205h">
-  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205h">
-  <link rel="stylesheet" href="assets/css/erp.css?v=20261205h">
+  <link rel="stylesheet" href="assets/css/variables.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/base.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/components.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/erp.css?v=20261205n">
 </head>
 <body class="erp-app">
 
@@ -611,13 +524,12 @@
   <!-- Frontend Javascript Modules -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/env.js"></script>
-  <script src="assets/js/supabase-client.js"></script>
-  <script src="assets/js/supabase-api.js?v=20261205l"></script>
-  <script src="assets/js/db.js"></script>
-  <script src="assets/js/cropper.js"></script>
-  <script src="assets/js/app.js?v=20261205m"></script>
-  <script src="assets/js/vendor.js?v=20261205h"></script>
-  <script src="assets/js/wallet.js?v=20261205l"></script>
+  <script src="assets/js/supabase-client.js?v=20261205n"></script>
+  <script src="assets/js/supabase-api.js?v=20261205n"></script>
+  <script src="assets/js/cropper.js?v=20261205n"></script>
+  <script src="assets/js/app.js?v=20261205n"></script>
+  <script src="assets/js/vendor.js?v=20261205n"></script>
+  <script src="assets/js/wallet.js?v=20261205n"></script>
 
   <script>
     window.onAuthChanged = () => {

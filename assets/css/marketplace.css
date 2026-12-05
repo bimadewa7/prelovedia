@@ -5172,12 +5172,12 @@
   color: var(--fm-ink);
 }
 
-:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-item {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-link {
   color: var(--fm-muted);
 }
 
-:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-item:hover,
-:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-item.active {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-link:hover,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-link.active {
   background: var(--fm-primary-soft);
   color: var(--fm-ink-brand);
 }

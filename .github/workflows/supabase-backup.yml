@@ -106,12 +106,26 @@ jobs:
               const sbUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
               const svcKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
               if (!sbUrl || !svcKey) {
-                fs.writeFileSync(path.join(outRoot, "manifest.json"), JSON.stringify({
-                  skipped: true,
-                  reason: "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY repository secrets to include binary Storage files."
-                }, null, 2));
-                console.log("Storage binary backup skipped (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set).");
-                return;
+                console.error("ERROR: SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY wajib diisi agar backup Storage tidak terlewat.");
+                process.exit(1);
+              }
+
+              async function fetchWithRetry(url, options, retries = 3) {
+                let lastErr = null;
+                for (let attempt = 1; attempt <= retries; attempt++) {
+                  try {
+                    const res = await fetch(url, options);
+                    if (res.ok) return res;
+                    const errTxt = await res.text().catch(() => "");
+                    lastErr = new Error(`HTTP ${res.status} on ${url}: ${errTxt.slice(0, 200)}`);
+                  } catch (err) {
+                    lastErr = err;
+                  }
+                  if (attempt < retries) {
+                    await new Promise(r => setTimeout(r, 500 * Math.pow(2, attempt - 1)));
+                  }
+                }
+                throw lastErr;
               }
 
               const authHeaders = svcKey.startsWith("sb_secret_")
@@ -126,12 +140,11 @@ jobs:
                 const collected = [];
                 let offset = 0;
                 while (true) {
-                  const res = await fetch(`${sbUrl}/storage/v1/object/list/${bucket}`, {
+                  const res = await fetchWithRetry(`${sbUrl}/storage/v1/object/list/${bucket}`, {
                     method: "POST",
                     headers,
                     body: JSON.stringify({ prefix, limit: 100, offset })
                   });
-                  if (!res.ok) break;
                   const rows = await res.json();
                   if (!Array.isArray(rows) || rows.length === 0) break;
                   for (const row of rows) {
@@ -149,20 +162,22 @@ jobs:
                 return collected;
               }
 
+              const bucketsCfgRes = await fetchWithRetry(`${sbUrl}/storage/v1/bucket`, { headers: authHeaders });
+              const bucketsCfg = await bucketsCfgRes.json();
+              fs.writeFileSync(path.join(outRoot, "buckets-config.json"), JSON.stringify(bucketsCfg, null, 2));
+
               const manifest = { skipped: false, generated_at: new Date().toISOString(), buckets: {} };
               for (const bucket of buckets) {
                 const objects = await listPrefix(bucket, "");
                 manifest.buckets[bucket] = [];
                 for (const obj of objects) {
                   const dlUrl = `${sbUrl}/storage/v1/object/${bucket}/${obj.path.split("/").map(encodeURIComponent).join("/")}`;
-                  const dlRes = await fetch(dlUrl, { headers: authHeaders });
-                  if (dlRes.ok) {
-                    const buf = Buffer.from(await dlRes.arrayBuffer());
-                    const dest = path.join(outRoot, bucket, obj.path);
-                    fs.mkdirSync(path.dirname(dest), { recursive: true });
-                    fs.writeFileSync(dest, buf);
-                    manifest.buckets[bucket].push({ path: obj.path, bytes: buf.length });
-                  }
+                  const dlRes = await fetchWithRetry(dlUrl, { headers: authHeaders });
+                  const buf = Buffer.from(await dlRes.arrayBuffer());
+                  const dest = path.join(outRoot, bucket, obj.path);
+                  fs.mkdirSync(path.dirname(dest), { recursive: true });
+                  fs.writeFileSync(dest, buf);
+                  manifest.buckets[bucket].push({ path: obj.path, bytes: buf.length });
                 }
                 console.log(`Bucket ${bucket}: ${manifest.buckets[bucket].length} files downloaded.`);
               }
@@ -182,10 +197,10 @@ jobs:
           TAR_FILE="prelovedia-backup-${STAMP}.tar.gz"
           ENC_FILE="${TAR_FILE}.gpg"
           tar -czf "$TAR_FILE" backup_work
-          gpg --batch --yes --pinentry-mode loopback \
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
             --symmetric --cipher-algo AES256 --s2k-mode 3 \
             --s2k-digest-algo SHA512 --s2k-count 65011712 \
-            --passphrase "$BACKUP_PASSPHRASE" \
+            --passphrase-fd 0 \
             --output "$ENC_FILE" "$TAR_FILE"
           rm -rf backup_work "$TAR_FILE"
           test -s "$ENC_FILE"
@@ -195,10 +210,48 @@ jobs:
           fi
           ls -lh "$ENC_FILE"
 
-      - name: Upload encrypted backup artifact
+      - name: Upload encrypted backup to private S3/R2 storage (if configured)
+        if: ${{ secrets.BACKUP_S3_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          ENDPOINT_FLAG=""
+          if [ -n "$BACKUP_S3_ENDPOINT" ]; then
+            ENDPOINT_FLAG="--endpoint-url $BACKUP_S3_ENDPOINT"
+          fi
+          for f in prelovedia-backup-*.tar.gz.gpg; do
+            aws s3 cp "$f" "s3://${BACKUP_S3_BUCKET}/prelovedia/${f}" $ENDPOINT_FLAG
+          done
+
+      - name: Upload encrypted backup artifact (fallback when private S3/R2 not configured)
+        if: ${{ secrets.BACKUP_S3_BUCKET == '' }}
         uses: actions/upload-artifact@v4
         with:
           name: prelovedia-encrypted-backup-${{ github.run_number }}
           path: prelovedia-backup-*.tar.gz.gpg
           retention-days: 30
           if-no-files-found: error
+
+      - name: Notify on backup failure
+        if: failure()
+        env:
+          BACKUP_ALERT_WEBHOOK_URL: ${{ secrets.BACKUP_ALERT_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          echo "ERROR: Backup workflow gagal! Periksa log GitHub Actions run #${RUN_ID}."
+          if [ -n "$BACKUP_ALERT_WEBHOOK_URL" ]; then
+            node -e '
+              fetch(process.env.BACKUP_ALERT_WEBHOOK_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  text: `[ALERT] Backup Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`
+                })
+              }).catch(() => {});
+            '
+          fi

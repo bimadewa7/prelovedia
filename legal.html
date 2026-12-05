@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light only">
-  <meta name="supported-color-schemes" content="light only">
+  <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Ketentuan Layanan &amp; Kebijakan Privasi : Prelovedia</title>
   <meta name="description" content="Ketentuan Layanan dan Kebijakan Privasi resmi platform marketplace preloved dan pembukuan UMKM Prelovedia.">
@@ -14,9 +13,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/variables.css">
-  <link rel="stylesheet" href="assets/css/base.css">
-  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/variables.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/base.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/components.css?v=20261205n">
 
   <style>
     html {
@@ -225,6 +224,58 @@
       .legal-card {
         padding: 20px;
       }
+    }
+
+    html[data-theme="dark"] body {
+      background: var(--fm-bg, #0B1120);
+      color: var(--fm-ink, #F8FAFC);
+    }
+
+    html[data-theme="dark"] .legal-topbar,
+    html[data-theme="dark"] .legal-footer {
+      background: var(--fm-surface, #111827);
+      border-color: var(--fm-border, #334155);
+      color: var(--fm-subtle, #94A3B8);
+    }
+
+    html[data-theme="dark"] .legal-brand-wordmark {
+      color: #60A5FA;
+    }
+
+    html[data-theme="dark"] .legal-back-link,
+    html[data-theme="dark"] .legal-nav-pill {
+      background: var(--fm-muted-surface, #1E293B);
+      border-color: var(--fm-border, #334155);
+      color: var(--fm-ink, #F8FAFC);
+    }
+
+    html[data-theme="dark"] .legal-nav-pill:hover,
+    html[data-theme="dark"] .legal-nav-pill.active {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: #3B82F6;
+      color: #93C5FD;
+    }
+
+    html[data-theme="dark"] .legal-card {
+      background: var(--fm-surface, #111827);
+      border-color: var(--fm-border, #334155);
+    }
+
+    html[data-theme="dark"] .legal-card h2 {
+      color: var(--fm-ink, #F8FAFC);
+    }
+
+    html[data-theme="dark"] .legal-item h3 {
+      color: #93C5FD;
+    }
+
+    html[data-theme="dark"] .legal-item p,
+    html[data-theme="dark"] .legal-item li {
+      color: var(--fm-muted, #CBD5E1);
+    }
+
+    html[data-theme="dark"] .legal-updated {
+      color: var(--fm-subtle, #94A3B8);
     }
   </style>
 </head>

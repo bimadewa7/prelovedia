@@ -424,14 +424,14 @@ const AdminAccounting = {
 
     tbody.innerHTML = this.journalLinesDraft.map((l, idx) => `
       <tr>
-        <td>
+        <td data-label="Akun">
           <select class="form-control" style="font-size:12px;" onchange="AdminAccounting.journalLinesDraft[${idx}].account_id=this.value">
             ${opts}
           </select>
         </td>
-        <td><input type="number" class="form-control" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.debit}" oninput="AdminAccounting.journalLinesDraft[${idx}].debit=this.value; AdminAccounting.updateLiveBalance();"></td>
-        <td><input type="number" class="form-control" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.credit}" oninput="AdminAccounting.journalLinesDraft[${idx}].credit=this.value; AdminAccounting.updateLiveBalance();"></td>
-        <td>${this.journalLinesDraft.length > 2 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.removeJournalLine(${idx})">&times;</button>` : ''}</td>
+        <td data-label="Debit"><input type="number" class="form-control" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.debit}" oninput="AdminAccounting.journalLinesDraft[${idx}].debit=this.value; AdminAccounting.updateLiveBalance();"></td>
+        <td data-label="Kredit"><input type="number" class="form-control" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.credit}" oninput="AdminAccounting.journalLinesDraft[${idx}].credit=this.value; AdminAccounting.updateLiveBalance();"></td>
+        <td data-label="Aksi">${this.journalLinesDraft.length > 2 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.removeJournalLine(${idx})">&times;</button>` : ''}</td>
       </tr>
     `).join('');
 

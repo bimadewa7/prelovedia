@@ -33,9 +33,6 @@ const App = {
 
   async init() {
     this.applyTheme(this.getTheme());
-    if (window.DB && typeof window.DB.init === 'function') {
-      window.DB.init();
-    }
     await this.checkAuth();
     this.loadCart();
     this.bindEvents();
@@ -67,63 +64,34 @@ const App = {
     }
 
     const useSupabase = Boolean(window.SupabaseAPI && typeof window.SupabaseAPI.isEnabled === 'function' && window.SupabaseAPI.isEnabled());
-    const useMockDb = Boolean(window.DB && typeof window.DB.handleRequest === 'function');
+    if (!useSupabase) {
+      throw new Error('Layanan database sedang tidak terhubung. Muat ulang halaman atau hubungi admin.');
+    }
 
-    if (useSupabase || useMockDb) {
-      let reqData = data;
-      if (data instanceof FormData) {
-        reqData = {};
-        for (const [key, value] of data.entries()) {
-          if (value instanceof File) {
-            if (value.type && value.type.startsWith('image/')) {
-              const dataUrl = await this.compressImageFile(value, {
-                keepOriginalBelowBytes: 1.2 * 1024 * 1024,
-                maxWidth: 1200,
-                maxHeight: 1600,
-                quality: 0.88
-              });
-              reqData[key] = dataUrl;
-              reqData['proof_path'] = dataUrl;
-            } else {
-              reqData[key] = value.name || 'assets/images/proof-sample.svg';
-              reqData['proof_path'] = 'assets/images/proof-sample.svg';
-            }
+    let reqData = data;
+    if (data instanceof FormData) {
+      reqData = {};
+      for (const [key, value] of data.entries()) {
+        if (value instanceof File) {
+          if (value.type && value.type.startsWith('image/')) {
+            const dataUrl = await this.compressImageFile(value, {
+              keepOriginalBelowBytes: 1.2 * 1024 * 1024,
+              maxWidth: 1200,
+              maxHeight: 1600,
+              quality: 0.88
+            });
+            reqData[key] = dataUrl;
+            reqData['proof_path'] = dataUrl;
           } else {
-            reqData[key] = value;
+            reqData[key] = value.name || 'assets/images/proof-sample.svg';
+            reqData['proof_path'] = 'assets/images/proof-sample.svg';
           }
+        } else {
+          reqData[key] = value;
         }
       }
-      if (useSupabase) {
-        return await window.SupabaseAPI.handleRequest(endpoint, method, reqData);
-      }
-      return await window.DB.handleRequest(endpoint, method, reqData);
     }
-
-    const options = {
-      method,
-      headers: {}
-    };
-
-    if (data !== null) {
-      if (data instanceof FormData) {
-        options.body = data;
-      } else {
-        options.headers['Content-Type'] = 'application/json';
-        options.body = JSON.stringify(data);
-      }
-    }
-
-    try {
-      const res = await fetch(endpoint, options);
-      const json = await res.json();
-      if (!res.ok && !json.success) {
-        throw new Error(json.message || `Terjadi kesalahan (Kode: ${res.status})`);
-      }
-      return json;
-    } catch (err) {
-      console.error('API Error:', err);
-      throw err;
-    }
+    return await window.SupabaseAPI.handleRequest(endpoint, method, reqData);
   },
 
   // -------------------------------------------------------------
@@ -1130,6 +1098,14 @@ const App = {
     }) + ' WIB';
   },
 
+  normalizePhone(raw) {
+    let digits = String(raw || '').replace(/[^\d]/g, '');
+    if (digits.startsWith('0')) {
+      digits = '62' + digits.slice(1);
+    }
+    return digits;
+  },
+
   escapeHtml(str) {
     if (!str) return '';
     return String(str)
@@ -1671,15 +1647,7 @@ const App = {
       'Batal'
     );
     if (ok) {
-      if (window.DB && typeof window.DB.resetToDefault === 'function') {
-        window.DB.resetToDefault();
-        this.cart = [];
-        this.updateCartBadge();
-        this.toast('Dataset demo lengkap berhasil dimuat ulang!', 'success');
-        setTimeout(() => {
-          window.location.reload();
-        }, 600);
-      }
+      this.toast('Reset data demo dinonaktifkan pada mode produksi Supabase.', 'warning');
     }
   },
 
@@ -2225,9 +2193,7 @@ const App = {
     }
 
     const titleText = (returnTo === 'checkout') ? 'Masuk untuk lihat keranjang Anda' : 'Masuk ke akun Prelovedia';
-    const configuredShowcase = (window.DB && window.DB.getData && window.DB.getData().marketplace_config)
-      ? window.DB.getData().marketplace_config.login_showcase_image
-      : 'mascot:rotate';
+    const configuredShowcase = 'mascot:rotate';
     const showcaseSrc = this.getNextLoginShowcaseImage(configuredShowcase);
 
     container.innerHTML = `

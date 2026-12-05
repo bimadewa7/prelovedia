@@ -3,7 +3,7 @@
  */
 
 :root {
-  color-scheme: light only;
+  color-scheme: light;
   /* ============================================================
      Five Mart Authoritative Brand & Surface Tokens
      ============================================================ */
@@ -163,12 +163,13 @@
 
 html,
 body {
-  color-scheme: light only;
+  color-scheme: light;
 }
 
 /* Dark Theme Tokens (activated by explicit user switch [data-theme="dark"] or forced dark extension) */
 html[data-theme="dark"],
 html[data-darkreader-scheme="dark"] {
+  color-scheme: dark;
   --fm-primary: #3B82F6;
   --fm-primary-hover: #60A5FA;
   --fm-ink-brand: #93C5FD;

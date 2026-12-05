@@ -28,7 +28,10 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || fileEnv.SUPABASE_ANON
 const APP_NAME = process.env.APP_NAME || fileEnv.APP_NAME || 'Prelovedia';
 
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-  console.warn('[generate-env] Peringatan: SUPABASE_URL atau SUPABASE_ANON_KEY belum diisi.');
+  console.error('[generate-env] Error: SUPABASE_URL atau SUPABASE_ANON_KEY belum diisi.');
+  if (process.env.VERCEL || process.env.CI) {
+    process.exit(1);
+  }
 }
 
 const runtimeConfig = {

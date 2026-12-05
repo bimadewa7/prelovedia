@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light only">
-  <meta name="supported-color-schemes" content="light only">
+  <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Prelovedia : Marketplace Preloved &amp; Pembukuan UMKM</title>
   <meta name="description" content="Prelovedia: marketplace barang preloved multi-vendor terkurasi dilengkapi sistem pencatatan akuntansi UMKM.">
@@ -15,96 +14,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS Play CDN & Five Mart Theme Configuration -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              primary: '#2563EB',
-              'primary-hover': '#1D4ED8',
-              'ink-brand': '#1E3A8A',
-              'primary-soft': '#EFF6FF',
-              'primary-tint': '#DBEAFE',
-              'primary-line': '#BFDBFE',
-              accent: '#FACC15',
-              'accent-hover': '#EAB308'
-            },
-            ui: {
-              bg: '#F9FAFB',
-              surface: '#FFFFFF',
-              'muted-surface': '#F3F4F6',
-              line: '#F3F4F6',
-              border: '#E5E7EB',
-              'border-strong': '#D1D5DB',
-              ink: '#111827',
-              muted: '#4B5563',
-              subtle: '#6B7280',
-              'icon-muted': '#9CA3AF'
-            },
-            status: {
-              success: '#15803D',
-              'success-bg': '#DCFCE7',
-              warning: '#B45309',
-              'warning-bg': '#FEF3C7',
-              danger: '#B91C1C',
-              'danger-bg': '#FEE2E2',
-              info: '#1D4ED8',
-              'info-bg': '#DBEAFE'
-            },
-            /* Semantic aliases for existing utility classes */
-            canvasMist: '#F9FAFB',
-            pureWhite: '#FFFFFF',
-            inkBlack: '#111827',
-            faintBorder: '#F3F4F6',
-            mutedGray: '#4B5563',
-            shopViolet: '#2563EB',
-            violetWash: '#BFDBFE',
-            slateInk: '#111827',
-            forest: {
-              DEFAULT: '#2563EB',
-              dark: '#1D4ED8',
-              light: '#2563EB',
-              soft: '#EFF6FF'
-            },
-            clay: {
-              DEFAULT: '#1D4ED8',
-              dark: '#1E3A8A'
-            },
-            sand: {
-              DEFAULT: '#E5E7EB',
-              light: '#F3F4F6'
-            },
-            paper: '#F9FAFB',
-            surface: '#FFFFFF',
-            ink: {
-              DEFAULT: '#111827',
-              muted: '#4B5563'
-            },
-            accent: '#FACC15',
-            'accent-warm': '#EAB308'
-          },
-          fontFamily: {
-            sans: ['DM Sans', 'system-ui', '-apple-system', 'sans-serif'],
-            display: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif']
-          },
-          borderRadius: {
-            'card': '16px',
-            'image-inner': '12px'
-          }
-        }
-      }
-    };
-  </script>
-
   <!-- Core CSS Tokens & Modules -->
-  <link rel="stylesheet" href="assets/css/variables.css?v=20261205k">
-  <link rel="stylesheet" href="assets/css/base.css?v=20261205k">
-  <link rel="stylesheet" href="assets/css/components.css?v=20261205k">
-  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205k">
-  <link rel="stylesheet" href="assets/css/erp.css?v=20261205k">
+  <link rel="stylesheet" href="assets/css/variables.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/base.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/components.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/erp.css?v=20261205n">
 </head>
 <body class="shop-body">
 
@@ -733,13 +648,12 @@
   <!-- Frontend Javascript Modules (Pure HTML, CSS, JS + LocalStorage DB) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/env.js"></script>
-  <script src="assets/js/supabase-client.js"></script>
-  <script src="assets/js/supabase-api.js?v=20261205l"></script>
-  <script src="assets/js/db.js"></script>
-  <script src="assets/js/app.js?v=20261205m"></script>
-  <script src="assets/js/catalog.js?v=20261205l"></script>
-  <script src="assets/js/order.js?v=20261205l"></script>
-  <script src="assets/js/wallet.js?v=20261205l"></script>
+  <script src="assets/js/supabase-client.js?v=20261205n"></script>
+  <script src="assets/js/supabase-api.js?v=20261205n"></script>
+  <script src="assets/js/app.js?v=20261205n"></script>
+  <script src="assets/js/catalog.js?v=20261205n"></script>
+  <script src="assets/js/order.js?v=20261205n"></script>
+  <script src="assets/js/wallet.js?v=20261205n"></script>
 
   <script>
     // Initialize application when DOM is ready

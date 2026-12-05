@@ -195,6 +195,11 @@ const Accounting = {
     await this.fetchAccounts();
     this.switchTab(this.activeTab);
     this.handleQuickOrderFromUrl();
+    if (window.location.hash === '#open_modal_awal') {
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+      this.openNewJournalModal();
+      this.applyJournalPreset('capital');
+    }
   },
 
   async handleQuickOrderFromUrl() {
@@ -591,6 +596,8 @@ const Accounting = {
           <!-- Period Filter Bar -->
           <div id="journal-period-bar" style="margin-bottom:var(--space-4);"></div>
 
+          <div id="journal-empty-capital-banner" style="display:none;"></div>
+
           <!-- Ringkasan Kas & Performa Cepat UMKM -->
           <div id="journal-kpi-strip" class="metric-strip" style="margin-bottom:var(--space-4);"></div>
 
@@ -608,6 +615,23 @@ const Accounting = {
 
       const periodBarEl = document.getElementById('journal-period-bar');
       if (periodBarEl) periodBarEl.innerHTML = this.renderPeriodBar();
+
+      const emptyCapBanner = document.getElementById('journal-empty-capital-banner');
+      if (emptyCapBanner) {
+        if (this.journalsCache.length === 0) {
+          emptyCapBanner.style.display = 'flex';
+          emptyCapBanner.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 16px; border-radius:12px; background:var(--color-warning-bg); border:1px solid rgba(245, 158, 11, 0.45); margin-bottom:var(--space-4);';
+          emptyCapBanner.innerHTML = `
+            <div style="font-size:13px; color:var(--color-ink); line-height:1.5;">
+              <strong style="color:var(--color-warning);">Pembukuan Toko Masih Kosong:</strong> Catat <strong>Modal Kerja Awal</strong> (Kas / Modal Pemilik) agar posisi Neraca dan saldo Kas operasional toko Anda akurat sejak transaksi pertama.
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" style="white-space:nowrap;" onclick="Accounting.openNewJournalModal(); Accounting.applyJournalPreset('capital');">+ Isi Modal Kerja Awal</button>
+          `;
+        } else {
+          emptyCapBanner.style.display = 'none';
+          emptyCapBanner.innerHTML = '';
+        }
+      }
 
       const kpiStrip = document.getElementById('journal-kpi-strip');
       if (kpiStrip && plRes && bsRes) {

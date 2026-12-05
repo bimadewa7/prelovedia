@@ -74,7 +74,7 @@ const Catalog = {
       if (!preserveChrome || !document.getElementById('categories-carousel-track')) {
         this.renderCategoriesFeatureGrid();
       } else {
-        this.syncCategoryCardActiveState();
+        this.syncCategoryCardActiveState(options);
       }
       this.renderCategoryCarousel();
     } catch (err) {
@@ -819,12 +819,10 @@ const Catalog = {
 
     section.innerHTML = `
       <div class="categories-section-header">
-        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-          <h3 class="section-headline" style="margin:0;">Kategori Pilihan &rsaquo;</h3>
-        </div>
-        <div class="categories-header-controls">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="App.navigate('explore');">Lihat Semua &rarr;</button>
-        </div>
+        <button type="button" class="categories-unified-trigger" onclick="App.navigate('explore');" title="Jelajahi Semua Kategori">
+          <span class="section-headline" style="margin:0;">Kategori Pilihan</span>
+          <span class="categories-unified-cta">Lihat Semua &rarr;</span>
+        </button>
       </div>
       <div class="categories-carousel-viewport" id="categories-carousel-viewport">
         <div class="categories-carousel-track" id="categories-carousel-track">
@@ -846,12 +844,14 @@ const Catalog = {
     `;
 
     const viewport = document.getElementById('categories-carousel-viewport');
-    this.layoutCategoryFadingCarousel();
+    const initIdx = Math.max(0, cards.findIndex(c => c.name === (this.activeCategory || 'Semua')));
+    this._catFloatPos = initIdx;
+    this.renderCategoryCarouselAt(this._catFloatPos);
 
     if (!this._catResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       this._catResizeBound = true;
       window.addEventListener('resize', () => {
-        this.layoutCategoryFadingCarousel();
+        this.renderCategoryCarouselAt(this._catFloatPos || 0);
       });
     }
     if (viewport && !viewport.dataset.carouselBound) {
@@ -869,57 +869,55 @@ const Catalog = {
         this._catCarouselPaused = false;
       });
 
+      let dragStartPos = 0;
+      let prevDx = 0;
+      let prevTs = 0;
+      let velocityPxPerMs = 0;
+
       this.bindSwipeGesture(viewport, {
         onStart: () => {
           this._catCarouselPaused = true;
+          if (this._catAnimRaf) {
+            cancelAnimationFrame(this._catAnimRaf);
+            this._catAnimRaf = null;
+          }
+          dragStartPos = Number.isFinite(this._catFloatPos) ? this._catFloatPos : 0;
+          prevDx = 0;
+          prevTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          velocityPxPerMs = 0;
           viewport.classList.add('is-dragging');
         },
         onMove: (dx) => {
-          const trackEl = document.getElementById('categories-carousel-track');
-          if (!trackEl) return;
-          const pos1 = this._catPos1 || 200;
-          const clampedDx = Math.max(-pos1 * 1.15, Math.min(pos1 * 1.15, dx * 0.78));
-          const progress = Math.max(-1, Math.min(1, clampedDx / pos1));
-          const isMob = typeof window !== 'undefined' && window.innerWidth <= 639;
-          trackEl.querySelectorAll('.category-feature-card').forEach(card => {
-            const d = Number(card.dataset.catDelta || 0);
-            card.style.setProperty('--cat-drag-x', `${Math.round(clampedDx)}px`);
-            const eff = d + progress;
-            const absEff = Math.abs(eff);
-            let dynScale;
-            let dynOpacity;
-            if (isMob) {
-              dynScale = absEff <= 1 ? (1 - 0.08 * absEff) : Math.max(0.82, 0.92 - 0.08 * (absEff - 1));
-              dynOpacity = absEff <= 1 ? (1 - 0.42 * absEff) : Math.max(0, 0.58 * (1 - (absEff - 1)));
-            } else {
-              if (absEff <= 1) {
-                dynScale = 1.08 - 0.14 * absEff;
-                dynOpacity = 1 - 0.28 * absEff;
-              } else if (absEff <= 2) {
-                dynScale = 0.94 - 0.09 * (absEff - 1);
-                dynOpacity = 0.72 - 0.27 * (absEff - 1);
-              } else {
-                dynScale = Math.max(0.74, 0.85 - 0.11 * (absEff - 2));
-                dynOpacity = Math.max(0, 0.45 * (1 - (absEff - 2)));
-              }
-            }
-            card.style.setProperty('--cat-scale', dynScale.toFixed(3));
-            card.style.setProperty('--cat-opacity', dynOpacity.toFixed(3));
-          });
+          const metrics = this.getCategoryCarouselMetrics();
+          const pos1 = (metrics && metrics.pos1) ? metrics.pos1 : 200;
+          const nowTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          const dt = Math.max(1, nowTs - prevTs);
+          velocityPxPerMs = (dx - prevDx) / dt;
+          prevDx = dx;
+          prevTs = nowTs;
+          this._catFloatPos = dragStartPos - (dx / pos1);
+          this.renderCategoryCarouselAt(this._catFloatPos);
         },
-        onEnd: (dx) => {
+        onEnd: (dx, cancelled) => {
           this._catCarouselPaused = false;
           viewport.classList.remove('is-dragging');
-          const trackEl = document.getElementById('categories-carousel-track');
-          if (trackEl) {
-            trackEl.querySelectorAll('.category-feature-card').forEach(card => {
-              card.style.setProperty('--cat-drag-x', '0px');
-            });
+          const metrics = this.getCategoryCarouselMetrics();
+          const total = metrics ? metrics.total : 6;
+          const pos1 = (metrics && metrics.pos1) ? metrics.pos1 : 200;
+          if (cancelled || !metrics || !total) {
+            this.animateCategoryCarouselTo(Math.round(dragStartPos), 260);
+            return;
           }
-          if (Math.abs(dx) > 34) {
-            this.rotateCategoryCarousel(dx < 0 ? 1 : -1);
-          } else {
-            this.layoutCategoryFadingCarousel();
+          const projected = this._catFloatPos - ((velocityPxPerMs * 110) / pos1);
+          let targetPos = Math.round(projected);
+          if (Math.abs(dx) > 26 && targetPos === Math.round(dragStartPos)) {
+            targetPos += (dx < 0 ? 1 : -1);
+          }
+          this.animateCategoryCarouselTo(targetPos, 340);
+          const wrappedIdx = ((targetPos % total) + total) % total;
+          const nextCat = metrics.cardEls[wrappedIdx]?.getAttribute('data-cat-name') || 'Semua';
+          if (nextCat !== (this.activeCategory || 'Semua')) {
+            this.setCategory(nextCat, { keepScroll: true, skipCarouselSnap: true });
           }
         }
       });
@@ -928,88 +926,110 @@ const Catalog = {
     this.stopCategoryCarouselAutoplay();
   },
 
-  layoutCategoryFadingCarousel() {
+  getCategoryCarouselMetrics() {
     const viewport = document.getElementById('categories-carousel-viewport');
     const track = document.getElementById('categories-carousel-track');
-    if (!track) return;
+    if (!track) return null;
     const cardEls = Array.from(track.querySelectorAll('.category-feature-card'));
     const total = cardEls.length;
-    if (!total) return;
-
-    const current = this.activeCategory || 'Semua';
-    let centerIdx = cardEls.findIndex(el => el.getAttribute('data-cat-name') === current);
-    if (centerIdx < 0) centerIdx = 0;
+    if (!total) return null;
 
     const vw = (viewport && viewport.clientWidth) ? viewport.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1024);
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 639;
     const cardW = (cardEls[0] && cardEls[0].offsetWidth) ? cardEls[0].offsetWidth : (isMobile ? Math.min(268, Math.max(200, vw - 104)) : 252);
 
+    const pos2 = isMobile
+      ? Math.round((cardW * 0.96 + 12) * 1.95)
+      : Math.max(260, Math.round(Math.min(cardW * 1.88, (vw - cardW * 0.86) / 2 - 10)));
     const pos1 = isMobile
       ? Math.round(cardW * 0.96 + 12)
-      : Math.round(Math.max(260, Math.round(Math.min(cardW * 1.88, (vw - cardW * 0.86) / 2 - 10))) * 0.53);
-    const pos2 = isMobile
-      ? Math.round(pos1 * 1.95)
-      : Math.max(260, Math.round(Math.min(cardW * 1.88, (vw - cardW * 0.86) / 2 - 10)));
+      : Math.round(pos2 * 0.53);
     const pos3 = isMobile
       ? Math.round(pos1 * 2.5)
       : Math.round(pos2 + cardW * 0.65);
+
     this._catPos1 = pos1;
-    const half = Math.floor(total / 2);
+    return { viewport, track, cardEls, total, vw, isMobile, cardW, pos1, pos2, pos3 };
+  },
+
+  renderCategoryCarouselAt(pos) {
+    const metrics = this.getCategoryCarouselMetrics();
+    if (!metrics) return;
+    const { cardEls, total, isMobile, pos1, pos2, pos3 } = metrics;
+    const half = total / 2;
+
+    const interp = (absD, stops) => {
+      if (absD <= stops[0][0]) return stops[0][1];
+      for (let i = 1; i < stops.length; i++) {
+        if (absD <= stops[i][0]) {
+          const [d0, v0] = stops[i - 1];
+          const [d1, v1] = stops[i];
+          const t = (absD - d0) / Math.max(0.0001, d1 - d0);
+          return v0 + (v1 - v0) * t;
+        }
+      }
+      return stops[stops.length - 1][1];
+    };
 
     cardEls.forEach((card, idx) => {
-      const delta = ((idx - centerIdx + total + half) % total) - half;
-      const sign = delta >= 0 ? 1 : -1;
-      let x = 0;
-      let scale = 1.08;
-      let opacity = 1;
-      let z = 10;
-      let pointer = 'auto';
+      let d = (((idx - pos) % total) + total + half) % total - half;
+      const sign = d >= 0 ? 1 : -1;
+      const absD = Math.abs(d);
 
-      if (delta === 0) {
-        x = 0;
-        scale = isMobile ? 1 : 1.08;
-        opacity = 1;
-        z = 10;
-      } else if (Math.abs(delta) === 1) {
-        x = sign * pos1;
-        scale = isMobile ? 0.92 : 0.94;
-        opacity = isMobile ? 0.58 : 0.72;
-        z = 6;
-      } else if (Math.abs(delta) === 2) {
-        x = sign * pos2;
-        scale = isMobile ? 0.86 : 0.85;
-        opacity = isMobile ? 0 : 0.45;
-        z = isMobile ? 2 : 3;
-        pointer = isMobile ? 'none' : 'auto';
-      } else {
-        x = sign * pos3;
-        scale = 0.74;
-        opacity = 0;
-        z = 1;
-        pointer = 'none';
-      }
+      const x = sign * interp(absD, [[0, 0], [1, pos1], [2, pos2], [3, pos3]]);
+      const scale = isMobile
+        ? interp(absD, [[0, 1], [1, 0.92], [2, 0.84], [3, 0.74]])
+        : interp(absD, [[0, 1.08], [1, 0.94], [2, 0.85], [3, 0.74]]);
+      const opacity = isMobile
+        ? interp(absD, [[0, 1], [1, 0.58], [1.75, 0], [3, 0]])
+        : interp(absD, [[0, 1], [1, 0.72], [2, 0.45], [2.65, 0], [3, 0]]);
+      const z = Math.max(1, Math.round(100 - absD * 25));
+      const pointer = opacity < 0.08 ? 'none' : 'auto';
+      const isCenter = absD < 0.5;
 
-      const prevDelta = card.dataset.catDelta !== undefined ? Number(card.dataset.catDelta) : NaN;
-      if (!Number.isNaN(prevDelta) && Math.abs(delta - prevDelta) > 2) {
-        card.style.transition = 'none';
-        card.style.setProperty('--cat-x', `${sign * pos3}px`);
-        card.style.setProperty('--cat-drag-x', '0px');
-        card.style.setProperty('--cat-scale', '0.74');
-        card.style.setProperty('--cat-opacity', '0');
-        card.style.setProperty('--cat-z', '1');
-        void card.offsetWidth;
-        card.style.transition = '';
-      }
-
-      card.style.setProperty('--cat-x', `${x}px`);
-      card.style.setProperty('--cat-drag-x', '0px');
-      card.style.setProperty('--cat-scale', String(scale));
-      card.style.setProperty('--cat-opacity', String(opacity));
-      card.style.removeProperty('--cat-blur');
+      card.classList.toggle('is-active', isCenter);
+      card.setAttribute('aria-pressed', String(isCenter));
+      card.style.setProperty('--cat-x', `${Math.round(x)}px`);
+      card.style.setProperty('--cat-scale', scale.toFixed(4));
+      card.style.setProperty('--cat-opacity', opacity.toFixed(3));
       card.style.setProperty('--cat-z', String(z));
       card.style.setProperty('--cat-pointer', pointer);
-      card.dataset.catDelta = String(delta);
+      card.dataset.catDelta = String(d);
     });
+  },
+
+  animateCategoryCarouselTo(targetPos, duration = 340) {
+    if (this._catAnimRaf) {
+      cancelAnimationFrame(this._catAnimRaf);
+      this._catAnimRaf = null;
+    }
+    const startPos = Number.isFinite(this._catFloatPos) ? this._catFloatPos : 0;
+    const diff = targetPos - startPos;
+    if (Math.abs(diff) < 0.001 || typeof requestAnimationFrame !== 'function') {
+      this._catFloatPos = targetPos;
+      this.renderCategoryCarouselAt(targetPos);
+      return;
+    }
+    const startTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const step = (nowTs) => {
+      const elapsed = Math.max(0, (nowTs || Date.now()) - startTs);
+      const t = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      this._catFloatPos = startPos + diff * eased;
+      this.renderCategoryCarouselAt(this._catFloatPos);
+      if (t < 1) {
+        this._catAnimRaf = requestAnimationFrame(step);
+      } else {
+        this._catFloatPos = targetPos;
+        this._catAnimRaf = null;
+        this.renderCategoryCarouselAt(targetPos);
+      }
+    };
+    this._catAnimRaf = requestAnimationFrame(step);
+  },
+
+  layoutCategoryFadingCarousel() {
+    this.renderCategoryCarouselAt(Number.isFinite(this._catFloatPos) ? this._catFloatPos : 0);
   },
 
   scrollToCategoriesShowcase() {
@@ -1026,36 +1046,49 @@ const Catalog = {
   },
 
   selectCategoryFromCard(catName) {
-    const current = this.activeCategory || 'Semua';
-    if (current === catName) {
-      this.layoutCategoryFadingCarousel();
-      return;
+    const metrics = this.getCategoryCarouselMetrics();
+    if (metrics) {
+      const targetIdx = metrics.cardEls.findIndex(el => el.getAttribute('data-cat-name') === catName);
+      if (targetIdx >= 0) {
+        const curRounded = Math.round(Number.isFinite(this._catFloatPos) ? this._catFloatPos : 0);
+        const total = metrics.total;
+        const delta = (((targetIdx - curRounded) % total) + total + Math.floor(total / 2)) % total - Math.floor(total / 2);
+        this.animateCategoryCarouselTo(curRounded + delta, 340);
+      }
     }
-    this.setCategory(catName, { keepScroll: true });
+    const current = this.activeCategory || 'Semua';
+    if (current === catName) return;
+    this.setCategory(catName, { keepScroll: true, skipCarouselSnap: true });
     this.scrollToCategoriesShowcase();
   },
 
-  syncCategoryCardActiveState() {
+  syncCategoryCardActiveState(opts = {}) {
+    if (opts.skipCarouselSnap || this._catAnimRaf) return;
+    const metrics = this.getCategoryCarouselMetrics();
+    if (!metrics) return;
     const current = this.activeCategory || 'Semua';
-    document.querySelectorAll('#categories-carousel-track .category-feature-card').forEach(card => {
-      const isActive = card.getAttribute('data-cat-name') === current;
-      card.classList.toggle('is-active', isActive);
-      card.setAttribute('aria-pressed', String(isActive));
-    });
-    this.layoutCategoryFadingCarousel();
+    const targetIdx = metrics.cardEls.findIndex(el => el.getAttribute('data-cat-name') === current);
+    if (targetIdx >= 0) {
+      const curRounded = Math.round(Number.isFinite(this._catFloatPos) ? this._catFloatPos : 0);
+      const total = metrics.total;
+      const delta = (((targetIdx - curRounded) % total) + total + Math.floor(total / 2)) % total - Math.floor(total / 2);
+      if (delta !== 0) {
+        this.animateCategoryCarouselTo(curRounded + delta, 320);
+      } else {
+        this.renderCategoryCarouselAt(curRounded);
+      }
+    }
   },
 
   rotateCategoryCarousel(direction = 1) {
-    const track = document.getElementById('categories-carousel-track');
-    if (!track) return;
-    const cardEls = Array.from(track.querySelectorAll('.category-feature-card'));
-    if (cardEls.length <= 1) return;
-    const current = this.activeCategory || 'Semua';
-    let idx = cardEls.findIndex(el => el.getAttribute('data-cat-name') === current);
-    if (idx < 0) idx = 0;
-    const nextIdx = (idx + (direction >= 0 ? 1 : -1) + cardEls.length) % cardEls.length;
-    const nextCat = cardEls[nextIdx].getAttribute('data-cat-name') || 'Semua';
-    this.setCategory(nextCat, { keepScroll: true });
+    const metrics = this.getCategoryCarouselMetrics();
+    if (!metrics || metrics.total <= 1) return;
+    const curRounded = Math.round(Number.isFinite(this._catFloatPos) ? this._catFloatPos : 0);
+    const targetPos = curRounded + (direction >= 0 ? 1 : -1);
+    this.animateCategoryCarouselTo(targetPos, 340);
+    const wrappedIdx = ((targetPos % metrics.total) + metrics.total) % metrics.total;
+    const nextCat = metrics.cardEls[wrappedIdx]?.getAttribute('data-cat-name') || 'Semua';
+    this.setCategory(nextCat, { keepScroll: true, skipCarouselSnap: true });
   },
 
   startCategoryCarouselAutoplay() {
@@ -1192,7 +1225,7 @@ const Catalog = {
   setCategory(cat, opts = {}) {
     this.activeCategory = cat;
     this.displayLimit = 12;
-    this.loadCatalog({ preserveChrome: Boolean(opts.keepScroll) || true });
+    this.loadCatalog({ preserveChrome: Boolean(opts.keepScroll) || true, skipCarouselSnap: Boolean(opts.skipCarouselSnap) });
   },
 
   setSort(sortValue) {

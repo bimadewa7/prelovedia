@@ -167,11 +167,13 @@ const Vendor = {
     pane.innerHTML = '<div style="text-align:center; padding:32px; color:var(--color-muted);">Memuat ringkasan tugas operasional toko...</div>';
 
     try {
-      const [prodRes, orderRes, stockRes] = await Promise.all([
+      const [prodRes, orderRes, stockRes, erpStatus] = await Promise.all([
         App.api('api/products.php?action=vendor_list'),
         App.api('api/orders.php?action=list'),
-        App.api('api/inventory.php?action=stocks')
+        App.api('api/inventory.php?action=stocks'),
+        App.api('api/notifications.php?action=workspace_badges').catch(() => null)
       ]);
+      if (erpStatus && erpStatus.success) this.erpStatus = erpStatus;
 
       const products = prodRes.products || [];
       const orders = orderRes.orders || [];
@@ -264,7 +266,17 @@ const Vendor = {
         `;
       }
 
+      const emptyErpWarnHtml = (this.erpStatus && this.erpStatus.accounting_empty) ? `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 16px; border-radius:12px; background:var(--color-warning-bg); border:1px solid rgba(245, 158, 11, 0.45); margin-bottom:var(--space-5);">
+          <div style="font-size:13px; color:var(--color-ink); line-height:1.5;">
+            <strong style="color:var(--color-warning);">Pembukuan Awal Mini ERP Masih Kosong (Rp 0):</strong> Anda belum mencatat Modal Kerja / Saldo Kas Awal. Isi modal awal agar saldo Kas &amp; Neraca akurat, atau jika langsung menambah produk, sistem otomatis mencatatnya sebagai <strong>Modal Barang Pemilik (3101)</strong> agar Kas tidak minus.
+          </div>
+          <a href="erp.html#open_modal_awal" class="btn btn-primary btn-sm" style="white-space:nowrap;">Isi Modal Awal di Mini ERP &rarr;</a>
+        </div>
+      ` : '';
+
       pane.innerHTML = `
+        ${emptyErpWarnHtml}
         <!-- Section: Prioritas Tindakan -->
         <section class="action-queue-section">
           <div class="action-queue-header">
@@ -415,7 +427,11 @@ const Vendor = {
     pane.innerHTML = '<div style="text-align:center; padding:32px; color:var(--color-muted);">Memuat katalog produk toko...</div>';
 
     try {
-      const res = await App.api('api/products.php?action=vendor_list');
+      const [res, erpStatus] = await Promise.all([
+        App.api('api/products.php?action=vendor_list'),
+        App.api('api/notifications.php?action=workspace_badges').catch(() => null)
+      ]);
+      if (erpStatus && erpStatus.success) this.erpStatus = erpStatus;
       this.productsCache = res.products || [];
       this.renderProductsList();
     } catch (err) {
@@ -439,6 +455,15 @@ const Vendor = {
             + Tambah Produk Baru
           </button>
         </div>
+
+        ${(this.erpStatus && this.erpStatus.accounting_empty) ? `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 14px; border-radius:10px; background:var(--color-warning-bg); border:1px solid rgba(245, 158, 11, 0.45); margin-bottom:var(--space-4);">
+            <div style="font-size:12.5px; color:var(--color-ink); line-height:1.5;">
+              <strong style="color:var(--color-warning);">Info Akuntansi Toko Baru:</strong> Saldo Kas Mini ERP masih Rp 0. Saat menambah produk baru, sumber perolehan otomatis diarahkan ke <strong>Modal Pemilik / Barang Pribadi (3101)</strong>, atau Anda bisa isi Modal Awal terlebih dahulu.
+            </div>
+            <a href="erp.html#open_modal_awal" class="btn btn-secondary btn-sm" style="white-space:nowrap;">Isi Modal Awal &rarr;</a>
+          </div>
+        ` : ''}
 
         <!-- Filter Toolbar -->
         <div class="toolbar-bar">
@@ -732,6 +757,15 @@ const Vendor = {
     document.getElementById('vprod-id').value = productId || '';
     if (tbody) tbody.innerHTML = '';
 
+    const erpWarnBox = document.getElementById('vprod-empty-erp-warn');
+    if (erpWarnBox) erpWarnBox.style.display = 'none';
+    if (!this.erpStatus) {
+      try {
+        const st = await App.api('api/notifications.php?action=workspace_badges');
+        if (st && st.success) this.erpStatus = st;
+      } catch (e) {}
+    }
+
     if (productId > 0) {
       try {
         const res = await App.api(`api/products.php?action=detail&id=${productId}`);
@@ -782,7 +816,12 @@ const Vendor = {
       const costEl = document.getElementById('vprod-cost-price');
       if (costEl) costEl.value = 0;
       const fundEl = document.getElementById('vprod-funding-source');
-      if (fundEl) fundEl.value = 'kas';
+      const isCashEmpty = Boolean(this.erpStatus && (this.erpStatus.accounting_empty || (parseFloat(this.erpStatus.cash_balance) || 0) <= 0));
+      if (fundEl) fundEl.value = isCashEmpty ? 'modal' : 'kas';
+      if (erpWarnBox && isCashEmpty) {
+        erpWarnBox.innerHTML = '<strong>Pencatatan Akuntansi Otomatis Aktif:</strong> Karena Saldo Kas Mini ERP masih <strong>Rp 0</strong>, sumber perolehan stok otomatis dipilih ke <strong>Modal Pemilik / Barang Pribadi (3101)</strong> agar Kas tidak minus. Isi <em>Harga Modal / HPP</em> sesuai nilai perolehan barang agar Neraca Persediaan tercatat akurat.';
+        erpWarnBox.style.display = 'block';
+      }
       const autoJrnEl = document.getElementById('vprod-auto-journal');
       if (autoJrnEl) autoJrnEl.checked = true;
       const lowAlertEl = document.getElementById('vprod-low-stock-alert');

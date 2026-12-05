@@ -118,6 +118,14 @@
     }
 
     if (urlPath.includes('notifications.php')) {
+      if (action === 'workspace_badges') {
+        if (!token) {
+          return { success: true, role: 'guest', cms_badge: 0, erp_badge: 0, accounting_empty: false, cash_balance: 0, journal_count: 0 };
+        }
+        return await bridge.rpc('rpc_workspace_badges', {
+          p_token: token
+        });
+      }
       if (action === 'list' && !token) {
         return { success: true, notifications: [], unread_count: 0 };
       }

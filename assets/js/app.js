@@ -1286,9 +1286,69 @@ const App = {
           badge.classList.remove('has-anchor');
         }
       }
+      if (this.currentUser && (this.currentUser.role === 'vendor' || this.currentUser.role === 'admin')) {
+        const wb = await this.api('api/notifications.php?action=workspace_badges');
+        if (wb && wb.success) {
+          this.workspaceBadges = wb;
+          this.syncWorkspaceBadgesUI();
+        }
+      } else {
+        this.workspaceBadges = { cms_badge: 0, erp_badge: 0, cms_hint: '', erp_hint: '', accounting_empty: false };
+        this.syncWorkspaceBadgesUI();
+      }
     } catch (e) {
       // Quiet fail
     }
+  },
+
+  syncWorkspaceBadgesUI() {
+    const wb = this.workspaceBadges || {};
+    const cmsCount = parseInt(wb.cms_badge, 10) || 0;
+    const erpCount = parseInt(wb.erp_badge, 10) || 0;
+    const totalCount = cmsCount + erpCount;
+    const isVendor = Boolean(this.currentUser && this.currentUser.role === 'vendor');
+    const isAdmin = Boolean(this.currentUser && this.currentUser.role === 'admin');
+
+    const applyBadge = (elId, count, badgeClass, titleHint = '') => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      let b = el.querySelector(`.${badgeClass}`);
+      if (count > 0) {
+        if (!b) {
+          b = document.createElement('span');
+          b.className = badgeClass;
+          el.appendChild(b);
+        }
+        b.textContent = count > 99 ? '99+' : String(count);
+        b.style.display = 'inline-flex';
+        if (titleHint) {
+          el.setAttribute('title', `${el.dataset.baseTitle || el.getAttribute('title') || ''} (${titleHint})`.trim());
+        }
+      } else if (b) {
+        b.style.display = 'none';
+      }
+    };
+
+    if (isVendor) {
+      applyBadge('rail-btn-vendor', cmsCount, 'shop-rail-badge', wb.cms_hint);
+      applyBadge('rail-btn-erp', erpCount, 'shop-rail-badge', wb.erp_hint);
+      applyBadge('bottom-btn-vendor', cmsCount, 'shop-bottom-badge');
+      applyBadge('bottom-btn-erp', erpCount, 'shop-bottom-badge');
+      applyBadge('drawer-btn-vendor', cmsCount, 'shop-inline-badge');
+      applyBadge('drawer-btn-erp', erpCount, 'shop-inline-badge');
+    } else if (isAdmin) {
+      applyBadge('rail-btn-admin', cmsCount, 'shop-rail-badge', wb.cms_hint);
+      applyBadge('rail-btn-admin-erp', erpCount, 'shop-rail-badge', wb.erp_hint);
+      applyBadge('bottom-btn-admin', cmsCount, 'shop-bottom-badge');
+      applyBadge('bottom-btn-admin-erp', erpCount, 'shop-bottom-badge');
+      applyBadge('drawer-btn-admin', cmsCount, 'shop-inline-badge');
+      applyBadge('drawer-btn-admin-erp', erpCount, 'shop-inline-badge');
+    } else {
+      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'rail-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-rail-badge'));
+      ['bottom-btn-vendor', 'bottom-btn-erp', 'bottom-btn-admin', 'bottom-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-bottom-badge'));
+      ['drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-inline-badge'));
+    }
+    applyBadge('rail-btn-auth', (isVendor || isAdmin) ? totalCount : 0, 'shop-rail-badge');
   },
 
   bindEvents() {
@@ -1474,10 +1534,12 @@ const App = {
           <a href="vendor.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
             <span>Mode CMS Penjual &rarr;</span>
+            ${(this.workspaceBadges && this.workspaceBadges.cms_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.cms_badge}</span>` : ''}
           </a>
           <a href="erp.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
             <span>ME Akuntansi UMKM &rarr;</span>
+            ${(this.workspaceBadges && this.workspaceBadges.erp_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.erp_badge}</span>` : ''}
           </a>
           <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); if (window.EscrowWallet) EscrowWallet.openModal();">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path></svg>
@@ -1490,10 +1552,12 @@ const App = {
           <a href="admin.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
             <span>CMS Admin Platform &rarr;</span>
+            ${(this.workspaceBadges && this.workspaceBadges.cms_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.cms_badge}</span>` : ''}
           </a>
           <a href="admin-erp.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
             <span>Mini ERP Admin &rarr;</span>
+            ${(this.workspaceBadges && this.workspaceBadges.erp_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.erp_badge}</span>` : ''}
           </a>
           <div class="dropdown-menu-divider"></div>
         ` : `
@@ -1603,11 +1667,13 @@ const App = {
         <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:10px;">Akses Ruang Kerja</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           ${isVendor ? `
-            <a href="vendor.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
-              CMS Penjual &rarr;
+            <a href="vendor.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;">
+              <span>CMS Penjual &rarr;</span>
+              ${(this.workspaceBadges && this.workspaceBadges.cms_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.cms_badge}</span>` : ''}
             </a>
-            <a href="erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
-              ME Akuntansi &rarr;
+            <a href="erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;">
+              <span>ME Akuntansi &rarr;</span>
+              ${(this.workspaceBadges && this.workspaceBadges.erp_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.erp_badge}</span>` : ''}
             </a>
             <button type="button" class="btn btn-primary btn-sm" style="grid-column:1 / -1; padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); if (window.EscrowWallet) EscrowWallet.openModal();">
               <span>Dompet Escrow &amp; Withdraw</span>
@@ -1615,11 +1681,13 @@ const App = {
             </button>
           ` : ''}
           ${isAdmin ? `
-            <a href="admin.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
-              CMS Admin &rarr;
+            <a href="admin.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;">
+              <span>CMS Admin &rarr;</span>
+              ${(this.workspaceBadges && this.workspaceBadges.cms_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.cms_badge}</span>` : ''}
             </a>
-            <a href="admin-erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;">
-              Mini ERP Admin &rarr;
+            <a href="admin-erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;">
+              <span>Mini ERP Admin &rarr;</span>
+              ${(this.workspaceBadges && this.workspaceBadges.erp_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.erp_badge}</span>` : ''}
             </a>
           ` : `
             <button type="button" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:flex-start; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); App.navigate('orders');">

@@ -906,17 +906,24 @@ const Catalog = {
 
     const vw = (viewport && viewport.clientWidth) ? viewport.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1024);
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 639;
-    const step1 = isMobile ? Math.max(138, Math.min(182, Math.round(vw * 0.45))) : (vw < 900 ? 215 : 246);
-    const step2 = isMobile ? Math.round(step1 * 1.85) : Math.round(step1 * 1.86);
-    const step3 = Math.round(step1 * 2.25);
+    const cardW = (cardEls[0] && cardEls[0].offsetWidth) ? cardEls[0].offsetWidth : (isMobile ? 185 : 216);
+
+    const step1 = isMobile
+      ? Math.max(132, Math.min(176, Math.round(vw * 0.44)))
+      : Math.round(Math.min(cardW * 0.96, vw * 0.21));
+    const step2 = isMobile
+      ? Math.round(step1 * 1.75)
+      : Math.round(Math.min(step1 * 1.88, (vw - cardW * 0.86) / 2));
+    const step3 = isMobile
+      ? Math.round(step1 * 2.1)
+      : Math.round(step2 + cardW * 0.65);
     const half = Math.floor(total / 2);
 
     cardEls.forEach((card, idx) => {
-      let delta = ((idx - centerIdx + total + half) % total) - half;
+      const delta = ((idx - centerIdx + total + half) % total) - half;
       let x = 0;
       let scale = 1.06;
       let opacity = 1;
-      let blur = 0;
       let z = 10;
       let pointer = 'auto';
 
@@ -924,35 +931,44 @@ const Catalog = {
         x = 0;
         scale = isMobile ? 1.04 : 1.06;
         opacity = 1;
-        blur = 0;
         z = 10;
       } else if (Math.abs(delta) === 1) {
         x = delta * step1;
-        scale = isMobile ? 0.86 : 0.89;
-        opacity = isMobile ? 0.62 : 0.72;
-        blur = 0.6;
+        scale = isMobile ? 0.88 : 0.92;
+        opacity = isMobile ? 0.64 : 0.72;
         z = 6;
       } else if (Math.abs(delta) === 2) {
         x = delta * step2;
-        scale = isMobile ? 0.74 : 0.77;
-        opacity = isMobile ? 0.22 : 0.34;
-        blur = 1.6;
-        z = 3;
+        scale = isMobile ? 0.76 : 0.83;
+        opacity = isMobile ? 0 : 0.45;
+        z = isMobile ? 2 : 3;
+        pointer = isMobile ? 'none' : 'auto';
       } else {
         x = (delta >= 0 ? 1 : -1) * step3;
-        scale = 0.64;
+        scale = 0.74;
         opacity = 0;
-        blur = 2.5;
         z = 1;
         pointer = 'none';
+      }
+
+      const prevDelta = card.dataset.catDelta !== undefined ? Number(card.dataset.catDelta) : NaN;
+      if (!Number.isNaN(prevDelta) && Math.abs(delta - prevDelta) > 2) {
+        card.style.transition = 'none';
+        card.style.setProperty('--cat-x', `${(delta >= 0 ? 1 : -1) * step3}px`);
+        card.style.setProperty('--cat-scale', '0.74');
+        card.style.setProperty('--cat-opacity', '0');
+        card.style.setProperty('--cat-z', '1');
+        void card.offsetWidth;
+        card.style.transition = '';
       }
 
       card.style.setProperty('--cat-x', `${x}px`);
       card.style.setProperty('--cat-scale', String(scale));
       card.style.setProperty('--cat-opacity', String(opacity));
-      card.style.setProperty('--cat-blur', `${blur}px`);
+      card.style.removeProperty('--cat-blur');
       card.style.setProperty('--cat-z', String(z));
       card.style.setProperty('--cat-pointer', pointer);
+      card.dataset.catDelta = String(delta);
     });
   },
 

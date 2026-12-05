@@ -960,14 +960,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/env.js"></script>
   <script src="assets/js/supabase-client.js"></script>
-  <script src="assets/js/supabase-api.js"></script>
+  <script src="assets/js/supabase-api.js?v=20261205l"></script>
   <script src="assets/js/db.js"></script>
-  <script src="assets/js/app.js?v=20261205h"></script>
+  <script src="assets/js/app.js?v=20261205l"></script>
 
   <script>
+    function sanitizeReturnTo(raw, fallback = 'index.html') {
+      const val = String(raw || '').trim();
+      if (/^(index|vendor|erp|admin|admin-erp|legal)\.html(#[\w\/-]*)?$/i.test(val)) {
+        return val;
+      }
+      return fallback;
+    }
+
     // Read returnTo and role from URL query parameters
     const urlParams = new URLSearchParams(window.location.search);
-    const returnTarget = urlParams.get('returnTo') || 'index.html';
+    const returnTarget = sanitizeReturnTo(urlParams.get('returnTo'), 'index.html');
     const urlRole = urlParams.get('role');
 
     // Customize Title based on target
@@ -1014,7 +1022,7 @@
     }
 
     function resolvePostLoginTarget(user, rawTarget) {
-      const target = rawTarget || 'index.html';
+      const target = sanitizeReturnTo(rawTarget, 'index.html');
       const lower = target.toLowerCase();
       const isVendorWorkspace = lower.includes('vendor.html') || lower.includes('cms.html') || lower.includes('erp.html') || lower.includes('mini-erp.html');
       if (user && user.role === 'vendor') {
@@ -1027,7 +1035,7 @@
       if (user && user.role === 'admin' && target === 'index.html') {
         return 'index.html#admin';
       }
-      return target;
+      return sanitizeReturnTo(target, 'index.html');
     }
 
     async function handleLoginPageSubmit(e) {

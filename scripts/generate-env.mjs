@@ -48,3 +48,33 @@ const outPath = path.join(rootDir, 'assets', 'js', 'env.js');
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, output, 'utf8');
 console.log(`[generate-env] Berhasil menulis ${outPath} (Supabase URL ${SUPABASE_URL ? 'terisi' : 'kosong'}).`);
+
+// Build clean dist/ output containing only public HTML & assets
+const distDir = path.join(rootDir, 'dist');
+fs.rmSync(distDir, { recursive: true, force: true });
+fs.mkdirSync(distDir, { recursive: true });
+
+const publicHtmlFiles = [
+  'index.html',
+  'login.html',
+  'register.html',
+  'vendor.html',
+  'erp.html',
+  'admin.html',
+  'admin-erp.html',
+  'legal.html'
+];
+
+for (const file of publicHtmlFiles) {
+  const srcFile = path.join(rootDir, file);
+  if (fs.existsSync(srcFile)) {
+    fs.copyFileSync(srcFile, path.join(distDir, file));
+  }
+}
+
+const assetsSrc = path.join(rootDir, 'assets');
+if (fs.existsSync(assetsSrc)) {
+  fs.cpSync(assetsSrc, path.join(distDir, 'assets'), { recursive: true });
+}
+
+console.log(`[generate-env] Berhasil menyiapkan output produksi di ${distDir}.`);

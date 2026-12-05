@@ -246,10 +246,6 @@ const App = {
       ? window.SupabaseBridge.getToken()
       : null;
 
-    if (window.SupabaseBridge && typeof window.SupabaseBridge.clearToken === 'function') {
-      window.SupabaseBridge.clearToken();
-    }
-
     try {
       if (prevToken) {
         await this.api('api/auth.php?action=logout', 'POST', { token: prevToken });
@@ -258,6 +254,10 @@ const App = {
       }
     } catch (err) {
       // Tetap lanjutkan pembersihan sesi lokal meski request logout gagal
+    } finally {
+      if (window.SupabaseBridge && typeof window.SupabaseBridge.clearToken === 'function') {
+        window.SupabaseBridge.clearToken();
+      }
     }
 
     this.currentUser = null;
@@ -1138,6 +1138,29 @@ const App = {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  },
+
+  sanitizeUrl(rawUrl, opts = {}) {
+    const val = String(rawUrl || '').trim();
+    if (!val) return '';
+    if (opts.allowDataImage && /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i.test(val)) {
+      return val;
+    }
+    if (/^https?:\/\//i.test(val)) {
+      return val;
+    }
+    if (/^assets\/[A-Za-z0-9._\-\/]+$/.test(val) && !val.includes('..')) {
+      return val;
+    }
+    return '';
+  },
+
+  sanitizeReturnTo(raw, fallback = 'index.html') {
+    const val = String(raw || '').trim();
+    if (/^(index|vendor|erp|admin|admin-erp|legal)\.html(#[\w\/-]*)?$/i.test(val)) {
+      return val;
+    }
+    return fallback;
   },
 
   renderHeader() {

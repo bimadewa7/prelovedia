@@ -161,7 +161,7 @@ const Catalog = {
               <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
               ${subtitleHtml}
               <div class="curated-banner-actions">
-                <button type="button" class="curated-banner-btn" tabindex="${isActive ? '0' : '-1'}" onclick="event.stopPropagation(); Catalog.handleBannerAction('${App.escapeHtml(b.target_action || '')}')">
+                <button type="button" class="curated-banner-btn" tabindex="${isActive ? '0' : '-1'}" data-action="${App.escapeHtml(b.target_action || '')}" onclick="event.stopPropagation(); Catalog.handleBannerAction(this.dataset.action)">
                   ${App.escapeHtml(b.cta_text || 'Belanja Sekarang')}
                 </button>
                 ${inlineControlsHtml}
@@ -647,7 +647,7 @@ const Catalog = {
       const coverImage = customCover || resolveImage(topTwo[0] || vendorProds[0]);
 
       return `
-        <div class="trending-store-card reveal-stagger" style="--stagger-i:${idx}; background:#0F172A;" onclick="Catalog.filterByVendor(${v.id}, '${App.escapeHtml(v.store_name)}')">
+        <div class="trending-store-card reveal-stagger" style="--stagger-i:${idx}; background:#0F172A;" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.filterByVendor(Number(this.dataset.vendorId), this.dataset.storeName)">
           <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
           <div class="trending-store-overlay">
             <div class="trending-store-info">
@@ -831,7 +831,7 @@ const Catalog = {
           ${cards.map((c, idx) => {
             const isActive = (this.activeCategory || 'Semua') === c.name;
             return `
-              <button type="button" class="category-feature-card ${isActive ? 'is-active' : ''}" data-cat-name="${App.escapeHtml(c.name)}" data-cat-idx="${idx}" onclick="Catalog.selectCategoryFromCard('${App.escapeHtml(c.name)}')" aria-pressed="${isActive ? 'true' : 'false'}">
+              <button type="button" class="category-feature-card ${isActive ? 'is-active' : ''}" data-cat-name="${App.escapeHtml(c.name)}" data-cat-idx="${idx}" onclick="Catalog.selectCategoryFromCard(this.dataset.catName)" aria-pressed="${isActive ? 'true' : 'false'}">
                 <div class="category-feature-content">
                   <span class="category-feature-title">${App.escapeHtml(c.label)}</span>
                 </div>
@@ -1459,9 +1459,10 @@ const Catalog = {
       titleEl.textContent = p.name;
 
       const mainImg = (p.images && p.images[0]?.image_path) || 'assets/images/denim-jacket.svg';
-      const thumbsHtml = p.images.map((img, idx) => `
-        <img class="gallery-thumb ${idx === 0 ? 'active' : ''}" src="${App.escapeHtml(img.image_path)}" alt="Thumbnail" onclick="Catalog.switchDetailImage('${App.escapeHtml(img.image_path)}', this)">
-      `).join('');
+      const thumbsHtml = p.images.map((img, idx) => {
+        const safeImg = App.sanitizeUrl(img.image_path, { allowDataImage: true }) || 'assets/images/denim-jacket.svg';
+        return `<img class="gallery-thumb ${idx === 0 ? 'active' : ''}" src="${App.escapeHtml(safeImg)}" data-img-src="${App.escapeHtml(safeImg)}" alt="Thumbnail" onclick="Catalog.switchDetailImage(this.dataset.imgSrc, this)">`;
+      }).join('');
 
       let waChatBtn = '';
       if (p.whatsapp_number) {
@@ -2058,7 +2059,7 @@ const Catalog = {
     const storeCity = v.city || cityMap[v.id] || 'Indonesia';
 
     return `
-      <button type="button" class="explore-store-card" onclick="Catalog.selectExploreStore(${v.id}, '${App.escapeHtml(v.store_name)}')">
+      <button type="button" class="explore-store-card" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.selectExploreStore(Number(this.dataset.vendorId), this.dataset.storeName)">
         <div style="min-width:0; flex:1;">
           <span class="explore-store-meta">${storeProds.length} barang &bull; ${rating} ★</span>
           <div class="explore-store-title">${App.escapeHtml(v.store_name)}</div>
@@ -2287,7 +2288,7 @@ const Catalog = {
               const p1 = catProds[0];
               const p2 = catProds[1];
               return `
-                <div class="browse-cat-card" style="background:${catColors[cat] || '#1E3A8A'};" onclick="Catalog.selectExploreCategory('${App.escapeHtml(cat)}');">
+                <div class="browse-cat-card" style="background:${catColors[cat] || '#1E3A8A'};" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
                   <div class="browse-cat-title">${App.escapeHtml(cat)}</div>
                   <div class="browse-cat-swatches">
                     <img class="browse-cat-swatch-img" src="${(p1 && p1.primary_image) || 'assets/images/leather-bag.svg'}" alt="Item">
@@ -2323,10 +2324,10 @@ const Catalog = {
           return `
             <div class="category-carousel-section">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                <h3 class="section-headline" style="margin:0; cursor:pointer;" onclick="Catalog.selectExploreCategory('${App.escapeHtml(cat)}');">
+                <h3 class="section-headline" style="margin:0; cursor:pointer;" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
                   Terpopuler di ${App.escapeHtml(cat)} &rsaquo;
                 </h3>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="Catalog.selectExploreCategory('${App.escapeHtml(cat)}');">
+                <button type="button" class="btn btn-secondary btn-sm" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
                   Lihat Semua &rarr;
                 </button>
               </div>

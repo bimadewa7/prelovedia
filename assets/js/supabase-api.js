@@ -42,7 +42,7 @@
       }
       const res = await bridge.rpc('rpc_auth_action', {
         p_action: action,
-        p_token: token,
+        p_token: token || payload.token || null,
         p_payload: payload
       });
       if ((action === 'login' || action === 'register') && res && res.token) {

@@ -684,6 +684,11 @@ const AdminAccounting = {
               <div style="font-size:12px; font-weight:700; color:var(--color-muted); margin-bottom:6px;">LIABILITAS &amp; EKUITAS</div>
               ${(bs.liabilities || []).map(l => `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:13px;"><span>${App.escapeHtml(l.code)} ${App.escapeHtml(l.name)}</span><strong>${App.formatRupiah(l.amount)}</strong></div>`).join('')}
               ${(bs.equities || []).map(q => `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:13px;"><span>${App.escapeHtml(q.code)} ${App.escapeHtml(q.name)}</span><strong>${App.formatRupiah(q.amount)}</strong></div>`).join('')}
+              ${Number(bs.retained_earnings || 0) !== 0 ? `
+                <div style="display:flex; justify-content:space-between; padding:4px 0; font-size:13px;">
+                  <span>Laba Ditahan (Periode Lalu)</span><strong>${App.formatRupiah(bs.retained_earnings || 0)}</strong>
+                </div>
+              ` : ''}
               <div style="display:flex; justify-content:space-between; padding:4px 0; font-size:13px;">
                 <span>Laba Tahun Berjalan</span><strong>${App.formatRupiah(bs.current_earnings || 0)}</strong>
               </div>

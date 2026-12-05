@@ -193,7 +193,7 @@ const Order = {
                 <div style="border-top:1px solid var(--color-border, #E5E7EB); padding-top:14px; margin-bottom:14px;">
                   <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">
                     <span style="color:var(--color-muted, #4B5563);">Barang Terpilih</span>
-                    <span style="font-weight:600; color:var(--color-ink, #1F2937);">${totalUnits} unit (${activeStoreName || '-'})</span>
+                    <span style="font-weight:600; color:var(--color-ink, #1F2937);">${totalUnits} unit (${App.escapeHtml(activeStoreName || '-')})</span>
                   </div>
                   <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">
                     <span style="color:var(--color-muted, #4B5563);">Subtotal</span>
@@ -488,7 +488,7 @@ const Order = {
                     Nomor Rekening: <strong style="font-size:16px; color:var(--color-ink); letter-spacing:0.5px;">${App.escapeHtml(escrowCfg.escrow_account_number)}</strong>
                     <span style="font-size:12px; color:var(--color-muted);"> (a/n ${App.escapeHtml(escrowCfg.escrow_account_holder || 'Prelovedia')})</span>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="App.copyTextValue('${App.escapeHtml(escrowCfg.escrow_account_number)}', 'Nomor rekening Escrow disalin.')">Salin No. Rek</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-copy-val="${App.escapeHtml(escrowCfg.escrow_account_number)}" onclick="App.copyTextValue(this.dataset.copyVal, 'Nomor rekening Escrow disalin.')">Salin No. Rek</button>
                 </div>
                 ${escrowCfg.escrow_instructions ? `<div style="font-size:12px; color:var(--color-muted); line-height:1.5;">${App.escapeHtml(escrowCfg.escrow_instructions)}</div>` : ''}
               </div>
@@ -587,13 +587,20 @@ const Order = {
             </div>
             <div class="card-body">
               <div style="display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;">
-                ${hasProofImg ? `
-                  <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="width:120px; border-radius:8px; border:1px solid var(--color-border); cursor:pointer;" onclick="window.open('${App.escapeHtml(latestSub.proof_path)}', '_blank')">
-                ` : `
+                ${(() => {
+                  const safeProofHref = hasProofImg ? App.sanitizeUrl(latestSub.proof_path) : '';
+                  const safeProofImg = hasProofImg ? App.sanitizeUrl(latestSub.proof_path, { allowDataImage: true }) : '';
+                  if (safeProofImg) {
+                    const imgEl = `<img src="${App.escapeHtml(safeProofImg)}" alt="Bukti Transfer" style="width:120px; border-radius:8px; border:1px solid var(--color-border);">`;
+                    return safeProofHref
+                      ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer">${imgEl}</a>`
+                      : imgEl;
+                  }
+                  return `
                   <div style="width:120px; min-height:84px; padding:10px; border-radius:8px; border:1px dashed var(--color-border); background:var(--color-paper); display:flex; align-items:center; justify-content:center; text-align:center; font-size:11.5px; color:var(--color-forest); font-weight:600;">
                     Verifikasi Langsung Penjual
-                  </div>
-                `}
+                  </div>`;
+                })()}
                 <div style="flex:1; min-width:220px;">
                   <div style="font-weight:600; font-size:14px; margin-bottom:4px;">
                     Status: <span class="badge ${latestSub.status === 'diterima' ? 'badge-success' : (latestSub.status === 'ditolak' ? 'badge-danger' : 'badge-warning')}">${latestSub.status}</span>
@@ -747,22 +754,14 @@ const Order = {
             </div>
           `;
         } else if (o.order_status === 'selesai') {
-          const retDays = parseInt(o.return_window_days, 10) || 2;
-          const isWithinReturnWindow = !o.completed_at || (Date.now() - new Date(o.completed_at).getTime() <= retDays * 24 * 60 * 60 * 1000);
-          if (isWithinReturnWindow && !o.return_request) {
-            completeActionBtn = `
-              <div style="margin-bottom:24px; padding:14px 16px; background:#E8F3ED; border:1px solid #C3E2D1; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <div>
-                  <div style="font-weight:700; color:var(--color-success); font-size:14px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis)' : ''}</div>
-                  <div style="font-size:12px; color:var(--color-muted);">Masa garansi retur aktif (${retDays} hari sejak pesanan selesai). Ada kendala barang?</div>
-                </div>
-                <button class="btn btn-secondary btn-sm" onclick="Order.openReturnModal(${o.id})" style="border-color:var(--color-clay); color:var(--color-clay); display:inline-flex; align-items:center; gap:5px;">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                  <span>Ajukan Retur Barang</span>
-                </button>
+          completeActionBtn = `
+            <div style="margin-bottom:24px; padding:14px 16px; background:var(--color-success-bg, #E8F3ED); border:1px solid var(--color-border); border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div style="font-weight:700; color:var(--color-success); font-size:14px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis)' : ''}</div>
+                <div style="font-size:12px; color:var(--color-muted);">Dana Escrow telah diteruskan ke penjual setelah konfirmasi selesai.</div>
               </div>
-            `;
-          }
+            </div>
+          `;
         } else if (o.order_status === 'menunggu_pembayaran' || o.order_status === 'menunggu_konfirmasi') {
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:12px 16px; background:#FAF6F2; border:1px solid var(--color-border); border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -845,7 +844,7 @@ const Order = {
                       ${App.escapeHtml(o.courier_name || '-')} : ${App.escapeHtml(o.tracking_number)}
                     </div>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="Order.copyTracking('${App.escapeHtml(o.tracking_number)}')">Salin Resi</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-tracking="${App.escapeHtml(o.tracking_number)}" onclick="Order.copyTracking(this.dataset.tracking)">Salin Resi</button>
                 </div>
               ` : ''}
             </div>

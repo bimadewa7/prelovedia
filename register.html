@@ -936,13 +936,21 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/env.js"></script>
   <script src="assets/js/supabase-client.js"></script>
-  <script src="assets/js/supabase-api.js"></script>
+  <script src="assets/js/supabase-api.js?v=20261205l"></script>
   <script src="assets/js/db.js"></script>
-  <script src="assets/js/app.js?v=20261205h"></script>
+  <script src="assets/js/app.js?v=20261205l"></script>
 
   <script>
+    function sanitizeReturnTo(raw, fallback = '') {
+      const val = String(raw || '').trim();
+      if (/^(index|vendor|erp|admin|admin-erp|legal)\.html(#[\w\/-]*)?$/i.test(val)) {
+        return val;
+      }
+      return fallback;
+    }
+
     const urlParams = new URLSearchParams(window.location.search);
-    const returnTarget = urlParams.get('returnTo') || '';
+    const returnTarget = sanitizeReturnTo(urlParams.get('returnTo'), '');
     const initialRoleParam = urlParams.get('role') === 'vendor' ? 'vendor' : 'buyer';
 
     let activeSignupRole = initialRoleParam;
@@ -957,7 +965,7 @@
         return 'vendor.html';
       }
       if (returnTarget && !returnTarget.toLowerCase().includes('vendor.html') && !returnTarget.toLowerCase().includes('erp.html')) {
-        return returnTarget;
+        return sanitizeReturnTo(returnTarget, 'index.html#catalog');
       }
       return 'index.html#catalog';
     }

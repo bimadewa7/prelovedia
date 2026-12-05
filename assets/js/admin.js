@@ -567,10 +567,10 @@ const Admin = {
                     <td class="number-cell">${u.total_orders || 0}</td>
                     <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span></td>
                     <td style="text-align:right; white-space:nowrap;">
-                      <button class="btn btn-secondary btn-sm" onclick="Admin.resetUserPassword(${u.id}, '${App.escapeHtml(u.name)}')">Reset Sandi</button>
+                      <button class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)">Reset Sandi</button>
                       ${u.status === 'active'
-                        ? `<button class="btn btn-danger btn-sm" onclick="Admin.setUserStatus(${u.id}, 'suspended', '${App.escapeHtml(u.name)}')">Ban</button>`
-                        : `<button class="btn btn-primary btn-sm" onclick="Admin.setUserStatus(${u.id}, 'active', '${App.escapeHtml(u.name)}')">Aktifkan</button>`}
+                        ? `<button class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
+                        : `<button class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
                     </td>
                   </tr>
                 `).join('')}
@@ -783,11 +783,15 @@ const Admin = {
           <div style="padding:12px; margin-bottom:14px; border-radius:10px; background:var(--color-primary-soft, #EFF6FF); border:1px solid var(--color-primary-line, #BFDBFE);">
             <div style="font-size:12px; font-weight:700; color:var(--color-ink-brand, #1E3A8A); margin-bottom:8px;">Bukti Transfer Pembeli</div>
             <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start;">
-              ${latestSub.proof_path ? `
-                <a href="${App.escapeHtml(latestSub.proof_path)}" target="_blank" rel="noopener">
-                  <img src="${App.escapeHtml(latestSub.proof_path)}" alt="Bukti Transfer" style="width:120px; height:120px; object-fit:cover; border-radius:8px; border:1px solid var(--color-border);">
-                </a>
-              ` : ''}
+              ${(() => {
+                const safeProofHref = App.sanitizeUrl(latestSub.proof_path);
+                const safeProofImg = App.sanitizeUrl(latestSub.proof_path, { allowDataImage: true });
+                if (!safeProofImg) return '';
+                const imgHtml = `<img src="${App.escapeHtml(safeProofImg)}" alt="Bukti Transfer" style="width:120px; height:120px; object-fit:cover; border-radius:8px; border:1px solid var(--color-border);">`;
+                return safeProofHref
+                  ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer">${imgHtml}</a>`
+                  : imgHtml;
+              })()}
               <div style="flex:1; font-size:12.5px;">
                 <div><strong>Metode:</strong> ${App.escapeHtml(latestSub.method_snapshot || '-')}</div>
                 <div><strong>Catatan:</strong> ${App.escapeHtml(latestSub.notes || '-')}</div>
@@ -822,10 +826,10 @@ const Admin = {
             <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processOrderPayment(${o.id}, 'reject')">Tolak Pembayaran</button>
           ` : ''}
           ${needsRefund ? `
-            <button type="button" class="btn btn-danger btn-sm" onclick="Admin.confirmOrderRefund(${o.id}, '${App.escapeHtml(o.order_number)}')">Konfirmasi Refund ke Pembeli</button>
+            <button type="button" class="btn btn-danger btn-sm" data-order-id="${o.id}" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.confirmOrderRefund(Number(this.dataset.orderId), this.dataset.orderNumber)">Konfirmasi Refund ke Pembeli</button>
           ` : ''}
           ${o.order_status === 'dikirim' ? `
-            <button type="button" class="btn btn-primary btn-sm" onclick="App.closeModal('modal-admin-order'); Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan Pesanan (Resi Delivered)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-order-id="${o.id}" data-order-number="${App.escapeHtml(o.order_number)}" onclick="App.closeModal('modal-admin-order'); Admin.completeDeliveredOrder(Number(this.dataset.orderId), this.dataset.orderNumber)">Selesaikan Pesanan (Resi Delivered)</button>
           ` : ''}
         </div>
       `;
@@ -899,11 +903,13 @@ const Admin = {
                         <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
                         ${w.payout_method_type === 'qris' ? `
                           <strong>QRIS a/n ${App.escapeHtml(w.account_holder)}</strong>
-                          ${w.qris_image_url ? `
+                          ${(() => {
+                            const safeQrisHref = App.sanitizeUrl(w.qris_image_url);
+                            return safeQrisHref ? `
                             <div style="margin-top:4px;">
-                              <a href="${App.escapeHtml(w.qris_image_url)}" target="_blank" rel="noopener" style="font-size:11px; font-weight:600;">Lihat / Scan QRIS &rarr;</a>
-                            </div>
-                          ` : ''}
+                              <a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat / Scan QRIS &rarr;</a>
+                            </div>` : '';
+                          })()}
                         ` : `
                           <strong>${App.escapeHtml(w.bank_name)}</strong><br>
                           <span>${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</span>
@@ -913,7 +919,10 @@ const Admin = {
                       <td>
                         <span class="badge ${badge}">${label}</span>
                         ${w.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:2px;">Ref: ${App.escapeHtml(w.transfer_ref)}</div>` : ''}
-                        ${w.transfer_proof_url ? `<div><a href="${App.escapeHtml(w.transfer_proof_url)}" target="_blank" rel="noopener" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer &rarr;</a></div>` : ''}
+                        ${(() => {
+                          const safeProofHref = App.sanitizeUrl(w.transfer_proof_url);
+                          return safeProofHref ? `<div><a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer &rarr;</a></div>` : '';
+                        })()}
                         ${w.admin_note ? `<div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.admin_note)}</div>` : ''}
                       </td>
                       <td style="text-align:right; white-space:nowrap;">
@@ -1025,14 +1034,16 @@ const Admin = {
         <div><strong>Metode:</strong> ${App.escapeHtml((w.payout_method_type || 'bank').toUpperCase())}</div>
         ${w.payout_method_type === 'qris' ? `
           <div><strong>Atas Nama:</strong> ${App.escapeHtml(w.account_holder)}</div>
-          ${w.qris_image_url ? `
-            <div style="margin-top:8px;">
-              <a href="${App.escapeHtml(w.qris_image_url)}" target="_blank" rel="noopener">
-                <img src="${App.escapeHtml(w.qris_image_url)}" alt="QRIS Toko" style="width:150px; height:150px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); background:#FFFFFF;">
-              </a>
+          ${(() => {
+            const safeQrisHref = App.sanitizeUrl(w.qris_image_url);
+            const safeQrisImg = App.sanitizeUrl(w.qris_image_url, { allowDataImage: true });
+            if (!safeQrisImg) return '';
+            const imgEl = `<img src="${App.escapeHtml(safeQrisImg)}" alt="QRIS Toko" style="width:150px; height:150px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); background:#FFFFFF;">`;
+            return `<div style="margin-top:8px;">
+              ${safeQrisHref ? `<a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer">${imgEl}</a>` : imgEl}
               <div style="font-size:11px; color:var(--color-muted); margin-top:2px;">Klik gambar QRIS untuk memperbesar &amp; scan.</div>
-            </div>
-          ` : ''}
+            </div>`;
+          })()}
         ` : `
           <div><strong>Bank / E-Wallet:</strong> ${App.escapeHtml(w.bank_name)}</div>
           <div><strong>Nomor Rekening / HP:</strong> ${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</div>
@@ -1615,11 +1626,11 @@ const Admin = {
                         ${u.status === 'suspended' && u.ban_reason ? `<div style="font-size:11px; color:var(--color-danger); margin-top:4px; max-width:220px;">${App.escapeHtml(u.ban_reason)}</div>` : ''}
                       </td>
                       <td style="text-align:right; white-space:nowrap;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.resetUserPassword(${u.id}, '${App.escapeHtml(u.name)}')" style="margin-right:4px;">Reset Sandi</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)" style="margin-right:4px;">Reset Sandi</button>
                         ${u.status === 'suspended' ? `
-                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.setUserStatus(${u.id}, 'active', '${App.escapeHtml(u.name)}')">Aktifkan Akun</button>
+                          <button type="button" class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan Akun</button>
                         ` : `
-                          <button type="button" class="btn btn-danger btn-sm" onclick="Admin.setUserStatus(${u.id}, 'suspended', '${App.escapeHtml(u.name)}')">Ban Akun</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban Akun</button>
                         `}
                       </td>
                     </tr>

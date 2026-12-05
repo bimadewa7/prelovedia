@@ -270,7 +270,10 @@ const EscrowWallet = {
                           <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
                           ${wd.payout_method_type === 'qris' ? `
                             <strong>QRIS a/n ${App.escapeHtml(wd.account_holder)}</strong>
-                            ${wd.qris_image_url ? `<div><a href="${App.escapeHtml(wd.qris_image_url)}" target="_blank" rel="noopener" style="font-size:11px;">Lihat QRIS</a></div>` : ''}
+                            ${(() => {
+                              const safeQrisHref = App.sanitizeUrl(wd.qris_image_url);
+                              return safeQrisHref ? `<div><a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;">Lihat QRIS</a></div>` : '';
+                            })()}
                           ` : `
                             <strong>${App.escapeHtml(wd.bank_name)}</strong><br>
                             <span style="color:var(--color-muted);">${App.escapeHtml(wd.account_number)} a/n ${App.escapeHtml(wd.account_holder)}</span>
@@ -280,11 +283,13 @@ const EscrowWallet = {
                         <td>
                           <span class="badge ${badge}">${statusLabel}</span>
                           ${wd.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:3px;">Ref: ${App.escapeHtml(wd.transfer_ref)}</div>` : ''}
-                          ${wd.transfer_proof_url ? `
+                          ${(() => {
+                            const safeProofHref = App.sanitizeUrl(wd.transfer_proof_url);
+                            return safeProofHref ? `
                             <div style="margin-top:4px;">
-                              <a href="${App.escapeHtml(wd.transfer_proof_url)}" target="_blank" rel="noopener" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer Admin &rarr;</a>
-                            </div>
-                          ` : ''}
+                              <a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer Admin &rarr;</a>
+                            </div>` : '';
+                          })()}
                           ${wd.admin_note ? `<div style="font-size:11px; color:var(--color-muted); margin-top:2px;">${App.escapeHtml(wd.admin_note)}</div>` : ''}
                         </td>
                       </tr>

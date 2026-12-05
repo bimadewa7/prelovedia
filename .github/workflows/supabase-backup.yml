@@ -10,9 +10,14 @@ permissions:
   contents: read
   actions: write
 
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Purge legacy unencrypted backup artifacts
@@ -77,7 +82,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client-17
 
-      - name: Dump PostgreSQL public schema
+      - name: Dump PostgreSQL public schema & security grants
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
@@ -88,7 +93,22 @@ jobs:
             echo "ERROR: Hasil pg_dump kosong (0 bytes). Periksa SUPABASE_DB_URL (Session pooler IPv4)."
             exit 1
           fi
-          wc -l backup_work/db/prelovedia.sql
+          psql "$SUPABASE_DB_URL" -Atc "
+            SELECT 'REVOKE ALL ON FUNCTION ' || p.oid::regprocedure || ' FROM PUBLIC, anon, authenticated;'
+            FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace
+              AND p.prosecdef = true
+              AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+            UNION ALL
+            SELECT 'GRANT EXECUTE ON FUNCTION ' || p.oid::regprocedure || ' TO anon, authenticated, service_role;'
+            FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace
+              AND p.proname LIKE 'rpc\_%' ESCAPE '\'
+              AND has_function_privilege('anon', p.oid, 'EXECUTE')
+            UNION ALL
+            SELECT 'REVOKE ALL ON TABLE public.private_system_secrets FROM PUBLIC, anon, authenticated;';
+          " > "backup_work/db/post_restore_security_grants.sql"
+          wc -l backup_work/db/prelovedia.sql backup_work/db/post_restore_security_grants.sql
 
       - name: Download Supabase Storage objects
         env:
@@ -98,9 +118,20 @@ jobs:
           node -e '
             const fs = require("fs");
             const path = require("path");
+            const crypto = require("crypto");
             const buckets = ["product-images", "payment-proofs", "vendor-qris", "cms-banners"];
             const outRoot = path.resolve("backup_work/storage");
             fs.mkdirSync(outRoot, { recursive: true });
+
+            function fallbackMime(p) {
+              const ext = path.extname(p).toLowerCase();
+              if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+              if (ext === ".png") return "image/png";
+              if (ext === ".webp") return "image/webp";
+              if (ext === ".gif") return "image/gif";
+              if (ext === ".svg") return "image/svg+xml";
+              return "application/octet-stream";
+            }
 
             (async () => {
               const sbUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
@@ -114,7 +145,7 @@ jobs:
                 let lastErr = null;
                 for (let attempt = 1; attempt <= retries; attempt++) {
                   try {
-                    const res = await fetch(url, options);
+                    const res = await fetch(url, { ...options, signal: AbortSignal.timeout(30000) });
                     if (res.ok) return res;
                     const errTxt = await res.text().catch(() => "");
                     lastErr = new Error(`HTTP ${res.status} on ${url}: ${errTxt.slice(0, 200)}`);
@@ -174,10 +205,12 @@ jobs:
                   const dlUrl = `${sbUrl}/storage/v1/object/${bucket}/${obj.path.split("/").map(encodeURIComponent).join("/")}`;
                   const dlRes = await fetchWithRetry(dlUrl, { headers: authHeaders });
                   const buf = Buffer.from(await dlRes.arrayBuffer());
+                  const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
+                  const mimetype = (obj.metadata && obj.metadata.mimetype) || dlRes.headers.get("content-type") || fallbackMime(obj.path);
                   const dest = path.join(outRoot, bucket, obj.path);
                   fs.mkdirSync(path.dirname(dest), { recursive: true });
                   fs.writeFileSync(dest, buf);
-                  manifest.buckets[bucket].push({ path: obj.path, bytes: buf.length });
+                  manifest.buckets[bucket].push({ path: obj.path, bytes: buf.length, mimetype, sha256 });
                 }
                 console.log(`Bucket ${bucket}: ${manifest.buckets[bucket].length} files downloaded.`);
               }
@@ -204,11 +237,12 @@ jobs:
             --output "$ENC_FILE" "$TAR_FILE"
           rm -rf backup_work "$TAR_FILE"
           test -s "$ENC_FILE"
+          sha256sum "$ENC_FILE" > "${ENC_FILE}.sha256"
           if ls backup_work *.sql *.tar.gz >/dev/null 2>&1; then
             echo "ERROR: File backup mentah masih ditemukan di workspace runner."
             exit 1
           fi
-          ls -lh "$ENC_FILE"
+          ls -lh "$ENC_FILE" "${ENC_FILE}.sha256"
 
       - name: Upload encrypted backup to private S3/R2 storage (if configured)
         if: ${{ secrets.BACKUP_S3_BUCKET != '' }}
@@ -223,7 +257,7 @@ jobs:
           if [ -n "$BACKUP_S3_ENDPOINT" ]; then
             ENDPOINT_FLAG="--endpoint-url $BACKUP_S3_ENDPOINT"
           fi
-          for f in prelovedia-backup-*.tar.gz.gpg; do
+          for f in prelovedia-backup-*.tar.gz.gpg prelovedia-backup-*.tar.gz.gpg.sha256; do
             aws s3 cp "$f" "s3://${BACKUP_S3_BUCKET}/prelovedia/${f}" $ENDPOINT_FLAG
           done
 
@@ -232,7 +266,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: prelovedia-encrypted-backup-${{ github.run_number }}
-          path: prelovedia-backup-*.tar.gz.gpg
+          path: |
+            prelovedia-backup-*.tar.gz.gpg
+            prelovedia-backup-*.tar.gz.gpg.sha256
           retention-days: 30
           if-no-files-found: error
 
@@ -250,7 +286,8 @@ jobs:
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  text: `[ALERT] Backup Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`
+                  text: `[ALERT] Backup Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`,
+                  content: `[ALERT] Backup Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`
                 })
               }).catch(() => {});
             '

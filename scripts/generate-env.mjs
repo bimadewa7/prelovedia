@@ -84,7 +84,10 @@ for (const file of publicHtmlFiles) {
 
 const assetsSrc = path.join(rootDir, 'assets');
 if (fs.existsSync(assetsSrc)) {
-  fs.cpSync(assetsSrc, path.join(distDir, 'assets'), { recursive: true });
+  fs.cpSync(assetsSrc, path.join(distDir, 'assets'), {
+    recursive: true,
+    filter: (src) => path.basename(src) !== 'db.js'
+  });
 }
 
 console.log(`[generate-env] Berhasil menyiapkan output produksi di ${distDir}.`);

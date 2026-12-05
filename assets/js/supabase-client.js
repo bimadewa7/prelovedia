@@ -159,7 +159,7 @@
     if (!mime) return 'png';
     if (mime.includes('jpeg') || mime.includes('jpg')) return 'jpg';
     if (mime.includes('webp')) return 'webp';
-    if (mime.includes('svg')) return 'svg';
+    if (mime.includes('gif')) return 'gif';
     return 'png';
   }
 

@@ -176,10 +176,6 @@ const App = {
     }
   },
 
-  async quickLogin(email) {
-    return this.login(email, 'password123', { expectedRole: '' });
-  },
-
   async register(formData, options = {}) {
     try {
       const res = await this.api('api/auth.php?action=register', 'POST', formData);
@@ -1196,7 +1192,7 @@ const App = {
   sanitizeUrl(rawUrl, opts = {}) {
     const val = String(rawUrl || '').trim();
     if (!val) return '';
-    if (opts.allowDataImage && /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i.test(val)) {
+    if (opts.allowDataImage && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(val)) {
       return val;
     }
     if (/^https?:\/\//i.test(val)) {
@@ -1528,13 +1524,14 @@ const App = {
   },
 
   renderLoginPromptCard({ title = 'Login Diperlukan', returnHash = 'index.html', ctaText = 'Masuk Sekarang &rarr;' } = {}) {
+    const safeReturn = this.sanitizeReturnTo(returnHash, 'index.html');
     return `
       <div class="empty-state empty-state-mascot-card">
         <div class="empty-state-mascot-wrap">
           <img class="empty-state-mascot" src="assets/images/mascot-login-prompt.jpg" alt="Masuk ke Prelovedia">
         </div>
         <h3 class="empty-state-title" style="margin-bottom:18px;">${this.escapeHtml(title)}</h3>
-        <button type="button" class="btn btn-primary" style="padding:10px 26px;" onclick="window.location.href='login.html?returnTo=' + encodeURIComponent('${returnHash}');">${ctaText}</button>
+        <a href="login.html?returnTo=${encodeURIComponent(safeReturn)}" class="btn btn-primary" style="padding:10px 26px;">${ctaText}</a>
       </div>
     `;
   },
@@ -1581,7 +1578,8 @@ const App = {
 
     if (!this.currentUser) {
       const currentHash = (window.location.hash || '').trim();
-      const returnTarget = currentHash ? `index.html${currentHash}` : 'index.html';
+      const rawReturnTarget = currentHash ? `index.html${currentHash}` : 'index.html';
+      const returnTarget = this.sanitizeReturnTo(rawReturnTarget, 'index.html');
       dropdown.innerHTML = `
         <div class="dropdown-user-header">
           <div class="dropdown-user-avatar" style="background:var(--color-primary-soft, #EFF6FF); color:var(--color-primary, #2563EB);">
@@ -1593,9 +1591,9 @@ const App = {
           </div>
         </div>
         <div style="padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
-          <button type="button" class="btn btn-primary btn-block btn-sm" onclick="App.closeProfileDropdown(); window.location.href='login.html?returnTo=' + encodeURIComponent('${returnTarget}');">
+          <a href="login.html?returnTo=${encodeURIComponent(returnTarget)}" class="btn btn-primary btn-block btn-sm" onclick="App.closeProfileDropdown();">
             Masuk ke Akun &rarr;
-          </button>
+          </a>
           <a href="register.html?returnTo=${encodeURIComponent(returnTarget)}" class="btn btn-secondary btn-block btn-sm" onclick="App.closeProfileDropdown();">
             Buat Akun Baru
           </a>
@@ -1642,11 +1640,11 @@ const App = {
 
     dropdown.innerHTML = `
       <div class="dropdown-user-header">
-        <div class="dropdown-user-avatar">${initials}</div>
+        <div class="dropdown-user-avatar">${this.escapeHtml(initials)}</div>
         <div class="dropdown-user-meta">
           <div class="dropdown-user-name">${this.escapeHtml(u.name)}</div>
           <div class="dropdown-user-email">${this.escapeHtml(u.email)}</div>
-          <div style="margin-top:4px;"><span class="badge ${roleBadgeClass}" style="font-size:10px;">${roleBadgeText}</span></div>
+          <div style="margin-top:4px;"><span class="badge ${roleBadgeClass}" style="font-size:10px;">${this.escapeHtml(roleBadgeText)}</span></div>
         </div>
       </div>
 
@@ -1766,12 +1764,12 @@ const App = {
       <!-- User Summary Card -->
       <div style="display:flex; align-items:center; gap:16px; padding:16px; background:var(--color-bg, #F9FAFB); border:1px solid var(--color-border, #E5E7EB); border-radius:var(--radius-lg, 16px); margin-bottom:20px;">
         <div style="width:52px; height:52px; border-radius:50%; background:var(--color-primary, #2563EB); color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700;">
-          ${initials}
+          ${this.escapeHtml(initials)}
         </div>
         <div style="flex:1; min-width:0;">
           <div style="font-size:16px; font-weight:700; color:var(--color-ink, #111827);">${this.escapeHtml(u.name)}</div>
           <div style="font-size:13px; color:var(--color-muted, #4B5563);">${this.escapeHtml(u.email)}</div>
-          <div style="margin-top:4px;"><span class="badge ${roleBadgeClass}">${roleBadgeText}</span></div>
+          <div style="margin-top:4px;"><span class="badge ${roleBadgeClass}">${this.escapeHtml(roleBadgeText)}</span></div>
         </div>
       </div>
 
@@ -1850,8 +1848,12 @@ const App = {
             </div>
           ` : ''}
           <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi (Kosongkan jika tidak diganti)</label>
-            <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 6 karakter)" minlength="6" style="font-size:13px; padding:8px 14px;">
+            <label class="form-label" for="edit-profile-current-pwd" style="font-size:12px;">Kata Sandi Saat Ini (Wajib jika ganti Email / Kata Sandi)</label>
+            <input type="password" id="edit-profile-current-pwd" class="form-control" placeholder="Masukkan kata sandi saat ini" autocomplete="current-password" style="font-size:13px; padding:8px 14px;">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi Baru (Kosongkan jika tidak diganti)</label>
+            <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 6 karakter)" minlength="6" autocomplete="new-password" style="font-size:13px; padding:8px 14px;">
           </div>
           <div style="margin-bottom:16px; padding:12px; background:var(--color-muted-surface, #F8FAFC); border:1px solid var(--color-border, #E2E8F0); border-radius:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -2089,15 +2091,22 @@ const App = {
     const addressInput = document.getElementById('edit-profile-address');
     const storeInput = document.getElementById('edit-profile-store');
     const waInput = document.getElementById('edit-profile-wa');
+    const currentPwdInput = document.getElementById('edit-profile-current-pwd');
     const pwdInput = document.getElementById('edit-profile-pwd');
     const otpInput = document.getElementById('edit-profile-otp');
 
     const newEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
     const currentEmail = (this.currentUser && this.currentUser.email) ? String(this.currentUser.email).trim().toLowerCase() : '';
+    const currentPassword = currentPwdInput ? currentPwdInput.value : '';
     const newPassword = pwdInput && pwdInput.value.trim() ? pwdInput.value.trim() : '';
     const otpCode = otpInput ? otpInput.value.trim() : '';
 
     if ((newEmail && newEmail !== currentEmail) || newPassword) {
+      if (!currentPassword) {
+        this.toast('Masukkan kata sandi saat ini untuk mengubah email atau kata sandi.', 'warning');
+        if (currentPwdInput) currentPwdInput.focus();
+        return;
+      }
       if (!/^[0-9]{6}$/.test(otpCode)) {
         this.toast('Klik "Kirim Kode OTP" dan masukkan kode OTP 6 digit dari email untuk mengubah email atau kata sandi.', 'warning');
         if (otpInput) otpInput.focus();
@@ -2113,6 +2122,7 @@ const App = {
       shipping_address: addressInput ? addressInput.value.trim() : undefined,
       store_name: storeInput ? storeInput.value.trim() : undefined,
       whatsapp_number: waInput ? waInput.value.trim() : undefined,
+      current_password: currentPassword || undefined,
       password: newPassword || undefined,
       otp_code: otpCode || undefined
     };
@@ -2174,8 +2184,8 @@ const App = {
         reject(new Error('File foto tidak ditemukan.'));
         return;
       }
-      if (!file.type || !file.type.startsWith('image/')) {
-        reject(new Error('Format file harus berupa gambar (JPG, PNG, WEBP, atau SVG).'));
+      if (!file.type || !/^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type)) {
+        reject(new Error('Format file harus berupa gambar raster (JPG, PNG, WEBP, atau GIF).'));
         return;
       }
       if (file.size > maxSizeBytes) {
@@ -2191,8 +2201,8 @@ const App = {
           reject(new Error('File gambar kosong atau rusak.'));
           return;
         }
-        // Keep vector SVGs or original HD photos below threshold untouched to preserve native crispness
-        if (file.type === 'image/svg+xml' || (options.keepOriginalBelowBytes && file.size <= options.keepOriginalBelowBytes)) {
+        // Keep original HD raster photos below threshold untouched to preserve native crispness
+        if (options.keepOriginalBelowBytes && file.size <= options.keepOriginalBelowBytes) {
           resolve(rawDataUrl);
           return;
         }
@@ -2292,7 +2302,7 @@ const App = {
             Atau <a href="register.html?returnTo=${encodeURIComponent(returnTo ? `index.html#${returnTo}` : 'index.html')}">buat akun baru</a>
           </div>
 
-          <form style="width:100%;" onsubmit="App.handleInlineLogin(event, '${returnTo || 'catalog'}')">
+          <form style="width:100%;" data-return-to="${this.escapeHtml(/^[a-z0-9_-]+$/i.test(String(returnTo || '')) ? returnTo : 'catalog')}" onsubmit="App.handleInlineLogin(event, this.dataset.returnTo)">
             <input type="email" id="inline-login-email" class="login-pill-input" placeholder="Masukkan email Anda" required autocomplete="email">
             <input type="password" id="inline-login-password" class="login-pill-input" placeholder="Masukkan kata sandi" required autocomplete="current-password">
             <button type="submit" class="login-pill-submit">Lanjutkan &rarr;</button>

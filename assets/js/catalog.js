@@ -2286,8 +2286,8 @@ const Catalog = {
                 <div class="browse-cat-card" style="background:${catColors[cat] || '#1E3A8A'};" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
                   <div class="browse-cat-title">${App.escapeHtml(cat)}</div>
                   <div class="browse-cat-swatches">
-                    <img class="browse-cat-swatch-img" src="${(p1 && p1.primary_image) || 'assets/images/leather-bag.svg'}" alt="Item">
-                    <img class="browse-cat-swatch-img" src="${(p2 && p2.primary_image) || (p1 && p1.primary_image) || 'assets/images/denim-jacket.svg'}" alt="Item">
+                    <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/leather-bag.svg')}" alt="Item">
+                    <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p2 && p2.primary_image) || App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/denim-jacket.svg')}" alt="Item">
                   </div>
                 </div>
               `;
@@ -2295,8 +2295,8 @@ const Catalog = {
             <div class="browse-cat-card" style="background:linear-gradient(135deg, #1E293B 0%, #1E3A8A 100%);" onclick="document.getElementById('explore-stores-section')?.scrollIntoView({behavior:'smooth'});">
               <div class="browse-cat-title">Toko Pilihan (${activeVendors.length})</div>
               <div class="browse-cat-swatches">
-                <img class="browse-cat-swatch-img" src="${(allProds[0] && allProds[0].primary_image) || 'assets/images/denim-jacket.svg'}" alt="Toko 1">
-                <img class="browse-cat-swatch-img" src="${(allProds[6] && allProds[6].primary_image) || (allProds[1] && allProds[1].primary_image) || 'assets/images/leather-bag.svg'}" alt="Toko 2">
+                <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[0] && allProds[0].primary_image) || 'assets/images/denim-jacket.svg')}" alt="Toko 1">
+                <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[6] && allProds[6].primary_image) || App.sanitizeUrl(allProds[1] && allProds[1].primary_image) || 'assets/images/leather-bag.svg')}" alt="Toko 2">
               </div>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const storageDir = path.resolve(process.argv[2] || 'backup_work/storage');
 const sbUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -26,6 +27,63 @@ const authHeaders = svcKey.startsWith('sb_secret_')
   ? { apikey: svcKey }
   : { apikey: svcKey, Authorization: `Bearer ${svcKey}` };
 
+function inferMimeType(relPath, manifestMime) {
+  if (manifestMime && manifestMime !== 'application/octet-stream') {
+    return manifestMime;
+  }
+  const ext = path.extname(relPath).toLowerCase();
+  if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.gif') return 'image/gif';
+  if (ext === '.svg') return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+
+async function fetchWithRetry(url, options, retries = 3) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(30000) });
+      if (res.ok || res.status === 409) return res;
+      const errTxt = await res.text().catch(() => '');
+      lastErr = new Error(`HTTP ${res.status}: ${errTxt.slice(0, 200)}`);
+    } catch (err) {
+      lastErr = err;
+    }
+    if (attempt < retries) {
+      await new Promise(r => setTimeout(r, 500 * Math.pow(2, attempt - 1)));
+    }
+  }
+  throw lastErr;
+}
+
+// Ensure target buckets exist using buckets-config.json if available
+const bucketsCfgPath = path.join(storageDir, 'buckets-config.json');
+if (fs.existsSync(bucketsCfgPath)) {
+  try {
+    const cfgList = JSON.parse(fs.readFileSync(bucketsCfgPath, 'utf8'));
+    if (Array.isArray(cfgList)) {
+      for (const b of cfgList) {
+        if (!b || !b.id) continue;
+        await fetchWithRetry(`${sbUrl}/storage/v1/bucket`, {
+          method: 'POST',
+          headers: { ...authHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: b.id,
+            name: b.name || b.id,
+            public: Boolean(b.public),
+            file_size_limit: b.file_size_limit || null,
+            allowed_mime_types: b.allowed_mime_types || null
+          })
+        }).catch(() => {});
+      }
+    }
+  } catch (e) {
+    console.warn('Peringatan: gagal membaca buckets-config.json:', e.message);
+  }
+}
+
 let uploaded = 0;
 let failed = 0;
 
@@ -40,26 +98,40 @@ for (const [bucket, files] of Object.entries(manifest.buckets || {})) {
       continue;
     }
 
+    const buf = fs.readFileSync(localFile);
+    if (entry.sha256) {
+      const actualHash = crypto.createHash('sha256').update(buf).digest('hex');
+      if (actualHash !== entry.sha256) {
+        console.error(`CHECKSUM MISMATCH [${bucket}/${relPath}]: expected ${entry.sha256}, got ${actualHash}`);
+        failed++;
+        continue;
+      }
+    }
+
+    const contentType = inferMimeType(relPath, entry.mimetype);
     const encodedPath = relPath.split('/').map(encodeURIComponent).join('/');
     const url = `${sbUrl}/storage/v1/object/${bucket}/${encodedPath}`;
-    const buf = fs.readFileSync(localFile);
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        ...authHeaders,
-        'x-upsert': 'true',
-        'Content-Type': 'application/octet-stream'
-      },
-      body: buf
-    });
-
-    if (!res.ok) {
-      const msg = await res.text().catch(() => '');
-      console.error(`FAILED [${bucket}/${relPath}]: HTTP ${res.status} ${msg}`);
+    try {
+      const res = await fetchWithRetry(url, {
+        method: 'POST',
+        headers: {
+          ...authHeaders,
+          'x-upsert': 'true',
+          'Content-Type': contentType
+        },
+        body: buf
+      });
+      if (!res.ok) {
+        const msg = await res.text().catch(() => '');
+        console.error(`FAILED [${bucket}/${relPath}]: HTTP ${res.status} ${msg}`);
+        failed++;
+      } else {
+        uploaded++;
+      }
+    } catch (err) {
+      console.error(`FAILED [${bucket}/${relPath}]: ${err.message}`);
       failed++;
-    } else {
-      uploaded++;
     }
   }
 }

@@ -15,10 +15,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/variables.css">
-  <link rel="stylesheet" href="assets/css/base.css">
-  <link rel="stylesheet" href="assets/css/components.css">
-  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205f">
+  <link rel="stylesheet" href="assets/css/variables.css?v=20261205g">
+  <link rel="stylesheet" href="assets/css/base.css?v=20261205g">
+  <link rel="stylesheet" href="assets/css/components.css?v=20261205g">
+  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205g">
 
   <style>
     html, body {
@@ -379,7 +379,11 @@
 
     .signup-input:focus,
     .signup-select:focus,
-    .signup-textarea:focus {
+    .signup-textarea:focus,
+    .signup-input:focus-visible,
+    .signup-select:focus-visible,
+    .signup-textarea:focus-visible {
+      outline: none;
       border-color: var(--color-primary, #2563EB);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
     }
@@ -606,6 +610,16 @@
       background: #1E293B;
       border-color: #334155;
       color: #F8FAFC;
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .signup-input:focus,
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .signup-select:focus,
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .signup-textarea:focus {
+      background: #1E293B;
+      color: #F8FAFC;
+      caret-color: #F8FAFC;
+      border-color: #3B82F6;
+      outline: none;
     }
 
     :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .signup-input::placeholder,
@@ -924,7 +938,7 @@
   <script src="assets/js/supabase-client.js"></script>
   <script src="assets/js/supabase-api.js"></script>
   <script src="assets/js/db.js"></script>
-  <script src="assets/js/app.js?v=20261205f"></script>
+  <script src="assets/js/app.js?v=20261205g"></script>
 
   <script>
     const urlParams = new URLSearchParams(window.location.search);

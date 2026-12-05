@@ -87,12 +87,16 @@ th.number-cell {
 }
 
 button:focus-visible,
-a:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-primary, #2563EB);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--color-primary, #2563EB);
-  outline-offset: 2px;
+  outline: none;
   box-shadow: var(--shadow-focus);
 }
 
@@ -182,4 +186,23 @@ input::-ms-clear {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) input,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) textarea,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) select {
+  caret-color: #F8FAFC;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) input:-webkit-autofill,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) input:-webkit-autofill:hover,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) input:-webkit-autofill:focus,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) input:-webkit-autofill:active,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) textarea:-webkit-autofill,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #1E293B inset !important;
+  -webkit-text-fill-color: #F8FAFC !important;
+  caret-color: #F8FAFC !important;
+  border-color: #334155 !important;
+  transition: background-color 9999s ease-out 0s;
 }

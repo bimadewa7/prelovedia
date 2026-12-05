@@ -1318,7 +1318,7 @@ const Admin = {
             </div>
             <div class="card-body">
               <form onsubmit="Admin.updateLoginShowcase(event)" style="display:flex; flex-wrap:wrap; gap:20px; align-items:center;">
-                <div style="width:100px; height:100px; border-radius:18px; overflow:hidden; border:1px solid #E5E7EB; flex-shrink:0; background:#EFF6FF; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                <div style="width:100px; height:100px; border-radius:18px; overflow:hidden; border:1px solid var(--color-border); flex-shrink:0; background:var(--color-primary-soft); box-shadow:0 2px 6px rgba(0,0,0,0.06);">
                   <img id="adm-login-preview" src="${App.escapeHtml(!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'assets/images/login-mascot-1.jpg' : kpi.login_showcase_image)}" alt="Preview Login Showcase" style="width:100%; height:100%; object-fit:cover;">
                 </div>
                 <div style="flex:1; min-width:260px;">
@@ -1432,7 +1432,7 @@ const Admin = {
               </table>
 
               <!-- Collapsible Add/Edit Banner Form -->
-              <div id="admin-banner-form-wrap" style="display:none; padding:20px; background:#F8FAFC; border-top:1px solid #E2E8F0;">
+              <div id="admin-banner-form-wrap" style="display:none; padding:20px; background:var(--color-muted-surface); border-top:1px solid var(--color-border);">
                 <h4 style="font-size:15px; font-weight:700; margin-bottom:12px;">Tambah / Edit Banner Promosi</h4>
                 <form onsubmit="Admin.saveBanner(event)">
                   <div class="input-row input-row-2" style="margin-bottom:12px;">
@@ -1454,8 +1454,8 @@ const Admin = {
                       <label class="form-label" for="ban-img-file" style="font-size:12px;">Upload Foto Banner *</label>
                       <input type="hidden" id="ban-img-data" value="">
                       <input type="file" id="ban-img-file" accept="image/*" style="display:none;" onchange="Admin.handleBannerImageUpload(this)">
-                      <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px dashed #BFDBFE; border-radius:10px; background:#EFF6FF;">
-                        <div style="width:68px; height:40px; border-radius:6px; background:#FFFFFF; border:1px solid #E5E7EB; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                      <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px dashed var(--color-primary-line); border-radius:10px; background:var(--color-primary-soft);">
+                        <div style="width:68px; height:40px; border-radius:6px; background:var(--color-surface); border:1px solid var(--color-border); overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                           <img id="ban-img-preview" src="" alt="Preview Banner" style="display:none; width:100%; height:100%; object-fit:cover;">
                           <svg id="ban-img-placeholder" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                         </div>
@@ -1630,7 +1630,7 @@ const Admin = {
           </div>
 
           <!-- Privacy Boundary Note -->
-          <div style="margin-top:24px; padding:16px; background:#FAF6F2; border:1px solid #E9DFC9; border-radius:8px; font-size:13px; color:var(--color-ink);">
+          <div style="margin-top:24px; padding:16px; background:var(--color-muted-surface); border:1px solid var(--color-border); border-radius:8px; font-size:13px; color:var(--color-ink);">
             <strong>Kebijakan Isolasi Data Finansial (Privacy Gate):</strong> Sesuai arsitektur Prelovedia &amp; ME, administrator platform bertugas menjaga operasional marketplace dan komisi, namun secara tegas dibatasi di level backend dari akses buku besar, jurnal, dan laporan keuangan privat milik vendor.
           </div>
         </div>

@@ -253,7 +253,7 @@ const Vendor = {
       } else {
         actionQueueHtml = `
           <div class="action-queue-empty">
-            <div style="width:44px; height:44px; margin:0 auto 8px; background:#EFF6FF; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--color-forest);">
+            <div style="width:44px; height:44px; margin:0 auto 8px; background:var(--color-primary-soft); border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--color-forest);">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
             <div class="action-queue-empty-title">Semua Tugas Operasional Beres</div>
@@ -770,8 +770,8 @@ const Vendor = {
         }
 
         this.currentProductFormImages = (p.images || []).map(img => ({
-          path: img.image_path,
-          is_primary: img.is_primary
+          path: img.image_path || img.path || '',
+          is_primary: (img.is_primary === true || img.is_primary === 1 || img.is_primary === '1' || img.is_primary === 'true') ? 1 : 0
         }));
       } catch (err) {
         App.toast('Gagal memuat data produk: ' + err.message, 'error');
@@ -934,7 +934,10 @@ const Vendor = {
       has_variants: hasVariants,
       variant_name: hasVariants ? variantName : '',
       variants: hasVariants ? variantsList : [],
-      images: this.currentProductFormImages
+      images: this.currentProductFormImages.map((img, idx) => ({
+        path: img.path || img.image_path || '',
+        is_primary: (img.is_primary === true || img.is_primary === 1 || img.is_primary === '1' || img.is_primary === 'true' || (idx === 0 && !this.currentProductFormImages.some(x => x.is_primary))) ? 1 : 0
+      }))
     };
 
     try {
@@ -1183,7 +1186,7 @@ const Vendor = {
       let unpaidActionHtml = '';
       if (o.order_status === 'menunggu_pembayaran') {
         unpaidActionHtml = `
-          <div style="padding:16px; background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; margin-bottom:20px;">
+          <div style="padding:16px; background:var(--color-warning-bg); border:1px solid rgba(245, 158, 11, 0.35); border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
               <h4 style="color:var(--color-ink); margin:0; font-size:14px; font-weight:700;">Pesanan Belum Dibayar</h4>
               <span class="badge badge-warning">Menunggu Pembayaran</span>
@@ -1202,9 +1205,9 @@ const Vendor = {
       let paymentReviewHtml = '';
       if (latestSub && latestSub.status === 'menunggu_verifikasi') {
         paymentReviewHtml = `
-          <div style="padding:16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; margin-bottom:20px;">
+          <div style="padding:16px; background:var(--color-primary-soft); border:1px solid var(--color-primary-line); border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-              <h4 style="color:#1E3A8A; margin:0; font-size:14px; font-weight:700;">Verifikasi Pembayaran Escrow oleh Admin</h4>
+              <h4 style="color:var(--color-ink-brand); margin:0; font-size:14px; font-weight:700;">Verifikasi Pembayaran Escrow oleh Admin</h4>
               <span class="badge badge-info">Menunggu Approval Admin</span>
             </div>
             <div style="font-size:13px; color:var(--color-ink); line-height:1.5; margin-bottom:10px;">
@@ -1221,7 +1224,7 @@ const Vendor = {
       let shippingActionHtml = '';
       if (o.order_status === 'diproses' || (o.payment_status === 'diterima' && o.order_status !== 'dikirim' && o.order_status !== 'selesai' && o.order_status !== 'dibatalkan' && o.order_status !== 'retur' && o.order_status !== 'mengajukan_retur')) {
         shippingActionHtml = `
-          <div style="padding:16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; margin-bottom:20px;">
+          <div style="padding:16px; background:var(--color-primary-soft); border:1px solid var(--color-primary-line); border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
               <h4 style="color:var(--color-forest); margin:0; font-size:14px; font-weight:700;">Pengiriman Barang (Fulfillment)</h4>
               <span class="badge badge-forest">Siap Dikirim</span>
@@ -1251,7 +1254,7 @@ const Vendor = {
       if (o.order_status === 'dikirim') {
         const shipRef = o.shipped_at || o.created_at;
         shippedStatusHtml = `
-          <div style="padding:16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; margin-bottom:20px;">
+          <div style="padding:16px; background:var(--color-primary-soft); border:1px solid var(--color-primary-line); border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
               <h4 style="color:var(--color-forest); margin:0; font-size:14px; font-weight:700;">Barang Sedang Dalam Pengiriman</h4>
               <span class="badge badge-forest">Sedang Dikirim</span>
@@ -1263,7 +1266,7 @@ const Vendor = {
                 Waktu Kirim: ${App.formatDateTime(shipRef)}
               </div>
             </div>
-            <div style="font-size:12px; color:var(--color-ink); background:#FFFFFF; padding:10px 12px; border-radius:8px; border:1px solid #DBEAFE;">
+            <div style="font-size:12px; color:var(--color-ink); background:var(--color-surface); padding:10px 12px; border-radius:8px; border:1px solid var(--color-primary-line);">
               <strong>Aturan Bisnis:</strong> Konfirmasi <strong>Selesai</strong> dilakukan langsung oleh pembeli setelah paket diterima (atau melalui verifikasi resi <em>Delivered</em> oleh Admin jika pembeli lupa mengonfirmasi).
             </div>
           </div>
@@ -1275,7 +1278,7 @@ const Vendor = {
       if (o.order_status === 'mengajukan_retur') {
         const retReq = o.return_request || {};
         returnReviewHtml = `
-          <div style="padding:16px; background:#FFF1F2; border:1px solid #FECDD3; border-radius:10px; margin-bottom:20px;">
+          <div style="padding:16px; background:var(--color-danger-bg); border:1px solid rgba(244, 63, 94, 0.35); border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
               <h4 style="color:var(--color-danger); margin:0; font-size:14px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
@@ -1283,7 +1286,7 @@ const Vendor = {
               </h4>
               <span class="badge badge-danger">Menunggu Persetujuan Penjual</span>
             </div>
-            <div style="font-size:13px; margin-bottom:12px; background:#FFFFFF; padding:10px 12px; border-radius:8px; border:1px solid #FECDD3;">
+            <div style="font-size:13px; margin-bottom:12px; background:var(--color-surface); padding:10px 12px; border-radius:8px; border:1px solid rgba(244, 63, 94, 0.35);">
               <div style="margin-bottom:4px;"><strong>Alasan Retur:</strong> ${App.escapeHtml(retReq.reason || 'Barang tidak sesuai')}</div>
               <div><strong>Keterangan Keluhan:</strong> <em>${App.escapeHtml(retReq.notes || '-')}</em></div>
               <div style="font-size:11px; color:var(--color-muted); margin-top:6px;">Diajukan pada: ${App.formatDateTime(retReq.requested_at)}</div>
@@ -1304,7 +1307,7 @@ const Vendor = {
       if (o.order_status === 'retur') {
         const retReq = o.return_request || {};
         returnCompletedHtml = `
-          <div style="padding:14px; background:#FFF1F2; border:1px solid #FECDD3; border-radius:10px; margin-bottom:20px; font-size:13px;">
+          <div style="padding:14px; background:var(--color-danger-bg); border:1px solid rgba(244, 63, 94, 0.35); border-radius:10px; margin-bottom:20px; font-size:13px;">
             <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px;">Pesanan Telah Diretur</div>
             <div>Alasan: <strong>${App.escapeHtml(retReq.reason || 'Komplain pembeli')}</strong></div>
             <div style="color:var(--color-muted); font-size:12px; margin-top:2px;">Catatan persetujuan: <em>${App.escapeHtml(retReq.review_notes || 'Retur disetujui penjual')}</em></div>
@@ -1317,7 +1320,7 @@ const Vendor = {
       let completedHtml = '';
       if (o.order_status === 'selesai') {
         completedHtml = `
-          <div style="padding:14px; background:#ECFDF5; border:1px solid #A7F3D0; border-radius:10px; margin-bottom:20px; font-size:13px;">
+          <div style="padding:14px; background:var(--color-success-bg); border:1px solid rgba(16, 185, 129, 0.35); border-radius:10px; margin-bottom:20px; font-size:13px;">
             <div style="font-weight:700; color:var(--color-success); margin-bottom:4px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis oleh Sistem)' : ''}</div>
             <div style="color:var(--color-ink);">Transaksi ini telah selesai dan dana penjualan siap diposting ke jurnal akuntansi toko Anda.</div>
           </div>
@@ -1328,7 +1331,7 @@ const Vendor = {
       let cancelledHtml = '';
       if (o.order_status === 'dibatalkan') {
         cancelledHtml = `
-          <div style="padding:14px; background:#F8FAFC; border:1px solid var(--color-border); border-radius:10px; margin-bottom:20px; font-size:13px;">
+          <div style="padding:14px; background:var(--color-muted-surface); border:1px solid var(--color-border); border-radius:10px; margin-bottom:20px; font-size:13px;">
             <div style="font-weight:700; color:var(--color-muted); margin-bottom:4px;">Pesanan Dibatalkan</div>
             <div>Alasan Pembatalan: <em>${App.escapeHtml(o.cancellation_reason || 'Dibatalkan')}</em></div>
             <div style="color:var(--color-forest); font-weight:600; margin-top:4px;">Stok barang telah dipulihkan kembali ke inventaris.</div>

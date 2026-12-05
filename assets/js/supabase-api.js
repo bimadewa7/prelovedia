@@ -70,6 +70,12 @@
           if (typeof img === 'string' && img.startsWith('data:')) {
             const pubUrl = await bridge.uploadMedia('product-images', img, 'items');
             uploadedImages.push(pubUrl || img);
+          } else if (img && typeof img === 'object') {
+            uploadedImages.push({
+              ...img,
+              path: img.path || img.image_path || '',
+              is_primary: (img.is_primary === true || img.is_primary === 1 || img.is_primary === '1' || img.is_primary === 'true') ? 1 : 0
+            });
           } else {
             uploadedImages.push(img);
           }

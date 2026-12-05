@@ -238,7 +238,7 @@ textarea.form-control {
 }
 
 .badge-muted {
-  background-color: #F3F4F6;
+  background-color: var(--color-muted-surface, #F3F4F6);
   color: var(--color-muted, #6B7280);
   border-color: var(--color-border, #E5E7EB);
 }
@@ -443,7 +443,7 @@ textarea.form-control {
 .modal-footer {
   padding: var(--space-4) var(--space-6);
   border-top: 1px solid var(--color-border);
-  background-color: #F8FAFC;
+  background-color: var(--color-muted-surface, #F8FAFC);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -777,4 +777,16 @@ textarea.form-control {
     transition: none !important;
     animation: none !important;
   }
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-success {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-warning {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-danger {
+  border-color: rgba(251, 113, 133, 0.35);
 }

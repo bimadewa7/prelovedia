@@ -15,10 +15,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/variables.css">
-  <link rel="stylesheet" href="assets/css/base.css">
-  <link rel="stylesheet" href="assets/css/components.css">
-  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205f">
+  <link rel="stylesheet" href="assets/css/variables.css?v=20261205g">
+  <link rel="stylesheet" href="assets/css/base.css?v=20261205g">
+  <link rel="stylesheet" href="assets/css/components.css?v=20261205g">
+  <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205g">
 
   <style>
     html, body {
@@ -281,7 +281,9 @@
       box-sizing: border-box;
     }
 
-    .login-input-pill:focus {
+    .login-input-pill:focus,
+    .login-input-pill:focus-visible {
+      outline: none;
       border-color: var(--color-primary, #2563EB);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
     }
@@ -696,10 +698,18 @@
       color: #94A3B8;
     }
 
-    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-input-pill:focus {
-      background: #0F172A;
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-input-pill:focus,
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-input-pill:focus-visible {
+      background: #1E293B;
+      color: #F8FAFC;
+      caret-color: #F8FAFC;
       border-color: #3B82F6;
+      outline: none;
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+
+    :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-input-pill:-webkit-autofill:focus {
+      border-color: #3B82F6 !important;
     }
 
     :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .login-pwd-toggle {
@@ -952,7 +962,7 @@
   <script src="assets/js/supabase-client.js"></script>
   <script src="assets/js/supabase-api.js"></script>
   <script src="assets/js/db.js"></script>
-  <script src="assets/js/app.js?v=20261205f"></script>
+  <script src="assets/js/app.js?v=20261205g"></script>
 
   <script>
     // Read returnTo and role from URL query parameters

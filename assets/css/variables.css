@@ -200,6 +200,11 @@ html[data-darkreader-scheme="dark"] {
   --color-warm-earth: #FCD34D;
   --color-slate-surface: #0F172A;
 
+  --color-surface-header: #111827;
+  --color-table-header: #1E293B;
+  --color-row-alt: #151F32;
+  --color-row-hover: rgba(59, 130, 246, 0.12);
+
   --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-card-hover: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(96, 165, 250, 0.25);
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55);

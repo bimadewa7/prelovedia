@@ -148,7 +148,7 @@ const Accounting = {
     }
 
     return `
-      <div class="card no-print" style="padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:#F8FAFC;">
+      <div class="card no-print" style="padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--color-muted-surface);">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="font-size:12px; font-weight:700; color:var(--color-ink); margin-right:4px;">Periode:</span>
           <button type="button" class="toolbar-filter-btn ${mode === 'all' ? 'active' : ''}" onclick="Accounting.setPeriodMode('all')">Semua</button>
@@ -717,7 +717,7 @@ const Accounting = {
           </thead>
           <tbody>
             ${filtered.map(e => `
-              <tr style="background:#F8FAFC; font-weight:600; border-top:1px solid var(--color-border);">
+              <tr style="background:var(--color-muted-surface); font-weight:600; border-top:1px solid var(--color-border);">
                 <td>
                   <strong style="color:var(--color-ink); font-family:monospace;">${App.escapeHtml(e.entry_number)}</strong>
                   <div style="font-size:11px; color:var(--color-muted); font-weight:normal;">${App.formatDate(e.entry_date)}</div>
@@ -733,7 +733,7 @@ const Accounting = {
                 <td style="text-align:center;"><span class="badge badge-success">Posted</span></td>
               </tr>
               ${(e.lines || []).map(line => `
-                <tr style="font-size:12px; color:#334155;">
+                <tr style="font-size:12px; color:var(--color-muted);">
                   <td style="padding-left:28px; font-family:monospace; color:var(--color-muted);">${App.escapeHtml(line.code)}</td>
                   <td>${App.escapeHtml(line.account_name)}</td>
                   <td></td>
@@ -1168,7 +1168,7 @@ const Accounting = {
 
     if (filtered.length === 0) {
       wrap.innerHTML = `
-        <div style="background:#FFFFFF; border:1px dashed var(--color-border); border-radius:12px; padding:48px 24px; text-align:center; color:var(--color-muted);">
+        <div style="background:var(--color-surface); border:1px dashed var(--color-border); border-radius:12px; padding:48px 24px; text-align:center; color:var(--color-muted);">
           Tidak ada akun buku besar yang cocok dengan kata kunci "${App.escapeHtml(query)}" atau filter kategori ini.
         </div>
       `;
@@ -1292,7 +1292,7 @@ const Accounting = {
                 </tr>
               </thead>
               <tbody>
-                <tr style="background:#F8FAFC; font-weight:600;">
+                <tr style="background:var(--color-muted-surface); font-weight:600;">
                   <td colspan="3">Saldo Awal Periode</td>
                   <td class="number-cell">-</td>
                   <td class="number-cell">-</td>
@@ -1312,7 +1312,7 @@ const Accounting = {
                     <td class="number-cell" style="font-weight:700;">${App.formatRupiah(e.running_balance)}</td>
                   </tr>
                 `).join('')}
-                <tr style="font-weight:700; background:#EFF6FF; border-top:2px solid var(--color-ink);">
+                <tr style="font-weight:700; background:var(--color-primary-soft); border-top:2px solid var(--color-ink);">
                   <td colspan="3">Total Mutasi &amp; Saldo Akhir</td>
                   <td class="number-cell">${App.formatRupiah(res.total_period_debit)}</td>
                   <td class="number-cell">${App.formatRupiah(res.total_period_credit)}</td>
@@ -1324,7 +1324,7 @@ const Accounting = {
 
           <!-- Mobile Stacked View -->
           <div class="mobile-cards-view" style="margin-top:16px;">
-            <div class="mobile-data-card" style="background:#F8FAFC;">
+            <div class="mobile-data-card" style="background:var(--color-muted-surface);">
               <div class="mobile-data-card-row">
                 <span>Saldo Awal:</span>
                 <strong>${App.formatRupiah(res.opening_balance)}</strong>
@@ -1350,7 +1350,7 @@ const Accounting = {
                 </div>
               </div>
             `).join('')}
-            <div class="mobile-data-card" style="background:#EFF6FF; border:2px solid var(--color-forest);">
+            <div class="mobile-data-card" style="background:var(--color-primary-soft); border:2px solid var(--color-forest);">
               <div class="mobile-data-card-row">
                 <span style="font-weight:700;">Saldo Akhir Akun:</span>
                 <strong style="color:var(--color-forest); font-size:16px;">${App.formatRupiah(res.closing_balance)}</strong>
@@ -1428,7 +1428,7 @@ const Accounting = {
                     <td class="number-cell">${r.balance_credit > 0 ? App.formatRupiah(r.balance_credit) : '-'}</td>
                   </tr>
                 `).join('')}
-                <tr class="financial-row grand-total" style="font-weight:700; background:#EFF6FF;">
+                <tr class="financial-row grand-total" style="font-weight:700; background:var(--color-primary-soft);">
                   <td colspan="3">TOTAL KESELURUHAN</td>
                   <td class="number-cell">${App.formatRupiah(res.grand_debit)}</td>
                   <td class="number-cell">${App.formatRupiah(res.grand_credit)}</td>
@@ -1459,7 +1459,7 @@ const Accounting = {
                 </div>
               </div>
             `).join('')}
-            <div class="mobile-data-card" style="background:#EFF6FF; font-weight:700;">
+            <div class="mobile-data-card" style="background:var(--color-primary-soft); font-weight:700;">
               <div class="mobile-data-card-row">
                 <span>Total Debit:</span>
                 <strong>${App.formatRupiah(res.grand_debit)}</strong>
@@ -1630,9 +1630,9 @@ const Accounting = {
         </div>
 
         <!-- Catatan atas Laporan Keuangan (CALK) Ringkas per SAK EMKM -->
-        <div class="card" style="margin-top:var(--space-4); padding:18px 20px; background:#F8FAFC;">
+        <div class="card" style="margin-top:var(--space-4); padding:18px 20px; background:var(--color-muted-surface);">
           <h4 style="margin:0 0 8px; font-size:14px; font-weight:700; color:var(--color-ink);">Catatan atas Laporan Keuangan (CALK) Ringkas - SAK EMKM</h4>
-          <ul style="margin:0; padding-left:18px; font-size:12.5px; color:#374151; line-height:1.65;">
+          <ul style="margin:0; padding-left:18px; font-size:12.5px; color:var(--color-muted); line-height:1.65;">
             <li><strong>Entitas Pelaporan:</strong> ${App.escapeHtml(App.currentUser.store_name || 'Toko Preloved UMKM')} (pembukuan terpisah per unit toko).</li>
             <li><strong>Periode Pelaporan Aktif:</strong> ${App.escapeHtml(periodLabel)} (Laba Rugi mencakup rentang ${App.formatDate(plRes.start_date)} s/d ${App.formatDate(plRes.end_date)}; Neraca menyajikan posisi kumulatif per tanggal ${App.formatDate(bsRes.as_of_date)}).</li>
             <li><strong>Dasar Penyusunan &amp; Mata Uang:</strong> Disusun mengacu pada Standar Akuntansi Keuangan Entitas Mikro, Kecil, dan Menengah (SAK EMKM) dalam mata uang Rupiah (Rp) berdasarkan pencatatan berpasangan (double-entry) atas jurnal berstatus posted.</li>

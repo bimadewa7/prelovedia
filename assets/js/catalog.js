@@ -58,15 +58,19 @@ const Catalog = {
       if (this.activeCategory !== 'Semua') params.append('category', this.activeCategory);
       if (this.activeSort) params.append('sort', this.activeSort);
 
-      const res = await App.api(`api/products.php?action=list&${params.toString()}`);
+      const needHeroBanner = !preserveChrome || !document.getElementById('curated-carousel-track');
+      const [res, prefetchedBannerRes] = await Promise.all([
+        App.api(`api/products.php?action=list&${params.toString()}`),
+        needHeroBanner ? App.api('api/banners.php?action=list').catch(() => null) : Promise.resolve(null)
+      ]);
       this.products = res.products || [];
       if (Array.isArray(res.vendors)) this.vendors = res.vendors;
       this.trendingMode = res.trending_stores_mode || 'random';
       this.trendingLimit = parseInt(res.trending_stores_limit, 10) || 4;
       this.categories = res.categories || [];
 
-      if (!preserveChrome || !document.getElementById('curated-carousel-track')) {
-        await this.renderHeroBanner();
+      if (needHeroBanner) {
+        await this.renderHeroBanner(prefetchedBannerRes);
       }
       if (!preserveChrome) {
         this.renderTrendingStores();
@@ -86,12 +90,12 @@ const Catalog = {
     }
   },
 
-  async renderHeroBanner() {
+  async renderHeroBanner(prefetchedRes = null) {
     const bannerEl = document.querySelector('.curated-feature-banner');
     if (!bannerEl) return;
 
     try {
-      const res = await App.api('api/banners.php?action=list');
+      const res = prefetchedRes || await App.api('api/banners.php?action=list');
       const rawBanners = (res && res.banners && res.banners.length > 0) ? res.banners : [
         {
           id: 1,
@@ -640,7 +644,7 @@ const Catalog = {
       const coverImage = customCover || resolveImage(topTwo[0] || vendorProds[0]);
 
       return `
-        <div class="trending-store-card reveal-stagger" style="--stagger-i:${idx}; background:#0F172A;" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.filterByVendor(Number(this.dataset.vendorId), this.dataset.storeName)">
+        <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${idx}; background:#0F172A;" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.filterByVendor(Number(this.dataset.vendorId), this.dataset.storeName)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.filterByVendor(Number(this.dataset.vendorId),this.dataset.storeName);}">
           <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
           <div class="trending-store-overlay">
             <div class="trending-store-info">
@@ -660,7 +664,7 @@ const Catalog = {
     });
 
     storeCards.push(`
-      <div class="trending-store-card reveal-stagger" style="--stagger-i:${vendorsList.length}; background:#0F172A;" onclick="Catalog.toggleQuickFilter('like_new', null);">
+      <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${vendorsList.length}; background:#0F172A;" onclick="Catalog.toggleQuickFilter('like_new', null);" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.toggleQuickFilter('like_new',null);}">
         <img class="trending-store-bg" src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&h=600&q=80" alt="Kurasi Pilihan" loading="lazy">
         <div class="trending-store-overlay">
           <div class="trending-store-info">
@@ -1344,7 +1348,7 @@ const Catalog = {
     const isAdminOnly = Boolean(App.currentUser && App.currentUser.role === 'admin');
 
     return `
-      <article class="product-card" onclick="Catalog.openDetail(${p.id})">
+      <article class="product-card" tabindex="0" role="button" onclick="Catalog.openDetail(${p.id})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();Catalog.openDetail(${p.id});}">
         <div class="product-image-wrap">
           <img class="product-image" src="${App.escapeHtml(p.primary_image)}" alt="${App.escapeHtml(p.name)}" loading="lazy">
           ${hasDiscount ? `<span class="product-discount-pill">-${discountPercent}%</span>` : this.getConditionBadge(p.condition_desc)}

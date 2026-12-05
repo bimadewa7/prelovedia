@@ -68,29 +68,68 @@
       throw new Error('Konfigurasi Supabase belum tersedia.');
     }
 
+    const RPC_TIMEOUT_MS = 15000;
+    const makeNetworkErr = (msg) => {
+      const e = new Error(msg);
+      e.isNetworkError = true;
+      return e;
+    };
+
     const client = getClient();
     if (client) {
-      const { data, error } = await client.rpc(fnName, params);
-      if (error) {
-        throw new Error(extractErrorMessage(error));
+      let timerId;
+      try {
+        const { data, error } = await Promise.race([
+          client.rpc(fnName, params),
+          new Promise((_, reject) => {
+            timerId = setTimeout(() => reject(makeNetworkErr('Koneksi ke server melebihi batas waktu. Periksa internet Anda dan coba lagi.')), RPC_TIMEOUT_MS);
+          })
+        ]);
+        if (error) {
+          const msg = extractErrorMessage(error);
+          if (/Failed to fetch|NetworkError|Load failed|timeout/i.test(msg)) {
+            throw makeNetworkErr('Koneksi ke server terganggu. Periksa jaringan internet Anda.');
+          }
+          throw new Error(msg);
+        }
+        if (data && data.success === false && data.message && !data.fallback_available) {
+          throw new Error(data.message);
+        }
+        return data;
+      } catch (err) {
+        if (err && /Failed to fetch|NetworkError|Load failed/i.test(err.message || '')) {
+          err.isNetworkError = true;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timerId);
       }
-      if (data && data.success === false && data.message && !data.fallback_available) {
-        throw new Error(data.message);
-      }
-      return data;
     }
 
     // Native fetch fallback if CDN script did not load
     const env = getEnv();
-    const res = await fetch(`${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/rpc/${fnName}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': env.SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${env.SUPABASE_ANON_KEY}`
-      },
-      body: JSON.stringify(params)
-    });
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timerId = controller ? setTimeout(() => controller.abort(), RPC_TIMEOUT_MS) : null;
+    let res;
+    try {
+      res = await fetch(`${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/rpc/${fnName}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': env.SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${env.SUPABASE_ANON_KEY}`
+        },
+        body: JSON.stringify(params),
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw makeNetworkErr('Koneksi ke server melebihi batas waktu. Periksa internet Anda dan coba lagi.');
+      }
+      throw makeNetworkErr('Koneksi ke server terganggu. Periksa jaringan internet Anda.');
+    } finally {
+      if (timerId) clearTimeout(timerId);
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(extractErrorMessage(json) || `Permintaan gagal (${res.status})`);

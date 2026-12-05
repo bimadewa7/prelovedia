@@ -1799,6 +1799,8 @@
 }
 
 .category-carousel-track .product-card:hover .btn-favorite-card,
+.category-carousel-track .product-card:focus-within .btn-favorite-card,
+.category-carousel-track .btn-favorite-card:focus-visible,
 .category-carousel-track .btn-favorite-card.active {
   opacity: 1;
 }

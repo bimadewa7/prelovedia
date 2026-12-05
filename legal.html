@@ -7,6 +7,11 @@
   <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Ketentuan Layanan &amp; Kebijakan Privasi : Prelovedia</title>
   <meta name="description" content="Ketentuan Layanan dan Kebijakan Privasi resmi platform marketplace preloved dan pembukuan UMKM Prelovedia.">
+  <meta name="theme-color" content="#2563EB">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ketentuan Layanan &amp; Kebijakan Privasi : Prelovedia">
+  <meta property="og:description" content="Ketentuan Layanan, Rekening Escrow, dan Kebijakan Privasi resmi Prelovedia.">
+  <meta property="og:image" content="assets/images/favicon.svg">
   <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -316,9 +321,9 @@
         <div class="legal-item">
           <h3>1. Peran Pengguna &amp; Pendaftaran Akun</h3>
           <ul>
-            <li><strong>Pembeli:</strong> Pengguna terdaftar yang dapat menelusuri katalog kurasi, menyimpan barang favorit, melakukan pemesanan, mengunggah bukti bayar, mengonfirmasi penerimaan barang, mengajukan retur sesuai masa garansi, dan memberikan ulasan.</li>
-            <li><strong>Penjual (Toko UMKM):</strong> Pemilik toko yang mengelola katalog produk, stok inventaris, metode pembayaran toko (transfer bank, e-wallet, atau QRIS), verifikasi bukti bayar, pengiriman resi, serta pencatatan pembukuan privat SAK EMKM.</li>
-            <li><strong>Administrator Platform:</strong> Pengelola platform yang bertugas mengawasi status kepatuhan toko, mengelola banner promosi, dan menetapkan tarif komisi serta aturan batas waktu pesanan.</li>
+            <li><strong>Pembeli:</strong> Pengguna terdaftar yang dapat menelusuri katalog kurasi, menyimpan barang favorit, melakukan pemesanan, mentransfer ke Rekening Bersama (Escrow) Prelovedia, mengunggah bukti bayar, mengonfirmasi penerimaan barang, mengajukan retur sesuai masa garansi, dan memberikan ulasan.</li>
+            <li><strong>Penjual (Toko UMKM):</strong> Pemilik toko yang mengelola katalog produk, stok inventaris, rekening tujuan pencairan dana (withdraw), pengiriman resi, serta pencatatan pembukuan privat SAK EMKM.</li>
+            <li><strong>Administrator Platform (Admin Escrow):</strong> Pengelola platform yang bertugas memverifikasi bukti pembayaran pembeli pada Rekening Escrow, mengawasi status kepatuhan toko, menengahi sengketa/retur, memproses pencairan saldo (withdraw) &amp; refund, serta menetapkan tarif komisi dan aturan batas waktu pesanan.</li>
           </ul>
         </div>
 
@@ -330,20 +335,21 @@
         </div>
 
         <div class="legal-item">
-          <h3>3. Pemesanan &amp; Verifikasi Pembayaran</h3>
+          <h3>3. Pemesanan, Rekening Escrow &amp; Batas Waktu 24 Jam</h3>
           <ul>
-            <li>Setiap transaksi checkout diproses per satu toko untuk menjaga keakuratan rekening tujuan dan pengiriman resi.</li>
-            <li>Pembeli melakukan pembayaran ke metode pembayaran resmi milik toko tujuan dan mengunggah bukti transfer pada halaman detail pesanan.</li>
-            <li>Stok barang dikunci otomatis saat pesanan dibuat dan dipulihkan kembali apabila pesanan dibatalkan sebelum diproses atau apabila pengajuan retur disetujui oleh toko.</li>
+            <li>Setiap transaksi checkout diproses per satu toko untuk menjaga keakuratan pengiriman resi dan perhitungan komisi.</li>
+            <li>Pembeli melakukan pembayaran ke <strong>Rekening Bersama (Escrow) resmi Prelovedia</strong> dan mengunggah bukti transfer pada halaman detail pesanan untuk diverifikasi oleh <strong>Admin Escrow Prelovedia</strong>.</li>
+            <li>Pesanan berstatus <strong>Menunggu Pembayaran</strong> yang tidak dibayar dalam <strong>24 jam</strong> akan dibatalkan otomatis oleh sistem, dan stok barang akan dikembalikan ke etalase toko.</li>
+            <li>Stok barang dikunci otomatis saat pesanan dibuat dan dipulihkan kembali apabila pesanan dibatalkan sebelum diproses atau apabila pengajuan retur disetujui.</li>
           </ul>
         </div>
 
         <div class="legal-item">
-          <h3>4. Pengiriman, Batas Selesai Otomatis &amp; Retur</h3>
+          <h3>4. Pengiriman, Penyelesaian Pesanan &amp; Retur</h3>
           <ul>
-            <li>Penjual wajib mengisi nama kurir dan nomor resi saat memperbarui status pesanan menjadi <strong>Dikirim</strong>.</li>
-            <li>Pesanan berstatus <strong>Dikirim</strong> yang melewati batas waktu konfirmasi otomatis (bawaan 2 hari atau 48 jam sesuai konfigurasi platform) akan berubah menjadi <strong>Selesai</strong> secara otomatis.</li>
-            <li>Pembeli dapat mengajukan retur apabila barang rusak atau tidak sesuai deskripsi selama masa garansi retur berlaku. Penjual berhak meninjau alasan retur untuk menyetujui atau menolak berdasarkan bukti pesanan.</li>
+            <li>Penjual wajib mengisi nama kurir dan nomor resi saat memperbarui status pesanan menjadi <strong>Dikirim</strong> setelah pembayaran disetujui Admin Escrow.</li>
+            <li>Pesanan berstatus <strong>Dikirim</strong> diselesaikan secara manual oleh Pembeli melalui tombol <strong>Pesanan Diterima</strong>, atau dikonfirmasi selesai oleh Admin apabila resi pengiriman terbukti telah diterima. Dana bersih penjual akan otomatis masuk ke Dompet Escrow toko setelah pesanan berstatus <strong>Selesai</strong>.</li>
+            <li>Pembeli dapat mengajukan retur sebelum pesanan dikonfirmasi selesai apabila barang rusak atau tidak sesuai deskripsi. Penjual maupun Admin berhak meninjau alasan retur untuk menyetujui atau menolak berdasarkan bukti pesanan.</li>
           </ul>
         </div>
 

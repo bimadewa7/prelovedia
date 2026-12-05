@@ -311,7 +311,7 @@ const Vendor = {
             <div class="metric-strip-card">
               <div class="metric-strip-label">Pendapatan Bersih</div>
               <div class="metric-strip-val" style="color:var(--color-forest);">${App.formatRupiah(netRevenue)}</div>
-              <div class="metric-strip-sub">bersih setelah komisi 5%</div>
+              <div class="metric-strip-sub">bersih setelah potongan komisi platform</div>
             </div>
             <div class="metric-strip-card">
               <div class="metric-strip-label">Komisi Platform</div>

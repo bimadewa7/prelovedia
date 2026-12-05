@@ -5,6 +5,31 @@
 const Order = {
   currentOrder: null,
 
+  formatOrderStatus(status) {
+    const map = {
+      menunggu_pembayaran: 'Menunggu Pembayaran',
+      menunggu_konfirmasi: 'Menunggu Verifikasi Admin',
+      diproses: 'Sedang Diproses Penjual',
+      dikirim: 'Dalam Pengiriman',
+      selesai: 'Selesai',
+      mengajukan_retur: 'Mengajukan Retur',
+      retur: 'Retur Disetujui',
+      dibatalkan: 'Dibatalkan'
+    };
+    return map[status] || String(status || '-').replace(/_/g, ' ');
+  },
+
+  formatEscrowStatus(status) {
+    const map = {
+      unpaid: 'Belum Dibayar',
+      waiting_approval: 'Menunggu Verifikasi Escrow',
+      held: 'Dana Ditahan Escrow',
+      released: 'Dana Cair ke Penjual',
+      refunded: 'Dana Direfund'
+    };
+    return map[String(status || '').toLowerCase()] || '';
+  },
+
   initCheckout() {
     const container = document.getElementById('checkout-container');
     if (!container) return;
@@ -42,11 +67,22 @@ const Order = {
       return;
     }
 
-    // Pastikan status selected terinisialisasi hanya jika belum diset (undefined)
+    // Pastikan hanya 1 toko yang tercentang aktif secara default
     let cartModified = false;
+    const selectedVendors = new Set(
+      App.cart.filter(i => i.selected === true).map(i => i.vendor_id || 1)
+    );
+    const activeVendorId = selectedVendors.size > 0
+      ? [...selectedVendors][0]
+      : (App.cart[0]?.vendor_id || 1);
+
     App.cart.forEach(i => {
+      const vId = i.vendor_id || 1;
       if (i.selected === undefined) {
-        i.selected = true;
+        i.selected = (vId === activeVendorId);
+        cartModified = true;
+      } else if (i.selected && vId !== activeVendorId) {
+        i.selected = false;
         cartModified = true;
       }
     });
@@ -391,14 +427,14 @@ const Order = {
         if (o.order_status === 'dibatalkan') badgeClass = 'badge-muted';
 
         return `
-          <div class="card" style="margin-bottom:16px; cursor:pointer;" onclick="App.navigate('order_detail', { orderId: ${o.id} })">
+          <div class="card" tabindex="0" role="button" style="margin-bottom:16px; cursor:pointer;" onclick="App.navigate('order_detail', { orderId: ${o.id} })" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('order_detail',{orderId:${o.id}});}">
             <div class="card-body">
               <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
                 <div>
                   <span style="font-weight:700; font-size:15px; color:var(--color-ink);">#${App.escapeHtml(o.order_number)}</span>
                   <div style="font-size:12px; color:var(--color-muted);">${App.formatDateTime(o.created_at)} • Toko: <strong>${App.escapeHtml(o.store_name)}</strong></div>
                 </div>
-                <span class="badge ${badgeClass}">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
+                <span class="badge ${badgeClass}">${App.escapeHtml(this.formatOrderStatus(o.order_status))}</span>
               </div>
 
               <div style="font-size:14px; margin-bottom:8px;">
@@ -534,6 +570,9 @@ const Order = {
       const isVendor = (App.currentUser && App.currentUser.role === 'vendor' && App.currentUser.vendor_id == o.vendor_id);
 
       if (o.order_status === 'menunggu_pembayaran' && isBuyer) {
+        const latestSub = (o.payment_submissions && o.payment_submissions[0]) || null;
+        const isRejected = o.payment_status === 'ditolak' || (latestSub && latestSub.status === 'ditolak');
+        const rejectReason = o.payment_reject_reason || (latestSub && latestSub.review_note) || 'Bukti pembayaran sebelumnya ditolak Admin Escrow. Silakan unggah bukti transfer yang valid.';
         const rawAdminWa = (escrowCfg && escrowCfg.escrow_admin_whatsapp) ? String(escrowCfg.escrow_admin_whatsapp) : '6281234567890';
         let adminWaDigits = rawAdminWa.replace(/[^0-9]/g, '');
         if (adminWaDigits.startsWith('0')) adminWaDigits = '62' + adminWaDigits.slice(1);
@@ -543,6 +582,13 @@ const Order = {
         const waHref = adminWaDigits ? `https://wa.me/${adminWaDigits}?text=${waMsg}` : '';
 
         proofSectionHtml = `
+          ${isRejected ? `
+            <div style="margin-bottom:16px; padding:14px 16px; border-radius:12px; background:var(--color-danger-bg, #FEF2F2); border:1px solid var(--color-danger-border, #FECACA); color:var(--color-danger, #B91C1C);">
+              <div style="font-weight:700; font-size:14px; margin-bottom:4px;">Bukti Pembayaran Ditolak Admin Escrow</div>
+              <div style="font-size:13px; color:var(--color-ink);">Alasan: <strong>${App.escapeHtml(rejectReason)}</strong></div>
+              <div style="font-size:12px; color:var(--color-muted); margin-top:4px;">Silakan periksa kembali nominal/rekening tujuan, lalu unggah ulang bukti transfer di bawah ini sebelum batas waktu 24 jam.</div>
+            </div>
+          ` : ''}
           <div class="card" style="margin-bottom:24px; border-color:var(--color-primary-line, #BFDBFE);">
             <div class="card-header" style="background:var(--color-primary-soft, #EFF6FF);">
               <h3 class="card-title" style="color:var(--color-ink-brand, #1E3A8A);">Konfirmasi &amp; Kirim Bukti Pembayaran</h3>
@@ -598,7 +644,7 @@ const Order = {
                   }
                   return `
                   <div style="width:120px; min-height:84px; padding:10px; border-radius:8px; border:1px dashed var(--color-border); background:var(--color-paper); display:flex; align-items:center; justify-content:center; text-align:center; font-size:11.5px; color:var(--color-forest); font-weight:600;">
-                    Verifikasi Langsung Penjual
+                    Verifikasi Admin Escrow
                   </div>`;
                 })()}
                 <div style="flex:1; min-width:220px;">
@@ -609,7 +655,7 @@ const Order = {
                   <div style="font-size:12px; color:var(--color-muted);">Waktu: ${App.formatDateTime(latestSub.reviewed_at || latestSub.created_at)}</div>
                   ${latestSub.review_note ? `
                     <div style="margin-top:8px; padding:8px 10px; background:var(--color-muted-surface, #FAF6F2); border:1px solid var(--color-border); border-radius:6px; font-size:12px; color:var(--color-ink);">
-                      <strong>Catatan Penjual:</strong> ${App.escapeHtml(latestSub.review_note)}
+                      <strong>Catatan Verifikasi:</strong> ${App.escapeHtml(latestSub.review_note)}
                     </div>
                   ` : ''}
 
@@ -791,7 +837,7 @@ const Order = {
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             ${escBadgeHtml}
-            <span class="badge ${badgeClass}" style="font-size:14px; padding:6px 14px;">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
+            <span class="badge ${badgeClass}" style="font-size:14px; padding:6px 14px;">${App.escapeHtml(this.formatOrderStatus(o.order_status))}</span>
           </div>
         </div>
 

@@ -68,10 +68,17 @@ const publicHtmlFiles = [
   'legal.html'
 ];
 
+const buildVersion = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36);
+
 for (const file of publicHtmlFiles) {
   const srcFile = path.join(rootDir, file);
   if (fs.existsSync(srcFile)) {
-    fs.copyFileSync(srcFile, path.join(distDir, file));
+    let html = fs.readFileSync(srcFile, 'utf8');
+    html = html.replace(
+      /(["'])(assets\/(?:css|js)\/[^"']+?\.(?:css|js))(?:\?v=[^"']*)?\1/g,
+      `$1$2?v=${buildVersion}$1`
+    );
+    fs.writeFileSync(path.join(distDir, file), html, 'utf8');
   }
 }
 

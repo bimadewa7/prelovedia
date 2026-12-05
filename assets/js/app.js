@@ -11,7 +11,8 @@ const App = {
   currentProduct: null,
 
   THEME_STORAGE_KEY: 'prelovedia_theme',
-  INACTIVITY_TIMEOUT_MS: 10 * 60 * 1000,
+  GUEST_CART_KEY: 'prelovedia_guest_cart',
+  INACTIVITY_TIMEOUT_MS: 45 * 60 * 1000,
   INACTIVITY_STORAGE_KEY: 'prelovedia_last_activity_at',
   _inactivityTimer: null,
   _inactivityInterval: null,
@@ -58,7 +59,7 @@ const App = {
     if (!this._inactivityLoggingOut && this.currentUser && !isAuthEndpoint) {
       if (this.isSessionTimedOutByInactivity()) {
         await this.handleInactivityTimeout();
-        throw new Error('Sesi Anda telah berakhir karena tidak ada aktivitas selama 10 menit.');
+        throw new Error('Sesi Anda telah berakhir karena tidak ada aktivitas selama 45 menit.');
       }
       this.touchActivity(false);
     }
@@ -102,7 +103,14 @@ const App = {
       const res = await this.api('api/auth.php?action=me');
       this.currentUser = res.user;
     } catch (e) {
-      this.currentUser = null;
+      const isNetErr = Boolean(
+        e && (e.isNetworkError || (typeof navigator !== 'undefined' && navigator.onLine === false) || /Failed to fetch|NetworkError|batas waktu/i.test(e.message || ''))
+      );
+      if (isNetErr) {
+        this.toast('Koneksi terganggu. Beberapa data mungkin tidak termuat.', 'warning');
+      } else {
+        this.currentUser = null;
+      }
     }
     if (this.currentUser) {
       if (this.isSessionTimedOutByInactivity()) {
@@ -371,7 +379,7 @@ const App = {
     this._inactivityLoggingOut = true;
     try {
       await this.logout({
-        reason: 'Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 10 menit.'
+        reason: 'Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 45 menit.'
       });
     } finally {
       this._inactivityLoggingOut = false;
@@ -393,6 +401,39 @@ const App = {
     } catch (e) {
       this.cart = [];
     }
+
+    if (this.currentUser.role !== 'admin') {
+      try {
+        const guestRaw = localStorage.getItem(this.GUEST_CART_KEY);
+        if (guestRaw) {
+          const guestItems = JSON.parse(guestRaw);
+          if (Array.isArray(guestItems) && guestItems.length > 0) {
+            let merged = 0;
+            guestItems.forEach(gi => {
+              if (!gi || !gi.product_id) return;
+              if (this.currentUser.role === 'vendor' && this.currentUser.vendor_id && Number(this.currentUser.vendor_id) === Number(gi.vendor_id)) {
+                return;
+              }
+              const existing = this.cart.find(item =>
+                String(item.product_id) === String(gi.product_id) &&
+                (item.selected_variant || '') === (gi.selected_variant || '')
+              );
+              if (existing) {
+                const maxS = parseInt(existing.max_stock || gi.max_stock, 10) || 1;
+                existing.quantity = Math.min(maxS, existing.quantity + (parseInt(gi.quantity, 10) || 1));
+              } else {
+                this.cart.push(gi);
+              }
+              merged++;
+            });
+            if (merged > 0) {
+              localStorage.setItem(`shopme_cart_${this.currentUser.id}`, JSON.stringify(this.cart));
+            }
+          }
+          localStorage.removeItem(this.GUEST_CART_KEY);
+        }
+      } catch (e) {}
+    }
     this.updateCartBadge();
   },
 
@@ -408,8 +449,44 @@ const App = {
 
   async addToCart(product, quantity = 1, options = {}) {
     if (!this.currentUser) {
-      this.toast('Silakan masuk (login) terlebih dahulu untuk menambahkan barang ke keranjang belanja.', 'warning');
-      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
+      if (product && product.id) {
+        try {
+          const addQty = parseInt(quantity, 10) || 1;
+          const selectedVariant = options.selected_variant || product.selected_variant || null;
+          const selectedVariantId = options.selected_variant_id || product.selected_variant_id || null;
+          const variantGroupName = options.variant_name || product.variant_name || null;
+          const itemPrice = options.price !== undefined ? parseFloat(options.price) : parseFloat(product.price);
+          const maxStock = options.stock !== undefined ? parseInt(options.stock, 10) : (parseInt(product.stock_quantity, 10) || 1);
+          const guestRaw = localStorage.getItem(this.GUEST_CART_KEY);
+          const guestCart = guestRaw ? JSON.parse(guestRaw) : [];
+          const list = Array.isArray(guestCart) ? guestCart : [];
+          const existing = list.find(it =>
+            String(it.product_id) === String(product.id) &&
+            (it.selected_variant || '') === (selectedVariant || '')
+          );
+          if (existing) {
+            existing.quantity = Math.min(maxStock, (parseInt(existing.quantity, 10) || 1) + addQty);
+          } else {
+            list.push({
+              product_id: parseInt(product.id, 10),
+              name: product.name,
+              price: itemPrice,
+              quantity: addQty,
+              max_stock: maxStock,
+              selected_variant: selectedVariant,
+              selected_variant_id: selectedVariantId,
+              variant_name: variantGroupName,
+              vendor_id: product.vendor_id,
+              store_name: product.store_name,
+              image_path: product.primary_image || (product.images && product.images[0]?.image_path) || 'assets/images/denim-jacket.svg',
+              selected: true
+            });
+          }
+          localStorage.setItem(this.GUEST_CART_KEY, JSON.stringify(list));
+        } catch (e) {}
+      }
+      this.toast('Barang disimpan sementara. Silakan masuk untuk melanjutkan ke keranjang.', 'info');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html#checkout');
       return false;
     }
 
@@ -1253,7 +1330,7 @@ const App = {
       });
       this.closeMobileManageMenu();
 
-      if (railAuthLabel) railAuthLabel.textContent = 'Sign in';
+      if (railAuthLabel) railAuthLabel.textContent = 'Masuk';
       if (railAvatarIcon) {
         railAvatarIcon.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
         railAvatarIcon.style.background = 'var(--color-canvas-mist, #F2F4F5)';
@@ -1517,7 +1594,7 @@ const App = {
         </div>
         <div style="padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
           <button type="button" class="btn btn-primary btn-block btn-sm" onclick="App.closeProfileDropdown(); window.location.href='login.html?returnTo=' + encodeURIComponent('${returnTarget}');">
-            Masuk / Sign In &rarr;
+            Masuk ke Akun &rarr;
           </button>
           <a href="register.html?returnTo=${encodeURIComponent(returnTarget)}" class="btn btn-secondary btn-block btn-sm" onclick="App.closeProfileDropdown();">
             Buat Akun Baru
@@ -1582,7 +1659,7 @@ const App = {
           </a>
           <a href="erp.html" class="dropdown-menu-item" onclick="App.closeProfileDropdown();">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-            <span>ME Akuntansi UMKM &rarr;</span>
+            <span>Akuntansi UMKM &rarr;</span>
             ${(this.workspaceBadges && this.workspaceBadges.erp_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.erp_badge}</span>` : ''}
           </a>
           <button type="button" class="dropdown-menu-item" onclick="App.closeProfileDropdown(); if (window.EscrowWallet) EscrowWallet.openModal();">
@@ -1708,7 +1785,7 @@ const App = {
               ${(this.workspaceBadges && this.workspaceBadges.cms_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.cms_badge}</span>` : ''}
             </a>
             <a href="erp.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;">
-              <span>ME Akuntansi &rarr;</span>
+              <span>Akuntansi &rarr;</span>
               ${(this.workspaceBadges && this.workspaceBadges.erp_badge > 0) ? `<span class="shop-inline-badge">${this.workspaceBadges.erp_badge}</span>` : ''}
             </a>
             <button type="button" class="btn btn-primary btn-sm" style="grid-column:1 / -1; padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;" onclick="App.closeModal('modal-user-profile'); if (window.EscrowWallet) EscrowWallet.openModal();">

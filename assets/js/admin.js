@@ -722,6 +722,7 @@ const Admin = {
                     </td>
                     <td style="text-align:right; white-space:nowrap;">
                       ${needsApprove ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.openOrderModal(${o.id})">Approve Bayar</button>` : ''}
+                      ${o.order_status === 'mengajukan_retur' ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.openOrderModal(${o.id})">Tinjau Retur</button>` : ''}
                       ${needsRefund ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.confirmOrderRefund(${o.id}, '${App.escapeHtml(o.order_number)}')">Konfirmasi Refund</button>` : ''}
                       <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.openOrderModal(${o.id})">Detail</button>
                       ${o.order_status === 'dikirim' ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan</button>` : ''}
@@ -820,7 +821,21 @@ const Admin = {
           </div>
         </div>
 
+        ${o.order_status === 'mengajukan_retur' ? `
+          <div style="padding:12px; margin-bottom:14px; border-radius:10px; background:var(--color-danger-bg, #FEF2F2); border:1px solid var(--color-danger-border, #FECACA);">
+            <div style="font-size:12px; font-weight:700; color:var(--color-danger, #B91C1C); margin-bottom:6px;">Mediasi Pengajuan Retur Pembeli</div>
+            <div style="font-size:13px; color:var(--color-ink); margin-bottom:4px;">
+              <strong>Alasan Retur:</strong> ${App.escapeHtml((o.return_request && o.return_request.reason) || o.return_reason || '-')}
+            </div>
+            ${(o.return_request && o.return_request.notes) ? `<div style="font-size:12px; color:var(--color-muted);"><strong>Catatan:</strong> ${App.escapeHtml(o.return_request.notes)}</div>` : ''}
+          </div>
+        ` : ''}
+
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          ${o.order_status === 'mengajukan_retur' ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="Admin.reviewReturnOrder(${o.id}, 'disetujui')">Setujui Retur</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="Admin.reviewReturnOrder(${o.id}, 'ditolak')">Tolak Retur</button>
+          ` : ''}
           ${needsApprove ? `
             <button type="button" class="btn btn-primary btn-sm" onclick="Admin.processOrderPayment(${o.id}, 'approve')">Approve Pembayaran Escrow</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processOrderPayment(${o.id}, 'reject')">Tolak Pembayaran</button>
@@ -1000,6 +1015,37 @@ const Admin = {
         refund_note: 'Refund disetujui & ditransfer oleh Admin Escrow'
       });
       if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal mengonfirmasi refund.');
+      App.toast(res.message, 'success');
+      App.closeModal('modal-admin-order');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async reviewReturnOrder(orderId, decision) {
+    const isApprove = decision === 'disetujui' || decision === 'approve';
+    const note = await App.prompt(
+      isApprove ? 'Masukkan catatan mediasi persetujuan retur (opsional):' : 'Masukkan alasan penolakan retur:',
+      {
+        title: isApprove ? 'Setujui Retur Pembeli' : 'Tolak Pengajuan Retur',
+        placeholder: isApprove ? 'Contoh: Barang terbukti cacat sesuai foto.' : 'Contoh: Kondisi sesuai deskripsi.',
+        confirmText: isApprove ? 'Setujui Retur' : 'Tolak Retur',
+        defaultValue: isApprove ? 'Disetujui Admin melalui mediasi' : ''
+      }
+    );
+    if (note === null) return;
+    if (!isApprove && !String(note).trim()) {
+      App.toast('Alasan penolakan retur wajib diisi.', 'warning');
+      return;
+    }
+    try {
+      const res = await App.api('api/orders.php?action=review_return', 'POST', {
+        order_id: orderId,
+        decision: isApprove ? 'disetujui' : 'ditolak',
+        notes: String(note || '').trim()
+      });
+      if (!res || res.success === false) throw new Error((res && res.message) || 'Gagal memproses mediasi retur.');
       App.toast(res.message, 'success');
       App.closeModal('modal-admin-order');
       await this.loadWorkbenchData();

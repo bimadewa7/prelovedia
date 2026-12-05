@@ -666,7 +666,7 @@ const App = {
 
     const prevView = this.activeView;
     this.activeView = viewName;
-    if (window.location.hash !== `#${viewName}` && viewName !== 'order_detail') {
+    if (!params.fromHash && window.location.hash !== `#${viewName}` && viewName !== 'order_detail') {
       try {
         history.pushState(null, '', `#${viewName}`);
       } catch (e) {
@@ -779,9 +779,9 @@ const App = {
     const hash = window.location.hash.replace('#', '') || 'catalog';
     if (hash.startsWith('order/')) {
       const orderId = hash.split('/')[1];
-      this.navigate('order_detail', { orderId });
+      this.navigate('order_detail', { orderId, fromHash: true });
     } else {
-      this.navigate(hash);
+      this.navigate(hash, { fromHash: true });
     }
   },
 
@@ -1288,11 +1288,13 @@ const App = {
   },
 
   bindEvents() {
-    window.addEventListener('hashchange', () => {
+    const handleHistoryNavigation = () => {
       if (!this.isStandalonePage()) {
         this.navigateFromHash();
       }
-    });
+    };
+    window.addEventListener('hashchange', handleHistoryNavigation);
+    window.addEventListener('popstate', handleHistoryNavigation);
 
     // Subtle elevation shadow on floating header when scrolled
     const topHeader = document.querySelector('.shop-top-header');

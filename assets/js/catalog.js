@@ -41,7 +41,7 @@ const Catalog = {
     // Render skeleton loading cards ONLY on initial cold load so switching tabs/categories never flashes
     if ((!this.products || this.products.length === 0) && (!track.children || track.children.length === 0)) {
       track.innerHTML = Array(6).fill(0).map(() => `
-        <div class="category-carousel-item" style="flex:0 0 200px; width:200px;">
+        <div class="category-carousel-item">
           <div class="product-card-skeleton" aria-hidden="true" style="height:320px; border-radius:16px;">
             <div class="skeleton-image skeleton-shimmer" style="border-radius:12px;"></div>
             <div class="skeleton-body">
@@ -1140,7 +1140,8 @@ const Catalog = {
   rotateProductCarousel(direction = 1) {
     const track = document.getElementById('category-carousel-track');
     if (!track || typeof track.scrollBy !== 'function') return;
-    const step = 440;
+    const gap = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 10 : 14;
+    const step = (track.clientWidth || 600) + gap;
     const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
     if (direction > 0 && track.scrollLeft >= maxScroll - 8) {
       track.scrollTo({ left: 0, behavior: 'smooth' });

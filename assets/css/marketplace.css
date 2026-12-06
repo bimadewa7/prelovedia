@@ -158,7 +158,7 @@
 /* Main Shop Content Area (offset by left rail on desktop) */
 .shop-main-layout {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex: 1;
   width: 100%;
   max-width: 100%;
@@ -5521,7 +5521,7 @@
 }
 
 /* ============================================================
-   Desktop Ambient Calligraphy ("阮梅", >= 1360px)
+   Desktop Ambient Calligraphy ("阮梅", >= 1360px) + Growing Plum Ink
    ============================================================ */
 .shop-ambient-art {
   display: none;
@@ -5538,12 +5538,53 @@
     overflow: hidden;
   }
 
+  .shop-ambient-plum-wrap {
+    --plum-opacity: 0.30;
+    --plum-ink-main: #2b3445;
+    --plum-ink-deep: #1e293b;
+    --plum-ink-wash: #8b95a5;
+    --plum-ink-splatter: #475569;
+    --plum-stamen: #475569;
+    --plum-petal-deep: #d16882;
+    --plum-petal-mid: #e58ea4;
+    --plum-petal-light: #f3b5c4;
+    position: absolute;
+    left: -14px;
+    top: 54%;
+    transform: translateY(-46%);
+    width: clamp(290px, 24vw, 430px);
+    z-index: 0;
+    opacity: var(--plum-opacity);
+    animation: plumBranchGrow 1.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+  }
+
+  .shop-ambient-plum-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  @keyframes plumBranchGrow {
+    0% {
+      clip-path: inset(28% 100% 0% 0%);
+      opacity: 0;
+    }
+    20% {
+      opacity: var(--plum-opacity);
+    }
+    100% {
+      clip-path: inset(0% 0% 0% 0%);
+      opacity: var(--plum-opacity);
+    }
+  }
+
   .shop-ambient-mei-left {
     position: absolute;
     left: clamp(66px, 5vw, 96px);
     right: auto;
     top: 50%;
     transform: translateY(-50%);
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -5561,10 +5602,30 @@
     color: transparent;
   }
 
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-plum-wrap {
+    --plum-opacity: 0.26;
+    --plum-ink-main: #cbd5e1;
+    --plum-ink-deep: #e2e8f0;
+    --plum-ink-wash: #64748b;
+    --plum-ink-splatter: #94a3b8;
+    --plum-stamen: #cbd5e1;
+    --plum-petal-deep: #e8799a;
+    --plum-petal-mid: #f49bb4;
+    --plum-petal-light: #fbc4d3;
+  }
+
   :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-mei-char {
     background: linear-gradient(180deg, rgba(147, 197, 253, 0.13) 0%, rgba(148, 163, 184, 0.055) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shop-ambient-plum-wrap {
+      animation: none !important;
+      clip-path: none !important;
+      opacity: var(--plum-opacity);
+    }
   }
 }

@@ -5515,7 +5515,7 @@
 }
 
 /* ============================================================
-   Desktop Ambient Art (Nirmana Titik + "阮梅", >= 1360px)
+   Desktop Ambient Calligraphy ("阮梅", >= 1360px)
    ============================================================ */
 .shop-ambient-art {
   display: none;
@@ -5532,64 +5532,23 @@
     overflow: hidden;
   }
 
-  .shop-ambient-nirmana-left {
-    --nm-opacity: 1;
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    top: auto;
-    width: clamp(220px, 19vw, 310px);
-    height: clamp(540px, 82vh, 760px);
-    z-index: 0;
-    opacity: var(--nm-opacity);
-    animation: nirmanaReveal 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
-  }
-
-  .shop-ambient-nirmana-br {
-    --nm-opacity: 0.92;
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    top: auto;
-    width: clamp(220px, 20vw, 320px);
-    height: clamp(180px, 24vh, 260px);
-    z-index: 0;
-    opacity: var(--nm-opacity);
-    animation: nirmanaReveal 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
-  }
-
-  .shop-ambient-art .nm-dot {
-    fill: rgba(30, 58, 138, 0.22);
-  }
-
-  @keyframes nirmanaReveal {
-    0% {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    100% {
-      opacity: var(--nm-opacity);
-      transform: translateY(0);
-    }
-  }
-
   .shop-ambient-mei-right {
     position: absolute;
-    right: clamp(4px, 0.7vw, 18px);
+    right: clamp(0px, 0.6vw, 20px);
     left: auto;
-    top: 43%;
+    top: 50%;
     transform: translateY(-50%);
     z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
   }
 
   .shop-ambient-mei-char {
     font-family: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', 'DFKai-SB', serif;
-    font-size: clamp(138px, 10.2vw, 205px);
-    line-height: 1.0;
+    font-size: clamp(165px, 12.5vw, 255px);
+    line-height: 0.94;
     font-weight: 400;
     font-synthesis-weight: none;
     background: linear-gradient(180deg, rgba(30, 58, 138, 0.24) 0%, rgba(15, 23, 42, 0.16) 100%);
@@ -5598,23 +5557,10 @@
     color: transparent;
   }
 
-  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-art .nm-dot {
-    fill: rgba(147, 197, 253, 0.20);
-  }
-
   :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-mei-char {
     background: linear-gradient(180deg, rgba(147, 197, 253, 0.24) 0%, rgba(148, 163, 184, 0.12) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .shop-ambient-nirmana-left,
-    .shop-ambient-nirmana-br {
-      animation: none !important;
-      opacity: var(--nm-opacity);
-      transform: none !important;
-    }
   }
 }

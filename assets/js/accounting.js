@@ -14,8 +14,11 @@ const Accounting = {
   _journalSearchTimer: null,
   _ledgerSearchTimer: null,
   periodMode: 'all', // 'all' | 'day' | 'month' | 'year' | 'custom'
-  periodDay: new Date().toISOString().slice(0, 10),
-  periodMonth: new Date().toISOString().slice(0, 7),
+  getLocalDateStr(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  },
+  periodDay: ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date()),
+  periodMonth: ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)(new Date()),
   periodYear: String(new Date().getFullYear()),
   periodCustomStart: '',
   periodCustomEnd: '',
@@ -813,7 +816,7 @@ const Accounting = {
                 </thead>
                 <tbody>
                   ${(e.lines || []).map(line => `
-                    <tr style="border-bottom:1px dashed #E2E8F0;">
+                    <tr style="border-bottom:1px dashed var(--color-border);">
                       <td style="padding:4px 0;">
                         <code>${App.escapeHtml(line.code)}</code> ${App.escapeHtml(line.account_name)}
                       </td>
@@ -1774,7 +1777,7 @@ const Accounting = {
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement('a');
       link.setAttribute('href', encodedUri);
-      link.setAttribute('download', `Laporan_Keuangan_ME_${storeName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `Laporan_Keuangan_ME_${storeName.replace(/\s+/g, '_')}_${this.getLocalDateStr()}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();

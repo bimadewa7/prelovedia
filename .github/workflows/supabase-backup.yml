@@ -106,7 +106,7 @@ jobs:
               AND p.proname LIKE 'rpc\_%' ESCAPE '\'
               AND has_function_privilege('anon', p.oid, 'EXECUTE')
             UNION ALL
-            SELECT 'REVOKE ALL ON TABLE public.private_system_secrets FROM PUBLIC, anon, authenticated;';
+            SELECT 'REVOKE ALL ON TABLE public.private_system_secrets, public.auth_rate_limits, public.email_outbox, public.password_resets, public.user_sessions FROM PUBLIC, anon, authenticated;';
           " > "backup_work/db/post_restore_security_grants.sql"
           psql "$SUPABASE_DB_URL" -Atc "
             SELECT 'DROP POLICY IF EXISTS ' || quote_ident(policyname) || ' ON storage.objects; CREATE POLICY '
@@ -255,6 +255,8 @@ jobs:
           rm -rf backup_work "$TAR_FILE"
           test -s "$ENC_FILE"
           sha256sum "$ENC_FILE" > "${ENC_FILE}.sha256"
+          sha256sum -c "${ENC_FILE}.sha256"
+          gpg --list-packets "$ENC_FILE" >/dev/null
           if ls backup_work *.sql *.tar.gz >/dev/null 2>&1; then
             echo "ERROR: File backup mentah masih ditemukan di workspace runner."
             exit 1

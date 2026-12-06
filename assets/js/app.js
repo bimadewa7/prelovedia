@@ -2087,14 +2087,14 @@ const App = {
       });
       if (statusEl) {
         statusEl.textContent = res.message || `Kode OTP dikirim ke ${targetEmail}.`;
-        statusEl.style.color = '#1D4ED8';
+        statusEl.style.color = 'var(--color-primary)';
       }
       this.toast(res.message || `Kode OTP dikirim ke ${targetEmail}.`, 'success');
       if (otpInput) otpInput.focus();
     } catch (err) {
       if (statusEl) {
         statusEl.textContent = err.message;
-        statusEl.style.color = '#B91C1C';
+        statusEl.style.color = 'var(--color-danger)';
       }
       this.toast(err.message, 'error');
     } finally {

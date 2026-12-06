@@ -4,3 +4,5 @@ Disallow: /admin.html
 Disallow: /admin-erp.html
 Disallow: /vendor.html
 Disallow: /erp.html
+
+Sitemap: https://prelovedia.vercel.app/sitemap.xml

@@ -443,7 +443,7 @@ const Order = {
                 ${(o.distinct_item_count || 1) > 1 ? `<span style="color:var(--color-muted); font-size:12px; margin-left:4px;">(+${(o.distinct_item_count || 1) - 1} jenis barang lainnya)</span>` : ''}
               </div>
 
-              <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #F0EFEA; padding-top:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--color-border); padding-top:8px;">
                 <div style="font-size:13px; color:var(--color-muted);">Total Pembayaran:</div>
                 <div style="font-size:16px; font-weight:700; color:var(--color-forest);">${App.formatRupiah(o.total)}</div>
               </div>
@@ -611,7 +611,7 @@ const Order = {
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                   ${waHref ? `
-                    <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-secondary btn-lg" style="flex:1; min-width:190px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-color:#16A34A; color:#15803D;">
+                    <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-secondary btn-lg" style="flex:1; min-width:190px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-color:var(--color-success); color:var(--color-success);">
                       <span>Chat WA Admin Escrow &rarr;</span>
                     </a>
                   ` : ''}
@@ -793,7 +793,7 @@ const Order = {
                 Toko telah menyetujui pengembalian barang pesanan ini. Silakan hubungi penjual via WhatsApp resmi toko untuk konfirmasi alamat retur.
               </p>
               ${o.whatsapp_number ? `
-                <a href="https://wa.me/${App.escapeHtml(o.whatsapp_number)}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="background:#15803D; border-color:#15803D; color:#FFFFFF;">
+                <a href="https://wa.me/${App.escapeHtml(o.whatsapp_number)}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="background:var(--color-success); border-color:var(--color-success); color:#FFFFFF;">
                   Hubungi Penjual via WhatsApp ↗
                 </a>
               ` : ''}

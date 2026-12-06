@@ -194,16 +194,16 @@ const Admin = {
 
         ${(waitingApprovalOrders.length > 0 || pendingRefundOrders.length > 0 || pendingWithdrawals.length > 0) ? `
           <div class="input-row input-row-3" style="margin-bottom:20px;">
-            <div class="card" style="border-color:${waitingApprovalOrders.length > 0 ? '#FCD34D' : 'var(--color-border)'};">
+            <div class="card" style="border-color:${waitingApprovalOrders.length > 0 ? 'var(--color-warning)' : 'var(--color-border)'};">
               <div class="card-body" style="padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div>
                   <div style="font-size:11px; font-weight:700; color:var(--color-muted); text-transform:uppercase;">Perlu Approve Bayar</div>
-                  <div style="font-size:20px; font-weight:800; color:#B45309;">${waitingApprovalOrders.length} Order</div>
+                  <div style="font-size:20px; font-weight:800; color:var(--color-warning);">${waitingApprovalOrders.length} Order</div>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm" onclick="Admin.orderFilterStatus='menunggu_approval'; Admin.switchTab('orders');">Periksa</button>
               </div>
             </div>
-            <div class="card" style="border-color:${pendingRefundOrders.length > 0 ? '#FCA5A5' : 'var(--color-border)'};">
+            <div class="card" style="border-color:${pendingRefundOrders.length > 0 ? 'var(--color-danger)' : 'var(--color-border)'};">
               <div class="card-body" style="padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div>
                   <div style="font-size:11px; font-weight:700; color:var(--color-muted); text-transform:uppercase;">Menunggu Refund</div>
@@ -212,7 +212,7 @@ const Admin = {
                 <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.orderFilterStatus='menunggu_refund'; Admin.switchTab('orders');">Periksa</button>
               </div>
             </div>
-            <div class="card" style="border-color:${pendingWithdrawals.length > 0 ? '#93C5FD' : 'var(--color-border)'};">
+            <div class="card" style="border-color:${pendingWithdrawals.length > 0 ? 'var(--color-primary)' : 'var(--color-border)'};">
               <div class="card-body" style="padding:14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div>
                   <div style="font-size:11px; font-weight:700; color:var(--color-muted); text-transform:uppercase;">Antrean Withdraw</div>
@@ -290,18 +290,18 @@ const Admin = {
                     <div class="mobile-data-card-header">
                       <div>
                         <div class="mobile-data-card-title">#${App.escapeHtml(o.order_number)}</div>
-                        <div class="mobile-data-card-subtitle">${App.escapeHtml(o.buyer_name || '-')} • ${App.escapeHtml(o.store_name || '-')}</div>
+                        <div class="mobile-data-card-meta">${App.escapeHtml(o.buyer_name || '-')} &bull; ${App.escapeHtml(o.store_name || '-')}</div>
                       </div>
                       <strong>${App.formatRupiah(o.total)}</strong>
                     </div>
-                    <div class="mobile-data-card-grid">
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Ekspedisi</span>
-                        <span class="mobile-data-card-value">${App.escapeHtml(o.courier_name || '-')} (${App.escapeHtml(o.tracking_number || '-')})</span>
+                    <div class="mobile-data-card-body">
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Ekspedisi</span>
+                        <strong>${App.escapeHtml(o.courier_name || '-')} (${App.escapeHtml(o.tracking_number || '-')})</strong>
                       </div>
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Waktu Kirim</span>
-                        <span class="mobile-data-card-value">${App.formatDateTime(o.shipped_at || o.created_at)}</span>
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Waktu Kirim</span>
+                        <span>${App.formatDateTime(o.shipped_at || o.created_at)}</span>
                       </div>
                     </div>
                     <div class="mobile-data-card-actions">
@@ -368,7 +368,7 @@ const Admin = {
 
               <div style="border-top:1px dashed var(--color-border); padding-top:14px; margin-bottom:12px;">
                 <div style="font-size:13px; font-weight:700; color:var(--color-ink); margin-bottom:10px;">Rekening Bersama (Escrow) Tujuan Transfer Pembeli</div>
-                <div class="input-row input-row-3" style="margin-bottom:10px;">
+                <div class="input-row input-row-2" style="margin-bottom:10px;">
                   <div class="form-group">
                     <label class="form-label" for="esc-bank-name">Nama Bank / E-Wallet Escrow</label>
                     <input type="text" id="esc-bank-name" class="form-control" value="${App.escapeHtml(esc.escrow_bank_name || '')}" placeholder="Bank BCA (Escrow Prelovedia)" required>
@@ -377,6 +377,7 @@ const Admin = {
                     <label class="form-label" for="esc-acc-number">Nomor Rekening Escrow</label>
                     <input type="text" id="esc-acc-number" class="form-control" value="${App.escapeHtml(esc.escrow_account_number || '')}" placeholder="1234567890" required>
                   </div>
+                </div>
                 <div class="input-row input-row-2" style="margin-bottom:10px;">
                   <div class="form-group">
                     <label class="form-label" for="esc-acc-holder">Atas Nama Pemilik Rekening</label>
@@ -386,7 +387,6 @@ const Admin = {
                     <label class="form-label" for="esc-admin-wa">Nomor WhatsApp Admin Escrow (untuk Buyer kirim bukti)</label>
                     <input type="text" id="esc-admin-wa" class="form-control" value="${App.escapeHtml(esc.escrow_admin_whatsapp || '')}" placeholder="6281234567890" required>
                   </div>
-                </div>
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="esc-instructions">Instruksi Pembayaran untuk Pembeli</label>
@@ -439,27 +439,55 @@ const Admin = {
             <button type="button" class="btn btn-primary btn-sm" onclick="Admin.showBannerForm()">+ Tambah Banner</button>
           </div>
           <div class="card-body" style="padding:0; overflow-x:auto;">
-            <table class="table" style="margin:0;">
-              <thead><tr><th>Banner</th><th>Penempatan</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
-              <tbody>
-                ${banners.map(b => `
-                  <tr>
-                    <td>
-                      <div style="display:flex; align-items:center; gap:10px;">
-                        <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:68px; height:40px; object-fit:cover; border-radius:6px;">
-                        <div><strong>${App.escapeHtml(b.title)}</strong><div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(b.subtitle || '-')}</div></div>
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead><tr><th>Banner</th><th>Penempatan</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
+                <tbody>
+                  ${banners.map(b => `
+                    <tr>
+                      <td>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                          <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:68px; height:40px; object-fit:cover; border-radius:6px;">
+                          <div><strong>${App.escapeHtml(b.title)}</strong><div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(b.subtitle || '-')}</div></div>
+                        </div>
+                      </td>
+                      <td><span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span></td>
+                      <td><span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+                      <td style="text-align:right;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${banners.map(b => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                      <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:56px; height:36px; object-fit:cover; border-radius:6px; flex-shrink:0;">
+                      <div style="min-width:0;">
+                        <div class="mobile-data-card-title">${App.escapeHtml(b.title)}</div>
+                        <div class="mobile-data-card-meta">${App.escapeHtml(b.subtitle || '-')}</div>
                       </div>
-                    </td>
-                    <td><span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span></td>
-                    <td><span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
-                    <td style="text-align:right;">
-                      <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                      <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+                    </div>
+                    <span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                  </div>
+                  <div class="mobile-data-card-body">
+                    <div class="mobile-data-card-row">
+                      <span style="color:var(--color-muted);">Penempatan</span>
+                      <span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span>
+                    </div>
+                  </div>
+                  <div class="mobile-data-card-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
           <div id="admin-banner-form-wrap" style="display:none; padding:20px; border-top:1px solid var(--color-border); background:var(--color-paper);">
             <h4 style="font-size:15px; font-weight:700; margin:0 0 12px;">Tambah Banner Baru</h4>
@@ -528,15 +556,18 @@ const Admin = {
           <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <h3 class="card-title">Manajemen Toko (Vendor) &amp; Toko Populer</h3>
             <form onsubmit="Admin.saveTrendingConfig(event)" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <select id="adm-trending-mode" class="form-control" style="font-size:12px; width:auto; padding:6px 10px;">
+              <select id="adm-trending-mode" aria-label="Mode kurasi toko populer" class="form-control" style="font-size:12px; width:auto; padding:6px 10px;">
                 <option value="random" ${(kpi.trending_stores_mode || 'random') === 'random' ? 'selected' : ''}>Toko Populer: Acak Otomatis (Random)</option>
                 <option value="manual" ${kpi.trending_stores_mode === 'manual' ? 'selected' : ''}>Toko Populer: Pilihan Manual Admin</option>
               </select>
-              <input type="number" id="adm-trending-limit" class="form-control" min="1" max="12" value="${kpi.trending_stores_limit || 4}" style="width:68px; font-size:12px; padding:6px 8px;">
+              <input type="number" id="adm-trending-limit" aria-label="Jumlah toko populer ditampilkan" class="form-control" min="1" max="12" value="${kpi.trending_stores_limit || 4}" style="width:68px; font-size:12px; padding:6px 8px;">
               <button type="submit" class="btn btn-primary btn-sm">Simpan Mode</button>
             </form>
           </div>
           <div class="card-body" style="padding:0; overflow-x:auto;">
+            <div style="display:none;" aria-hidden="true">
+              ${vendors.map(v => `<input type="file" id="adm-vcover-file-${v.id}" accept="image/*" onchange="Admin.uploadVendorBanner(${v.id}, this)">`).join('')}
+            </div>
             <div class="desktop-table-view">
               <table class="table" style="margin:0;">
                 <thead>
@@ -552,7 +583,6 @@ const Admin = {
                             ${v.cover_image_url ? `<img src="${App.escapeHtml(v.cover_image_url)}" alt="" style="width:100%; height:100%; object-fit:cover;">` : `<span style="font-size:10px; color:var(--color-muted);">Otomatis</span>`}
                           </div>
                           <div style="display:flex; flex-direction:column; gap:4px;">
-                            <input type="file" id="adm-vcover-file-${v.id}" accept="image/*" style="display:none;" onchange="Admin.uploadVendorBanner(${v.id}, this)">
                             <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:4px 8px;" onclick="document.getElementById('adm-vcover-file-${v.id}').click()">Upload Foto</button>
                             ${v.cover_image_url ? `<button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px; color:var(--color-danger);" onclick="Admin.clearVendorBanner(${v.id})">Reset</button>` : ''}
                           </div>
@@ -565,7 +595,7 @@ const Admin = {
                         </label>
                         <div style="display:flex; align-items:center; gap:4px; margin-top:4px;">
                           <span style="font-size:11px; color:var(--color-muted);">Urutan:</span>
-                          <input type="number" min="0" max="99" value="${v.featured_order || 0}" style="width:52px; font-size:11px; padding:2px 6px; border:1px solid var(--color-border); border-radius:4px;" onchange="Admin.updateVendorOrder(${v.id}, this.value)">
+                          <input type="number" min="0" max="99" value="${v.featured_order || 0}" aria-label="Urutan kurasi ${App.escapeHtml(v.store_name)}" style="width:52px; font-size:11px; padding:2px 6px; border:1px solid var(--color-border); border-radius:4px; background:var(--color-surface); color:var(--color-ink);" onchange="Admin.updateVendorOrder(${v.id}, this.value)">
                         </div>
                       </td>
                       <td class="number-cell">${v.total_products} produk<br><span style="font-size:11px; color:var(--color-muted);">${v.total_orders} order</span></td>
@@ -586,23 +616,24 @@ const Admin = {
                   <div class="mobile-data-card-header">
                     <div>
                       <div class="mobile-data-card-title">${App.escapeHtml(v.store_name)}</div>
-                      <div class="mobile-data-card-subtitle">${App.escapeHtml(v.owner_name)}</div>
+                      <div class="mobile-data-card-meta">${App.escapeHtml(v.owner_name)}</div>
                     </div>
                     <span class="badge ${v.status === 'aktif' ? 'badge-success' : 'badge-danger'}">${v.status}</span>
                   </div>
-                  <div class="mobile-data-card-grid">
-                    <div class="mobile-data-card-field">
-                      <span class="mobile-data-card-label">Produk / Order</span>
-                      <span class="mobile-data-card-value">${v.total_products} produk • ${v.total_orders} order</span>
+                  <div class="mobile-data-card-body">
+                    <div class="mobile-data-card-row">
+                      <span style="color:var(--color-muted);">Produk / Order</span>
+                      <strong>${v.total_products} produk &bull; ${v.total_orders} order</strong>
                     </div>
-                    <div class="mobile-data-card-field">
-                      <span class="mobile-data-card-label">Kurasi Manual</span>
-                      <span class="mobile-data-card-value">
-                        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                    <div class="mobile-data-card-row">
+                      <span style="color:var(--color-muted);">Kurasi Manual</span>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
                           <input type="checkbox" ${v.is_featured ? 'checked' : ''} onchange="Admin.toggleVendorFeatured(${v.id}, this.checked)">
-                          <span>Tampilkan (#${v.featured_order || 0})</span>
+                          <span>Tampilkan</span>
                         </label>
-                      </span>
+                        <input type="number" min="0" max="99" value="${v.featured_order || 0}" aria-label="Urutan kurasi ${App.escapeHtml(v.store_name)}" style="width:52px; font-size:12px; padding:3px 6px; border:1px solid var(--color-border); border-radius:4px; background:var(--color-surface); color:var(--color-ink);" onchange="Admin.updateVendorOrder(${v.id}, this.value)">
+                      </div>
                     </div>
                   </div>
                   <div class="mobile-data-card-actions">
@@ -649,22 +680,22 @@ const Admin = {
                   <div class="mobile-data-card-header">
                     <div>
                       <div class="mobile-data-card-title">${App.escapeHtml(u.name)}</div>
-                      <div class="mobile-data-card-subtitle">${App.escapeHtml(u.email)}</div>
+                      <div class="mobile-data-card-meta">${App.escapeHtml(u.email)}</div>
                     </div>
                     <span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span>
                   </div>
-                  <div class="mobile-data-card-grid">
-                    <div class="mobile-data-card-field">
-                      <span class="mobile-data-card-label">Peran</span>
-                      <span class="mobile-data-card-value">${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</span>
+                  <div class="mobile-data-card-body">
+                    <div class="mobile-data-card-row">
+                      <span style="color:var(--color-muted);">Peran</span>
+                      <strong>${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</strong>
                     </div>
-                    <div class="mobile-data-card-field">
-                      <span class="mobile-data-card-label">Toko / Kota</span>
-                      <span class="mobile-data-card-value">${App.escapeHtml(u.store_name || u.city || '-')}</span>
+                    <div class="mobile-data-card-row">
+                      <span style="color:var(--color-muted);">Toko / Kota</span>
+                      <span>${App.escapeHtml(u.store_name || u.city || '-')}</span>
                     </div>
-                    <div class="mobile-data-card-field">
-                      <span class="mobile-data-card-label">Transaksi</span>
-                      <span class="mobile-data-card-value">${u.total_orders || 0}</span>
+                    <div class="mobile-data-card-row">
+                      <span style="color:var(--color-muted);">Transaksi</span>
+                      <strong>${u.total_orders || 0}</strong>
                     </div>
                   </div>
                   <div class="mobile-data-card-actions">
@@ -687,9 +718,15 @@ const Admin = {
     if (!pane || !this._data) return;
     const { orders, vendors } = this._data;
 
+    const toLocalYmd = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
     const kw = (this.orderFilterSearch || '').trim().toLowerCase();
     const filtered = orders.filter(o => {
-      const dateStr = (o.created_at || '').slice(0, 10);
+      const dateStr = toLocalYmd(o.created_at);
       if (this.orderFilterStart && dateStr < this.orderFilterStart) return false;
       if (this.orderFilterEnd && dateStr > this.orderFilterEnd) return false;
       if (this.orderFilterVendorId !== 'all' && String(o.vendor_id) !== String(this.orderFilterVendorId)) return false;
@@ -725,23 +762,23 @@ const Admin = {
         <div class="card-body" style="padding:14px;">
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; align-items:end;">
             <div>
-              <label class="form-label" style="font-size:11px;">Dari Tanggal</label>
-              <input type="date" class="form-control" style="font-size:12px;" value="${this.orderFilterStart}" onchange="Admin.orderFilterStart=this.value; Admin.renderOrdersTab();">
+              <label class="form-label" for="admin-order-start" style="font-size:11px;">Dari Tanggal</label>
+              <input type="date" id="admin-order-start" class="form-control" style="font-size:12px;" value="${this.orderFilterStart}" onchange="Admin.orderFilterStart=this.value; Admin.renderOrdersTab();">
             </div>
             <div>
-              <label class="form-label" style="font-size:11px;">Sampai Tanggal</label>
-              <input type="date" class="form-control" style="font-size:12px;" value="${this.orderFilterEnd}" onchange="Admin.orderFilterEnd=this.value; Admin.renderOrdersTab();">
+              <label class="form-label" for="admin-order-end" style="font-size:11px;">Sampai Tanggal</label>
+              <input type="date" id="admin-order-end" class="form-control" style="font-size:12px;" value="${this.orderFilterEnd}" onchange="Admin.orderFilterEnd=this.value; Admin.renderOrdersTab();">
             </div>
             <div>
-              <label class="form-label" style="font-size:11px;">Filter Toko</label>
-              <select class="form-control" style="font-size:12px;" onchange="Admin.orderFilterVendorId=this.value; Admin.renderOrdersTab();">
+              <label class="form-label" for="admin-order-vendor" style="font-size:11px;">Filter Toko</label>
+              <select id="admin-order-vendor" class="form-control" style="font-size:12px;" onchange="Admin.orderFilterVendorId=this.value; Admin.renderOrdersTab();">
                 <option value="all" ${this.orderFilterVendorId === 'all' ? 'selected' : ''}>Semua Toko</option>
                 ${vendors.map(v => `<option value="${v.id}" ${String(this.orderFilterVendorId) === String(v.id) ? 'selected' : ''}>${App.escapeHtml(v.store_name)}</option>`).join('')}
               </select>
             </div>
             <div>
-              <label class="form-label" style="font-size:11px;">Status Pesanan</label>
-              <select class="form-control" style="font-size:12px;" onchange="Admin.orderFilterStatus=this.value; Admin.renderOrdersTab();">
+              <label class="form-label" for="admin-order-status" style="font-size:11px;">Status Pesanan</label>
+              <select id="admin-order-status" class="form-control" style="font-size:12px;" onchange="Admin.orderFilterStatus=this.value; Admin.renderOrdersTab();">
                 <option value="all" ${this.orderFilterStatus === 'all' ? 'selected' : ''}>Semua Status</option>
                 <option value="menunggu_approval" ${this.orderFilterStatus === 'menunggu_approval' ? 'selected' : ''}>Perlu Approve Pembayaran (Escrow)</option>
                 <option value="menunggu_refund" ${this.orderFilterStatus === 'menunggu_refund' ? 'selected' : ''}>Menunggu Refund Admin</option>
@@ -756,7 +793,7 @@ const Admin = {
               </select>
             </div>
             <div>
-              <label class="form-label" style="font-size:11px;">Cari Order / Pembeli</label>
+              <label class="form-label" for="admin-order-search" style="font-size:11px;">Cari Order / Pembeli</label>
               <input type="text" id="admin-order-search" class="form-control" style="font-size:12px;" placeholder="#ORD / nama..." value="${App.escapeHtml(this.orderFilterSearch)}" oninput="Admin.orderFilterSearch=this.value; Admin.renderOrdersTab();">
             </div>
             <div>
@@ -851,30 +888,30 @@ const Admin = {
                     <div class="mobile-data-card-header">
                       <div>
                         <div class="mobile-data-card-title">#${App.escapeHtml(o.order_number)}</div>
-                        <div class="mobile-data-card-subtitle">${App.formatDateTime(o.created_at)}</div>
+                        <div class="mobile-data-card-meta">${App.formatDateTime(o.created_at)}</div>
                       </div>
                       <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
                     </div>
-                    <div class="mobile-data-card-grid">
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Pembeli</span>
-                        <span class="mobile-data-card-value">${App.escapeHtml(o.buyer_name || '-')}</span>
+                    <div class="mobile-data-card-body">
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Pembeli</span>
+                        <strong>${App.escapeHtml(o.buyer_name || '-')}</strong>
                       </div>
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Toko Penjual</span>
-                        <span class="mobile-data-card-value">${App.escapeHtml(o.store_name || '-')}</span>
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Toko Penjual</span>
+                        <span>${App.escapeHtml(o.store_name || '-')}</span>
                       </div>
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Total</span>
-                        <span class="mobile-data-card-value">${App.formatRupiah(o.total)}</span>
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Total</span>
+                        <strong>${App.formatRupiah(o.total)}</strong>
                       </div>
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Escrow</span>
-                        <span class="mobile-data-card-value"><span class="badge ${escBadge}" style="font-size:10px;">${escLabel}</span></span>
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Escrow</span>
+                        <span class="badge ${escBadge}" style="font-size:10px;">${escLabel}</span>
                       </div>
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Komisi / Hak Vendor</span>
-                        <span class="mobile-data-card-value">${App.formatRupiah(o.commission_amount || 0)} / ${App.formatRupiah(vendorNet)}</span>
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Komisi / Hak Vendor</span>
+                        <span>${App.formatRupiah(o.commission_amount || 0)} / ${App.formatRupiah(vendorNet)}</span>
                       </div>
                     </div>
                     <div class="mobile-data-card-actions">
@@ -916,6 +953,8 @@ const Admin = {
   async openOrderModal(orderId) {
     const body = document.getElementById('modal-admin-order-body');
     if (!body) return;
+    const modalTitle = document.querySelector('#modal-admin-order .modal-title');
+    if (modalTitle) modalTitle.textContent = 'Detail Transaksi Marketplace';
     body.innerHTML = '<div style="padding:24px; text-align:center;">Memuat detail transaksi...</div>';
     App.showModal('modal-admin-order');
     try {
@@ -924,7 +963,7 @@ const Admin = {
       const cachedEsc = (this._data && Array.isArray(this._data.escrowOrders))
         ? this._data.escrowOrders.find(x => Number(x.id) === Number(orderId))
         : null;
-      const o = cachedEsc ? { ...baseO, ...cachedEsc } : baseO;
+      const o = cachedEsc ? { ...cachedEsc, ...baseO } : baseO;
       const latestSub = (Array.isArray(o.payment_submissions) && o.payment_submissions[0]) || o.payment_proof || null;
       const needsApprove = o.payment_status === 'menunggu_verifikasi' || (latestSub && latestSub.status === 'menunggu_verifikasi');
       const needsRefund = o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur');
@@ -973,7 +1012,7 @@ const Admin = {
         <div style="margin-bottom:14px;">
           ${(o.items || []).map(it => `
             <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--color-border); font-size:13px;">
-              <span>${App.escapeHtml(it.product_name_snapshot)} (${it.quantity}x)</span>
+              <span>${App.escapeHtml(it.product_name_snapshot || it.product_name || 'Produk')} (${it.quantity}x)</span>
               <strong>${App.formatRupiah(it.line_total)}</strong>
             </div>
           `).join('')}
@@ -1109,7 +1148,7 @@ const Admin = {
                           ${w.admin_note ? `<div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.admin_note)}</div>` : ''}
                         </td>
                         <td style="text-align:right; white-space:nowrap;">
-                          ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA</a>` : ''}
+                          ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA</a>` : ''}
                           ${w.status === 'pending' ? `
                             <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
                             <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
@@ -1137,24 +1176,24 @@ const Admin = {
                     <div class="mobile-data-card-header">
                       <div>
                         <div class="mobile-data-card-title">${App.escapeHtml(w.store_name)}</div>
-                        <div class="mobile-data-card-subtitle">${App.formatDateTime(w.requested_at)} • ${App.escapeHtml(w.owner_name || '-')}</div>
+                        <div class="mobile-data-card-meta">${App.formatDateTime(w.requested_at)} &bull; ${App.escapeHtml(w.owner_name || '-')}</div>
                       </div>
                       <span class="badge ${badge}">${label}</span>
                     </div>
-                    <div class="mobile-data-card-grid">
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Nominal</span>
-                        <span class="mobile-data-card-value">${App.formatRupiah(w.amount)}</span>
+                    <div class="mobile-data-card-body">
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Nominal</span>
+                        <strong>${App.formatRupiah(w.amount)}</strong>
                       </div>
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Tujuan (${App.escapeHtml(mLabel)})</span>
-                        <span class="mobile-data-card-value">${w.payout_method_type === 'qris' ? `QRIS a/n ${App.escapeHtml(w.account_holder)}` : `${App.escapeHtml(w.bank_name)} • ${App.escapeHtml(w.account_number)}`}</span>
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Tujuan (${App.escapeHtml(mLabel)})</span>
+                        <span>${w.payout_method_type === 'qris' ? `QRIS a/n ${App.escapeHtml(w.account_holder)}` : `${App.escapeHtml(w.bank_name)} &bull; ${App.escapeHtml(w.account_number)}`}</span>
                       </div>
                     </div>
                     <div class="mobile-data-card-actions">
                       ${safeQrisHref ? `<a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">QRIS</a>` : ''}
                       ${safeProofHref ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Bukti</a>` : ''}
-                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA</a>` : ''}
+                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA</a>` : ''}
                       ${w.status === 'pending' ? `
                         <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
                         <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
@@ -1168,16 +1207,6 @@ const Admin = {
         </div>
       </div>
     `;
-
-    if (restoreSearch) {
-      const inp = document.getElementById('admin-order-search');
-      if (inp) {
-        inp.focus();
-        if (selStart !== null && selEnd !== null && typeof inp.setSelectionRange === 'function') {
-          inp.setSelectionRange(selStart, selEnd);
-        }
-      }
-    }
   },
 
   async saveEscrowSettings(e) {
@@ -1295,6 +1324,8 @@ const Admin = {
       : null;
     const body = document.getElementById('modal-admin-order-body');
     if (!w || !body) return;
+    const modalTitle = document.querySelector('#modal-admin-order .modal-title');
+    if (modalTitle) modalTitle.textContent = 'Proses Transfer Withdraw Vendor';
 
     let waDigits = String(w.vendor_whatsapp || '').replace(/[^0-9]/g, '');
     if (waDigits.startsWith('0')) waDigits = '62' + waDigits.slice(1);
@@ -1331,7 +1362,7 @@ const Admin = {
         `}
         ${waUrl ? `
           <div style="margin-top:10px;">
-            <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA Vendor (Kirim Bukti via WA) &rarr;</a>
+            <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA Vendor (Kirim Bukti via WA) &rarr;</a>
           </div>
         ` : ''}
       </div>
@@ -1742,18 +1773,18 @@ const Admin = {
                     <div class="mobile-data-card-header">
                       <div>
                         <div class="mobile-data-card-title">${App.escapeHtml(b.title)}</div>
-                        <div class="mobile-data-card-subtitle">${App.escapeHtml(b.subtitle)}</div>
+                        <div class="mobile-data-card-meta">${App.escapeHtml(b.subtitle)}</div>
                       </div>
                       <span class="badge ${b.is_active ? 'badge-success' : 'badge-muted'}">${b.is_active ? 'Tayang' : 'Nonaktif'}</span>
                     </div>
-                    <div class="mobile-data-card-grid">
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Penempatan</span>
-                        <span class="mobile-data-card-value">${b.placement === 'deals' ? 'Halaman Deals' : 'Beranda (Home)'}</span>
+                    <div class="mobile-data-card-body">
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Penempatan</span>
+                        <span>${b.placement === 'deals' ? 'Halaman Deals' : 'Beranda (Home)'}</span>
                       </div>
-                      <div class="mobile-data-card-field">
-                        <span class="mobile-data-card-label">Target Aksi</span>
-                        <span class="mobile-data-card-value"><code>${App.escapeHtml(b.target_action || 'category:Pakaian')}</code></span>
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Target Aksi</span>
+                        <code>${App.escapeHtml(b.target_action || 'category:Pakaian')}</code>
                       </div>
                     </div>
                     <div class="mobile-data-card-actions">

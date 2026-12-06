@@ -77,7 +77,10 @@ if (fs.existsSync(bucketsCfgPath)) {
           method: 'POST',
           headers: { ...authHeaders, 'Content-Type': 'application/json' },
           body: JSON.stringify(bucketPayload)
-        }).catch(() => null);
+        }).catch((err) => {
+          console.warn(`Peringatan: gagal membuat bucket ${b.id}:`, err.message);
+          return null;
+        });
         if (createRes && createRes.status === 409) {
           await fetchWithRetry(`${sbUrl}/storage/v1/bucket/${encodeURIComponent(b.id)}`, {
             method: 'PUT',
@@ -87,7 +90,9 @@ if (fs.existsSync(bucketsCfgPath)) {
               file_size_limit: bucketPayload.file_size_limit,
               allowed_mime_types: bucketPayload.allowed_mime_types
             })
-          }).catch(() => {});
+          }).catch((err) => {
+            console.warn(`Peringatan: gagal memperbarui konfigurasi bucket ${b.id}:`, err.message);
+          });
         }
       }
     }
@@ -101,9 +106,20 @@ let failed = 0;
 
 for (const [bucket, files] of Object.entries(manifest.buckets || {})) {
   if (!Array.isArray(files)) continue;
+  const bucketRoot = path.resolve(storageDir, bucket);
   for (const entry of files) {
-    const relPath = entry.path;
-    const localFile = path.join(storageDir, bucket, relPath);
+    const relPath = typeof entry.path === 'string' ? entry.path : '';
+    if (!relPath || relPath.startsWith('/') || relPath.includes('..') || relPath.includes('\\')) {
+      console.error(`UNSAFE PATH SKIPPED [${bucket}]: ${relPath}`);
+      failed++;
+      continue;
+    }
+    const localFile = path.resolve(bucketRoot, relPath);
+    if (!localFile.startsWith(bucketRoot + path.sep)) {
+      console.error(`PATH TRAVERSAL BLOCKED [${bucket}]: ${relPath}`);
+      failed++;
+      continue;
+    }
     if (!fs.existsSync(localFile)) {
       console.error(`MISSING: ${localFile}`);
       failed++;

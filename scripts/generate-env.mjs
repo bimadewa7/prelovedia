@@ -76,7 +76,7 @@ for (const file of publicHtmlFiles) {
   if (fs.existsSync(srcFile)) {
     let html = fs.readFileSync(srcFile, 'utf8');
     html = html.replace(
-      /(["'])(assets\/(?:css|js)\/[^"']+?\.(?:css|js))(?:\?v=[^"']*)?\1/g,
+      /(["'])(\/?assets\/(?:css|js)\/[^"']+?\.(?:css|js))(?:\?v=[^"']*)?\1/g,
       `$1$2?v=${buildVersion}$1`
     );
     fs.writeFileSync(path.join(distDir, file), html, 'utf8');
@@ -86,14 +86,15 @@ for (const file of publicHtmlFiles) {
 const assetsSrc = path.join(rootDir, 'assets');
 if (fs.existsSync(assetsSrc)) {
   fs.cpSync(assetsSrc, path.join(distDir, 'assets'), {
-    recursive: true,
-    filter: (src) => path.basename(src) !== 'db.js'
+    recursive: true
   });
 }
 
-const robotsSrc = path.join(rootDir, 'robots.txt');
-if (fs.existsSync(robotsSrc)) {
-  fs.copyFileSync(robotsSrc, path.join(distDir, 'robots.txt'));
+for (const rootStatic of ['robots.txt', 'sitemap.xml']) {
+  const srcStatic = path.join(rootDir, rootStatic);
+  if (fs.existsSync(srcStatic)) {
+    fs.copyFileSync(srcStatic, path.join(distDir, rootStatic));
+  }
 }
 
 console.log(`[generate-env] Berhasil menyiapkan output produksi di ${distDir}.`);

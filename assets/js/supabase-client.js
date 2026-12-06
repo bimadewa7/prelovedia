@@ -215,7 +215,7 @@
       return fileOrDataUrl;
     }
 
-    if (PRIVATE_MEDIA_BUCKETS.has(bucket)) {
+    try {
       const dataUrl = typeof fileOrDataUrl === 'string'
         ? fileOrDataUrl
         : await blobToDataUrl(fileOrDataUrl);
@@ -225,39 +225,10 @@
         dataUrl,
         prefix
       });
-      return res.authenticatedUrl || res.signedUrl;
-    }
-
-    const client = getClient();
-    if (!client) {
-      throw new Error('Layanan penyimpanan media belum terhubung.');
-    }
-
-    try {
-      let blob = fileOrDataUrl;
-      if (typeof fileOrDataUrl === 'string' && fileOrDataUrl.startsWith('data:')) {
-        blob = dataUrlToBlob(fileOrDataUrl);
+      if (PRIVATE_MEDIA_BUCKETS.has(bucket)) {
+        return res.authenticatedUrl || res.signedUrl;
       }
-      const ext = extFromMime(blob.type);
-      const rand = Math.random().toString(36).slice(2, 8);
-      const filePath = `${prefix}/${Date.now()}_${rand}.${ext}`;
-
-      const { error: uploadError } = await client.storage
-        .from(bucket)
-        .upload(filePath, blob, {
-          contentType: blob.type || 'image/png',
-          upsert: false
-        });
-
-      if (uploadError) {
-        throw new Error(uploadError.message || 'Gagal mengunggah gambar.');
-      }
-
-      const { data: pub } = client.storage.from(bucket).getPublicUrl(filePath);
-      if (!pub || !pub.publicUrl) {
-        throw new Error('URL publik gambar tidak tersedia.');
-      }
-      return pub.publicUrl;
+      return res.publicUrl || res.signedUrl || res.authenticatedUrl;
     } catch (e) {
       console.warn('[SupabaseBridge] Upload Storage gagal:', e);
       throw new Error((e && e.message) ? `Gagal mengunggah gambar: ${e.message}` : 'Gagal mengunggah gambar ke server penyimpanan. Silakan coba lagi.');

@@ -6,6 +6,8 @@
 
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
 -- -----------------------------------------------------------------------------
 -- 1. Custom Enum Types
@@ -651,7 +653,7 @@ DROP POLICY IF EXISTS "Public read active banners" ON public.banners; CREATE POL
 DROP POLICY IF EXISTS "Public read marketplace config" ON public.marketplace_config; CREATE POLICY "Public read marketplace config" ON public.marketplace_config FOR SELECT TO anon, authenticated USING (false);
 DROP POLICY IF EXISTS "Public read product images" ON public.product_images; CREATE POLICY "Public read product images" ON public.product_images FOR SELECT TO anon, authenticated USING (true);
 DROP POLICY IF EXISTS "Public read approved reviews" ON public.reviews; CREATE POLICY "Public read approved reviews" ON public.reviews FOR SELECT TO anon, authenticated USING ((moderation_status = 'disetujui'::review_mod_status));
-DROP POLICY IF EXISTS "Client upload media buckets" ON storage.objects; CREATE POLICY "Client upload media buckets" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK ((bucket_id = ANY (ARRAY['product-images'::text, 'cms-banners'::text])));
+DROP POLICY IF EXISTS "Client upload media buckets" ON storage.objects;
 DROP POLICY IF EXISTS "Public read media buckets" ON storage.objects; CREATE POLICY "Public read media buckets" ON storage.objects FOR SELECT TO anon, authenticated USING ((bucket_id = ANY (ARRAY['product-images'::text, 'cms-banners'::text])));
 
 -- -----------------------------------------------------------------------------
@@ -699,3 +701,4 @@ DROP POLICY IF EXISTS "Public read media buckets" ON storage.objects; CREATE POL
 -- 20261205190000 : p0_security_and_accounting_hardening
 -- 20261205230000 : p1_email_outbox_and_backup_export
 -- 20261206000030 : p3_business_rules_and_security_hardening
+-- 20261206000031 : p4_security_business_and_dr_hardening

@@ -47,37 +47,49 @@
 prelovedia/
 ├── .github/
 │   └── workflows/
-│       └── supabase-backup.yml          # Jadwal harian backup pg_dump PostgreSQL (.sql.gz)
+│       ├── supabase-backup.yml          # Jadwal harian backup terenkripsi AES-256 GPG (DB + Storage)
+│       └── supabase-maintenance.yml     # Cron pembersihan order kedaluwarsa, outbox email & sesi
 ├── assets/
 │   ├── css/
-│   │   ├── base.css                     # Reset CSS, tipografi, light color-scheme lock
+│   │   ├── base.css                     # Reset CSS, tipografi, dukungan light/dark mode
 │   │   ├── components.css               # Komponen UI (modal, badge, tombol, form, tabel)
 │   │   ├── erp.css                      # Layout sidebar/bottom-nav CMS & Mini ERP
 │   │   ├── marketplace.css              # Tampilan katalog, hero, detail produk & checkout
 │   │   └── variables.css                # Design tokens (palette, spacing, radius)
-│   ├── images/                          # Ilustrasi maskot, SVG produk & QRIS bawaan
+│   ├── images/                          # Ilustrasi maskot, SVG produk & OG image
 │   └── js/
-│       ├── accounting.js                # UI Mini ERP, filter periode, COA, Jurnal, Ledger & Laporan
-│       ├── admin.js                     # Dashboard Admin, moderasi akun, banner & backup JSON
-│       ├── app.js                       # Core app router, session state & modal helpers
+│       ├── accounting.js                # UI Mini ERP UMKM, filter periode, COA, Jurnal & Laporan
+│       ├── admin.js                     # Dashboard Admin, moderasi akun, escrow, banner & backup
+│       ├── admin-accounting.js          # Mini ERP Akuntansi Platform Admin
+│       ├── app.js                       # Core app router, session state, tema & modal helpers
 │       ├── catalog.js                   # Katalog publik, pencarian, detail & favorit
 │       ├── cropper.js                   # HTML5 Canvas Image Cropper (1:1)
-│       ├── db.js                        # Normalisasi data & utilitas client-side
-│       ├── order.js                     # Checkout single-vendor, status pesanan & retur
-│       ├── supabase-api.js              # Router API frontend -> Supabase RPC & Storage
-│       ├── supabase-client.js           # Inisialisasi client Supabase & upload media
-│       └── vendor.js                    # UI Vendor CMS (produk, pesanan, persediaan, toko)
+│       ├── order.js                     # Checkout single-vendor, escrow, status pesanan & retur
+│       ├── supabase-api.js              # Router API frontend -> Supabase RPC & Edge Function
+│       ├── supabase-client.js           # Inisialisasi client Supabase & upload media terautentikasi
+│       ├── vendor.js                    # UI Vendor CMS (produk, pesanan, persediaan, toko)
+│       └── wallet.js                    # Dompet Escrow & pengajuan withdraw vendor
 ├── scripts/
-│   └── generate-env.mjs                 # Generator runtime assets/js/env.js saat build Vercel
+│   ├── buka-backup.bat                  # Utilitas Windows 1-klik cek SHA-256, dekripsi GPG & ekstrak
+│   ├── generate-env.mjs                 # Generator env.js & build folder dist/ saat deploy Vercel
+│   └── restore-storage.mjs              # Utilitas CLI restore seluruh objek Storage dari manifest
 ├── supabase/
-│   └── migrations/                      # Skema PostgreSQL, RLS, RPC & seed data (001 - 012)
+│   ├── functions/
+│   │   └── private-media/               # Edge Function upload tervalidasi magic-bytes & signed URL
+│   ├── migrations/                      # Skema PostgreSQL, RLS, RPC & seed data (001 - 031)
+│   └── schema_baseline_snapshot.sql     # Snapshot DDL baseline skema public
+├── admin.html                           # Halaman mandiri CMS Admin Platform
+├── admin-erp.html                       # Halaman mandiri Mini ERP Akuntansi Platform
 ├── erp.html                             # Halaman mandiri Mini ERP Akuntansi UMKM
-├── index.html                           # Marketplace Publik & Dashboard Admin
+├── index.html                           # Marketplace Publik
 ├── legal.html                           # Ketentuan Layanan & Kebijakan Privasi
 ├── login.html                           # Halaman Masuk Terpadu
 ├── register.html                        # Halaman Pendaftaran Pembeli & Penjual (@gmail.com)
 ├── vendor.html                          # Halaman mandiri Vendor CMS
-├── vercel.json                          # Konfigurasi build & output statis Vercel
+├── 404.html                             # Halaman error 404
+├── robots.txt                           # Kebijakan peramban mesin pencari
+├── sitemap.xml                          # Peta situs publik Prelovedia
+├── vercel.json                          # Konfigurasi build, cache & header keamanan (CSP)
 ├── .env.example                         # Contoh variabel lingkungan yang dibutuhkan
 └── .gitignore
 ```
@@ -103,8 +115,8 @@ node scripts/generate-env.mjs
 
 > **Catatan:** File `.env` dan `assets/js/env.js` diabaikan oleh `.gitignore`. Saat deploy ke **Vercel**, tambahkan ketiga environment variable di atas pada **Project Settings > Environment Variables** sehingga `vercel.json` otomatis menjalankan `node scripts/generate-env.mjs` ketika build.
 
-### 2. Migrasi Database (Supabase PostgreSQL)
-Jalankan seluruh berkas SQL di folder `supabase/migrations/` secara berurutan mulai dari `20261203000001_init_schema_and_rls.sql` hingga `20261203000012_native_pgnet_email_otp.sql` melalui Supabase CLI atau SQL Editor.
+### 2. Migrasi Database & Edge Function (Supabase)
+Jalankan seluruh berkas SQL di folder `supabase/migrations/` secara berurutan mulai dari `20261203000001_init_schema_and_rls.sql` hingga `20261206000031_p4_security_business_and_dr_hardening.sql` melalui Supabase CLI atau SQL Editor, lalu deploy Edge Function `supabase/functions/private-media/index.ts` (`verify_jwt: false`).
 
 ### 3. Backup Terenkripsi Tingkat Server (GitHub Actions - Aman untuk Repo Publik)
 Workflow [`.github/workflows/supabase-backup.yml`](.github/workflows/supabase-backup.yml) membungkus `pg_dump` database beserta seluruh objek gambar dari 4 bucket Supabase Storage, lalu mengenkripsinya dengan **AES-256 GPG** setiap hari pukul 02.00 WIB (`19:00 UTC`) atau manual melalui tab **Actions**.

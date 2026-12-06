@@ -156,7 +156,8 @@
         const rawProof = payload.proof_path || payload.proof || '';
         if (typeof rawProof === 'string' && rawProof.startsWith('data:')) {
           const uploadedProof = await bridge.uploadMedia('payment-proofs', rawProof, 'proofs');
-          payload.proof_path = uploadedProof || rawProof;
+          if (!uploadedProof) throw new Error('Gagal mengunggah bukti pembayaran.');
+          payload.proof_path = uploadedProof;
         } else if (typeof rawProof === 'string' && rawProof) {
           payload.proof_path = bridge.normalizePrivateMediaUrl(rawProof);
         } else {
@@ -237,7 +238,8 @@
       if (action === 'vendor_save_payout_account' && typeof payload.qris_image_url === 'string') {
         if (payload.qris_image_url.startsWith('data:')) {
           const uploadedQris = await bridge.uploadMedia('vendor-qris', payload.qris_image_url, 'payout-qris');
-          payload.qris_image_url = uploadedQris || payload.qris_image_url;
+          if (!uploadedQris) throw new Error('Gagal mengunggah gambar QRIS toko.');
+          payload.qris_image_url = uploadedQris;
         } else if (payload.qris_image_url) {
           payload.qris_image_url = bridge.normalizePrivateMediaUrl(payload.qris_image_url);
         }
@@ -245,7 +247,8 @@
       if (action === 'admin_process_withdraw' && typeof payload.transfer_proof_url === 'string') {
         if (payload.transfer_proof_url.startsWith('data:')) {
           const uploadedWdProof = await bridge.uploadMedia('payment-proofs', payload.transfer_proof_url, 'withdraw-proof');
-          payload.transfer_proof_url = uploadedWdProof || payload.transfer_proof_url;
+          if (!uploadedWdProof) throw new Error('Gagal mengunggah bukti transfer withdraw.');
+          payload.transfer_proof_url = uploadedWdProof;
         } else if (payload.transfer_proof_url) {
           payload.transfer_proof_url = bridge.normalizePrivateMediaUrl(payload.transfer_proof_url);
         }

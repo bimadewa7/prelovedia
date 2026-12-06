@@ -4523,30 +4523,30 @@
    Prominent Product Condition Tags (P-09)
    ============================================================ */
 .product-condition-tag.tag-excellent {
-  background: #ECFDF5 !important;
-  color: #047857 !important;
-  border: 1px solid #A7F3D0 !important;
+  background: var(--color-success-bg, #ECFDF5) !important;
+  color: var(--color-success, #047857) !important;
+  border: 1px solid var(--color-success-line, #A7F3D0) !important;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
 }
 
 .product-condition-tag.tag-vintage {
-  background: #FFFBEB !important;
-  color: #B45309 !important;
-  border: 1px solid #FDE68A !important;
+  background: var(--color-warning-bg, #FFFBEB) !important;
+  color: var(--color-warning, #B45309) !important;
+  border: 1px solid var(--color-warning-line, #FDE68A) !important;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
 }
 
 .product-condition-tag.tag-good {
-  background: #EFF6FF !important;
-  color: #1D4ED8 !important;
-  border: 1px solid #BFDBFE !important;
+  background: var(--color-info-bg, #EFF6FF) !important;
+  color: var(--color-info, #1D4ED8) !important;
+  border: 1px solid var(--color-primary-line, #BFDBFE) !important;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
 }
 
 .product-condition-tag.tag-fair {
-  background: #F1F5F9 !important;
-  color: #334155 !important;
-  border: 1px solid #CBD5E1 !important;
+  background: var(--color-muted-surface, #F1F5F9) !important;
+  color: var(--color-muted, #334155) !important;
+  border: 1px solid var(--color-border-strong, #CBD5E1) !important;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
 }
 
@@ -4723,14 +4723,14 @@
 
 @media (max-width: 767px) {
   .btn-favorite-card {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .btn-cart-compact {
-    min-height: 38px;
+    min-height: 44px;
     font-size: 12.5px;
   }
 
@@ -5266,4 +5266,28 @@
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-clean-footer {
   background: #060A14;
   border-top: 1px solid var(--fm-border);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .detail-sticky-actions {
+  background: rgba(17, 24, 39, 0.96);
+  border-top-color: var(--fm-border);
+  box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.4);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .checkout-mobile-jump-bar {
+  background: var(--fm-surface);
+  border-color: var(--fm-border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .btn-cart-compact {
+  background-color: var(--fm-primary-soft);
+  border-color: var(--fm-primary-line);
+  color: var(--fm-ink);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .btn-cart-compact:hover {
+  background-color: var(--fm-primary);
+  border-color: var(--fm-primary);
+  color: #FFFFFF;
 }

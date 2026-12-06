@@ -248,55 +248,91 @@ const EscrowWallet = {
               Belum ada pengajuan withdraw.
             </div>
           ` : `
-            <div class="table-responsive" style="border:1px solid var(--color-border); border-radius:10px; overflow:auto;">
-              <table class="table" style="margin:0;">
-                <thead>
-                  <tr>
-                    <th>Tanggal</th>
-                    <th>Tujuan Transfer</th>
-                    <th class="number-cell">Nominal</th>
-                    <th>Status &amp; Bukti Admin</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${withdrawals.map(wd => {
-                    const badge = wd.status === 'paid' ? 'badge-success' : (wd.status === 'rejected' ? 'badge-danger' : 'badge-warning');
-                    const statusLabel = wd.status === 'paid' ? 'Sudah Ditransfer' : (wd.status === 'rejected' ? 'Ditolak' : 'Menunggu Transfer Admin');
-                    const mLabel = (wd.payout_method_type || 'bank').toUpperCase();
-                    return `
-                      <tr>
-                        <td style="font-size:12px;">${App.formatDateTime(wd.requested_at)}</td>
-                        <td style="font-size:12px;">
-                          <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
-                          ${wd.payout_method_type === 'qris' ? `
-                            <strong>QRIS a/n ${App.escapeHtml(wd.account_holder)}</strong>
+            <div class="desktop-table-view">
+              <div class="table-responsive" style="border:1px solid var(--color-border); border-radius:10px; overflow:auto;">
+                <table class="table" style="margin:0;">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Tujuan Transfer</th>
+                      <th class="number-cell">Nominal</th>
+                      <th>Status &amp; Bukti Admin</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${withdrawals.map(wd => {
+                      const badge = wd.status === 'paid' ? 'badge-success' : (wd.status === 'rejected' ? 'badge-danger' : 'badge-warning');
+                      const statusLabel = wd.status === 'paid' ? 'Sudah Ditransfer' : (wd.status === 'rejected' ? 'Ditolak' : 'Menunggu Transfer Admin');
+                      const mLabel = (wd.payout_method_type || 'bank').toUpperCase();
+                      return `
+                        <tr>
+                          <td style="font-size:12px;">${App.formatDateTime(wd.requested_at)}</td>
+                          <td style="font-size:12px;">
+                            <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
+                            ${wd.payout_method_type === 'qris' ? `
+                              <strong>QRIS a/n ${App.escapeHtml(wd.account_holder)}</strong>
+                              ${(() => {
+                                const safeQrisHref = App.sanitizeUrl(wd.qris_image_url);
+                                return safeQrisHref ? `<div><a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;">Lihat QRIS</a></div>` : '';
+                              })()}
+                            ` : `
+                              <strong>${App.escapeHtml(wd.bank_name)}</strong><br>
+                              <span style="color:var(--color-muted);">${App.escapeHtml(wd.account_number)} a/n ${App.escapeHtml(wd.account_holder)}</span>
+                            `}
+                          </td>
+                          <td class="number-cell" style="font-weight:700;">${App.formatRupiah(wd.amount)}</td>
+                          <td>
+                            <span class="badge ${badge}">${statusLabel}</span>
+                            ${wd.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:3px;">Ref: ${App.escapeHtml(wd.transfer_ref)}</div>` : ''}
                             ${(() => {
-                              const safeQrisHref = App.sanitizeUrl(wd.qris_image_url);
-                              return safeQrisHref ? `<div><a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;">Lihat QRIS</a></div>` : '';
+                              const safeProofHref = App.sanitizeUrl(wd.transfer_proof_url);
+                              return safeProofHref ? `
+                              <div style="margin-top:4px;">
+                                <a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer Admin &rarr;</a>
+                              </div>` : '';
                             })()}
-                          ` : `
-                            <strong>${App.escapeHtml(wd.bank_name)}</strong><br>
-                            <span style="color:var(--color-muted);">${App.escapeHtml(wd.account_number)} a/n ${App.escapeHtml(wd.account_holder)}</span>
-                          `}
-                        </td>
-                        <td class="number-cell" style="font-weight:700;">${App.formatRupiah(wd.amount)}</td>
-                        <td>
-                          <span class="badge ${badge}">${statusLabel}</span>
-                          ${wd.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:3px;">Ref: ${App.escapeHtml(wd.transfer_ref)}</div>` : ''}
-                          ${(() => {
-                            const safeProofHref = App.sanitizeUrl(wd.transfer_proof_url);
-                            return safeProofHref ? `
-                            <div style="margin-top:4px;">
-                              <a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer Admin &rarr;</a>
-                            </div>` : '';
-                          })()}
-                          ${wd.admin_note ? `<div style="font-size:11px; color:var(--color-muted); margin-top:2px;">${App.escapeHtml(wd.admin_note)}</div>` : ''}
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
+                            ${wd.admin_note ? `<div style="font-size:11px; color:var(--color-muted); margin-top:2px;">${App.escapeHtml(wd.admin_note)}</div>` : ''}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="mobile-cards-view" style="display:flex; flex-direction:column; gap:10px;">
+              ${withdrawals.map(wd => {
+                const badge = wd.status === 'paid' ? 'badge-success' : (wd.status === 'rejected' ? 'badge-danger' : 'badge-warning');
+                const statusLabel = wd.status === 'paid' ? 'Sudah Ditransfer' : (wd.status === 'rejected' ? 'Ditolak' : 'Menunggu Transfer Admin');
+                const mLabel = (wd.payout_method_type || 'bank').toUpperCase();
+                const safeQrisHref = App.sanitizeUrl(wd.qris_image_url);
+                const safeProofHref = App.sanitizeUrl(wd.transfer_proof_url);
+                return `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div>
+                        <div class="mobile-data-card-title">${App.formatRupiah(wd.amount)}</div>
+                        <div class="mobile-data-card-meta">${App.formatDateTime(wd.requested_at)} &bull; ${App.escapeHtml(mLabel)}</div>
+                      </div>
+                      <span class="badge ${badge}">${statusLabel}</span>
+                    </div>
+                    <div class="mobile-data-card-body">
+                      <div class="mobile-data-card-row">
+                        <span style="color:var(--color-muted);">Tujuan</span>
+                        <span>${wd.payout_method_type === 'qris' ? `QRIS a/n ${App.escapeHtml(wd.account_holder)}` : `${App.escapeHtml(wd.bank_name)} &bull; ${App.escapeHtml(wd.account_number)}`}</span>
+                      </div>
+                      ${wd.transfer_ref ? `<div class="mobile-data-card-row"><span style="color:var(--color-muted);">Referensi</span><strong style="color:var(--color-success);">${App.escapeHtml(wd.transfer_ref)}</strong></div>` : ''}
+                      ${wd.admin_note ? `<div class="mobile-data-card-row"><span style="color:var(--color-muted);">Catatan</span><span>${App.escapeHtml(wd.admin_note)}</span></div>` : ''}
+                    </div>
+                    ${(safeQrisHref || safeProofHref) ? `
+                      <div class="mobile-data-card-actions">
+                        ${safeQrisHref ? `<a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat QRIS</a>` : ''}
+                        ${safeProofHref ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Bukti Transfer</a>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
             </div>
           `}
         </div>

@@ -4,16 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>404 Halaman Tidak Ditemukan - Prelovedia</title>
+  <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Halaman yang Anda cari tidak ditemukan di Prelovedia.">
-  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
-  <link rel="stylesheet" href="assets/css/variables.css">
-  <link rel="stylesheet" href="assets/css/base.css">
-  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
+  <link rel="stylesheet" href="/assets/css/variables.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
   <script>
     (function () {
       try {
-        if (localStorage.getItem('prelovedia_theme') === 'dark') {
-          document.documentElement.setAttribute('data-theme', 'dark');
+        var theme = localStorage.getItem('prelovedia_theme') || localStorage.getItem('shopme_theme');
+        if (theme === 'dark' || theme === 'light') {
+          document.documentElement.setAttribute('data-theme', theme);
         }
       } catch (e) {}
     })();
@@ -75,8 +77,8 @@
     <h1>Halaman Tidak Ditemukan</h1>
     <p>Tautan yang Anda buka mungkin sudah dipindahkan atau tidak tersedia lagi di Prelovedia.</p>
     <div class="notfound-actions">
-      <a href="index.html#catalog" class="btn btn-primary">Kembali ke Beranda</a>
-      <a href="login.html" class="btn btn-secondary">Masuk Akun</a>
+      <a href="/index.html#catalog" class="btn btn-primary">Kembali ke Beranda</a>
+      <a href="/login.html" class="btn btn-secondary">Masuk Akun</a>
     </div>
   </main>
 </body>

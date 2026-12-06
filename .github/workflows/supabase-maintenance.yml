@@ -40,6 +40,7 @@ jobs:
           set -euo pipefail
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT public.expire_unpaid_orders() AS expired_orders;"
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT public.reconcile_email_outbox(3) AS outbox_reconcile;"
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM public.user_sessions WHERE expires_at < now() - interval '7 days'; DELETE FROM public.password_resets WHERE expires_at < now() - interval '7 days';"
 
       - name: Notify on maintenance failure
         if: failure()

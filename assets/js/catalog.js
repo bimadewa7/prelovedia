@@ -1584,7 +1584,7 @@ const Catalog = {
                 Mode Peninjauan Admin: Akun Admin Platform tidak dapat melakukan pemesanan atau menyimpan favorit.
               </div>
             ` : (App.currentUser && App.currentUser.role === 'vendor' && App.currentUser.vendor_id && Number(App.currentUser.vendor_id) === Number(p.vendor_id)) ? `
-              <div style="margin-bottom:20px; padding:12px 14px; border-radius:12px; background:#FEF3C7; border:1px solid #FDE68A; font-size:13px; color:#92400E; font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div style="margin-bottom:20px; padding:12px 14px; border-radius:12px; background:var(--color-warning-bg, #FEF3C7); border:1px solid var(--color-warning-line, #FDE68A); font-size:13px; color:var(--color-warning-ink, #92400E); font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
                 <span>Produk Toko Anda: Anda tidak dapat membeli barang dari toko Anda sendiri.</span>
                 <a href="vendor.html" class="btn btn-secondary btn-sm">Kelola di CMS Penjual &rarr;</a>
               </div>
@@ -1848,7 +1848,7 @@ const Catalog = {
     App.addToCart(p, qty, options);
   },
 
-  buyNow() {
+  async buyNow() {
     if (!App.currentUser) {
       App.toast('Silakan masuk (login) terlebih dahulu untuk melanjutkan pembelian.', 'warning');
       window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html#checkout');
@@ -1900,7 +1900,7 @@ const Catalog = {
       select_only_this: true
     };
 
-    const added = App.addToCart(p, qty, options);
+    const added = await App.addToCart(p, qty, options);
     if (added) {
       App.closeModal('modal-product-detail');
       App.navigate('checkout');
@@ -2430,7 +2430,7 @@ const Catalog = {
             <h2 class="section-headline" style="margin:0; font-size:22px;">Promo Kurasi Eksklusif</h2>
             <span style="font-size:13px; color:var(--color-muted, #4B5563);">${discounted.length} barang pilihan sedang turun harga${maxSaving > 0 ? ` &bull; Hemat hingga ${App.formatRupiah(maxSaving)}` : ''}</span>
           </div>
-          <span style="background:#FFE4E6; color:#BE123C; font-size:12px; font-weight:700; padding:6px 14px; border-radius:999px;">Stok Terbatas (1-3 Unit)</span>
+          <span style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-size:12px; font-weight:700; padding:6px 14px; border-radius:999px;">Stok Terbatas (1-3 Unit)</span>
         </div>
 
         <div class="product-grid">

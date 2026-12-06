@@ -73,12 +73,17 @@
   /* Status & Editorial Nuance Colors (Balanced Warmth + WCAG AA >= 4.5:1) */
   --color-success: #047857;
   --color-success-bg: #ECFDF5;
+  --color-success-line: #A7F3D0;
   --color-warning: #B45309;
   --color-warning-bg: #FFFBEB;
+  --color-warning-line: #FDE68A;
+  --color-warning-ink: #92400E;
   --color-danger: #BE123C;
   --color-danger-bg: #FFF1F2;
+  --color-danger-line: #FECDD3;
   --color-info: #1D4ED8;
   --color-info-bg: #EFF6FF;
+  --color-primary-bg: var(--fm-primary-soft);
   --color-warm-sand: #FEF3C7;
   --color-warm-earth: #92400E;
   --color-slate-surface: #F8FAFC;
@@ -196,12 +201,17 @@ html[data-darkreader-scheme="dark"] {
 
   --color-success: #34D399;
   --color-success-bg: rgba(16, 185, 129, 0.16);
+  --color-success-line: rgba(52, 211, 153, 0.35);
   --color-warning: #FBBF24;
   --color-warning-bg: rgba(245, 158, 11, 0.16);
+  --color-warning-line: rgba(251, 191, 36, 0.35);
+  --color-warning-ink: #FDE68A;
   --color-danger: #FB7185;
   --color-danger-bg: rgba(244, 63, 94, 0.16);
+  --color-danger-line: rgba(251, 113, 133, 0.35);
   --color-info: #60A5FA;
   --color-info-bg: rgba(59, 130, 246, 0.16);
+  --color-primary-bg: rgba(59, 130, 246, 0.14);
   --color-warm-sand: rgba(245, 158, 11, 0.16);
   --color-warm-earth: #FCD34D;
   --color-slate-surface: #0F172A;

@@ -850,7 +850,7 @@ const Vendor = {
       <div style="position:relative; width:80px; height:80px; border-radius:6px; overflow:hidden; border:${img.is_primary ? '2px solid var(--color-forest)' : '1px solid var(--color-border)'};">
         <img src="${App.escapeHtml(img.path)}" style="width:100%; height:100%; object-fit:cover;">
         ${img.is_primary ? `<span style="position:absolute; bottom:2px; left:2px; background:var(--color-forest); color:#fff; font-size:9px; padding:1px 4px; border-radius:2px;">Utama</span>` : ''}
-        <button type="button" onclick="Vendor.removeFormImage(${idx})" style="position:absolute; top:2px; right:2px; background:rgba(0,0,0,0.65); color:#fff; border:none; border-radius:50%; width:20px; height:20px; font-size:12px; line-height:1; cursor:pointer;" aria-label="Hapus Foto">&times;</button>
+        <button type="button" onclick="Vendor.removeFormImage(${idx})" style="position:absolute; top:2px; right:2px; background:rgba(0,0,0,0.65); color:#fff; border:none; border-radius:999px; width:28px; height:28px; min-width:28px; min-height:28px; font-size:13px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;" aria-label="Hapus Foto">&times;</button>
       </div>
     `).join('');
   },
@@ -1418,7 +1418,7 @@ const Vendor = {
             <span class="badge badge-forest" style="font-size:11px;">Total ${o.items.reduce((s, it) => s + it.quantity, 0)} unit</span>
           </div>
           ${o.items.map(it => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px dashed #E2E8F0; font-size:13px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px dashed var(--color-border); font-size:13px;">
               <div style="flex:1; padding-right:12px;">
                 <div style="font-weight:600; color:var(--color-ink);">${App.escapeHtml(it.product_name_snapshot)}</div>
                 ${it.variant_name_snapshot ? `<div style="font-size:12px; color:var(--color-clay); font-weight:600; margin:2px 0;">Varian: ${App.escapeHtml(it.variant_name_snapshot)}</div>` : ''}
@@ -1731,7 +1731,7 @@ const Vendor = {
                       <tr>
                         <td>
                           <div style="display:flex; align-items:center; gap:10px;">
-                            <img src="${App.escapeHtml(s.image_path || 'assets/images/denim-jacket.svg')}" alt="${App.escapeHtml(s.name)}" style="width:42px; height:42px; border-radius:8px; object-fit:cover; border:1px solid #E5E7EB; flex-shrink:0;">
+                            <img src="${App.escapeHtml(s.image_path || 'assets/images/denim-jacket.svg')}" alt="${App.escapeHtml(s.name)}" style="width:42px; height:42px; border-radius:8px; object-fit:cover; border:1px solid var(--color-border); flex-shrink:0;">
                             <div>
                               <strong>${App.escapeHtml(s.name)}</strong>
                               <div style="font-size:11.5px; color:var(--color-muted);">${App.escapeHtml(s.condition_desc || '')}</div>

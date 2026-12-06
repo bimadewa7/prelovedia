@@ -5587,10 +5587,11 @@
   }
 
   .shop-ambient-mei-char {
-    font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', 'STSong', serif;
+    font-family: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', 'DFKai-SB', serif;
     font-size: clamp(138px, 10.2vw, 205px);
     line-height: 1.0;
-    font-weight: 700;
+    font-weight: 400;
+    font-synthesis-weight: none;
     background: linear-gradient(180deg, rgba(30, 58, 138, 0.24) 0%, rgba(15, 23, 42, 0.16) 100%);
     -webkit-background-clip: text;
     background-clip: text;

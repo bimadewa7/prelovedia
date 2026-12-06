@@ -2312,7 +2312,6 @@ const Catalog = {
               <div class="explore-editorial-card" data-cat="${App.escapeHtml(targetCat)}" onclick="${clickAttr}">
                 <img class="explore-editorial-bg" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(card.title || 'Banner Kurasi')}" loading="lazy">
                 <div class="explore-editorial-overlay">
-                  <span class="explore-tag-pill">${App.escapeHtml(card.badge || 'Pilihan Kurator')}</span>
                   <div class="explore-editorial-bottom">
                     <div>
                       <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">${App.escapeHtml(card.title || 'Pilihan Kurasi')}</h3>

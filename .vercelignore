@@ -9,7 +9,9 @@ SKILLS_CODE/
 dist/
 backup_work/
 prelovedia-extracted-*/
-scripts/
+scripts/buka-backup.bat
+scripts/dr-restore.mjs
+scripts/restore-storage.mjs
 *.tar.gz
 *.gpg
 *.sha256

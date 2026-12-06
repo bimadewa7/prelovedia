@@ -239,9 +239,10 @@
              ========================================================== -->
         <section id="view-catalog" class="view-container">
           <div class="container" style="padding-top: 10px;">
+            <div id="cms-announcement-bar" class="cms-announcement-bar" style="display:none;"></div>
 
             <!-- QUICK DISCOVERY & TRUST MICRO-BAR (Above Hero Banner) -->
-            <div class="home-discovery-strip">
+            <div class="home-discovery-strip" id="home-section-quick-cats">
               <nav class="home-quick-cats" aria-label="Kategori Cepat">
                 <button type="button" class="home-quick-cat-btn is-primary" onclick="Catalog.openExploreCategory(null)">Jelajahi Semua</button>
                 <button type="button" class="home-quick-cat-btn" onclick="Catalog.openExploreCategory('Pakaian')">Pakaian</button>
@@ -253,7 +254,7 @@
             </div>
 
             <!-- CURVED GIANT HERO FEATURE BANNER (Clean Photography + Directional Scrim) -->
-            <div class="curated-feature-banner">
+            <div class="curated-feature-banner" id="home-section-hero">
               <div class="curated-banner-overlay">
                 <h2 class="curated-banner-title">Koleksi Preloved Pilihan</h2>
                 <p class="curated-banner-desc">Terawat, jujur sesuai kondisi.</p>
@@ -273,9 +274,9 @@
             </div>
 
             <!-- SECTION: Trending Stores -->
-            <div class="trending-stores-section">
+            <div class="trending-stores-section" id="home-section-trending">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
-                <h3 class="section-headline" style="margin-bottom:0;">Toko Populer</h3>
+                <h3 class="section-headline" id="home-trending-title" style="margin-bottom:0;">Toko Populer</h3>
                 <a href="#explore" class="section-action-link" onclick="App.navigate('explore'); return false;">
                   <span>Lihat semua toko</span>
                   <svg class="section-action-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
@@ -290,9 +291,9 @@
             </div>
 
             <!-- CATALOG SECTION CONTROLS & PRODUCT SHOWCASE BAND (Primary Soft #EFF6FF Band) -->
-            <div class="catalog-showcase-band">
+            <div class="catalog-showcase-band" id="home-section-featured">
               <div class="showcase-band-topbar">
-                <h3 class="section-headline" style="margin-bottom:0;">Produk Unggulan</h3>
+                <h3 class="section-headline" id="home-featured-title" style="margin-bottom:0;">Produk Unggulan</h3>
               </div>
 
               <!-- Dynamic Category Pills Holder for Script Sync -->
@@ -396,7 +397,7 @@
           <a href="#catalog" class="footer-brand-wordmark" onclick="App.navigate('catalog'); return false;" aria-label="Prelovedia Beranda">
             prelove<span class="footer-brand-accent">d</span><span class="footer-brand-i">&#305;<span class="footer-brand-dot" aria-hidden="true"></span></span>a
           </a>
-          <p class="footer-brand-desc">
+          <p class="footer-brand-desc" id="cms-footer-desc">
             Marketplace barang preloved UMKM terkurasi dengan kondisi transparan dan transaksi aman.
           </p>
         </div>
@@ -423,7 +424,7 @@
       </div>
 
       <div class="footer-bottom-bar">
-        <span class="footer-copy">&copy; 2026 Prelovedia. Marketplace Preloved Terkurasi.</span>
+        <span class="footer-copy" id="cms-footer-copy">&copy; 2026 Prelovedia. Marketplace Preloved Terkurasi.</span>
         <div class="footer-legal-links">
           <a href="legal.html#ketentuan" class="footer-text-link">Ketentuan Layanan</a>
           <span class="footer-legal-dot" aria-hidden="true">&middot;</span>

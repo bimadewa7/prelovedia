@@ -11,6 +11,88 @@ const Admin = {
   orderFilterVendorId: 'all',
   orderFilterStatus: 'all',
   orderFilterSearch: '',
+  _websiteSubTab: 'banners',
+  _bannerFilter: 'all',
+
+  getDefaultSitePages() {
+    return {
+      announcement: {
+        enabled: false,
+        text: 'Gratis Ongkir Kurasi Mingguan & Perlindungan Rekening Escrow Aman',
+        action: 'deals'
+      },
+      home: {
+        show_quick_cats: true,
+        show_hero: true,
+        show_trending_stores: true,
+        show_featured_products: true,
+        trending_title: 'Toko Populer',
+        featured_title: 'Produk Unggulan',
+        catalog_title: 'Semua Pilihan Kurasi'
+      },
+      explore: {
+        page_title: 'Jelajahi',
+        show_editorial: true,
+        show_categories: true,
+        show_stores: true,
+        categories_title: 'Telusuri Kategori',
+        stores_title: 'Toko Pilihan'
+      },
+      deals: {
+        section_title: 'Promo Kurasi Eksklusif',
+        stock_badge: 'Stok Terbatas (1-3 Unit)'
+      },
+      footer: {
+        brand_desc: 'Marketplace barang preloved UMKM terkurasi dengan kondisi transparan dan transaksi aman.',
+        copyright_text: '© 2026 Prelovedia. Marketplace Preloved Terkurasi.'
+      }
+    };
+  },
+
+  buildTargetActionOptions(selectedVal = '', options = {}) {
+    const { includeNone = false, includeAllCat = false, bareCategoryValues = false } = options;
+    const cats = ['Pakaian', 'Tas & Aksesori', 'Elektronik & Gadget', 'Sepatu', 'Hobi & Koleksi'];
+    const vendors = (this._data && Array.isArray(this._data.vendors))
+      ? this._data.vendors.filter(v => v.status === 'aktif')
+      : [];
+
+    const opts = [];
+    if (includeNone) {
+      opts.push({ value: '', label: 'Tanpa Tautan (Info Saja)' });
+    }
+    if (includeAllCat) {
+      opts.push({ value: 'Semua', label: 'Semua Kategori (Jelajahi)' });
+    }
+    cats.forEach(c => {
+      const val = bareCategoryValues ? c : `category:${c}`;
+      opts.push({ value: val, label: `Kategori: ${c}` });
+    });
+    opts.push({ value: 'deals', label: 'Halaman Promo (Deals)' });
+    if (!bareCategoryValues) {
+      opts.push({ value: 'explore', label: 'Halaman Jelajahi' });
+      opts.push({ value: 'catalog', label: 'Beranda Katalog' });
+    }
+    vendors.forEach(v => {
+      opts.push({ value: `store:${v.id}`, label: `Halaman Toko: ${v.store_name}` });
+    });
+
+    const cur = String(selectedVal || '');
+    if (cur && !opts.some(o => o.value === cur)) {
+      opts.push({ value: cur, label: `Kustom: ${cur}` });
+    }
+
+    return opts.map(o => `<option value="${App.escapeHtml(o.value)}" ${o.value === cur ? 'selected' : ''}>${App.escapeHtml(o.label)}</option>`).join('');
+  },
+
+  switchWebsiteSubTab(subTab) {
+    this._websiteSubTab = subTab || 'banners';
+    this.renderWorkbenchTab('website');
+  },
+
+  setBannerFilter(filterVal) {
+    this._bannerFilter = filterVal || 'all';
+    this.renderWorkbenchTab('website');
+  },
 
   isWorkbenchMode() {
     return Boolean(document.getElementById('admin-main-content'));
@@ -110,12 +192,13 @@ const Admin = {
       activePane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat data CMS Admin...</div>';
     }
     try {
-      const [ovRes, venRes, usrRes, banRes, expBanRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes, expBanRes, pagesRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
         App.api('api/banners.php?action=list'),
         App.api('api/banners.php?action=list_explore').catch(() => null),
+        App.api('api/banners.php?action=get_pages').catch(() => null),
         App.api('api/orders.php?action=list&limit=200'),
         App.api('api/escrow.php?action=get_platform_settings').catch(() => null),
         App.api('api/escrow.php?action=admin_list_orders').catch(() => null),
@@ -145,12 +228,22 @@ const Admin = {
 
       this._trendingMode = kpi.trending_stores_mode || 'random';
       this._trendingLimit = parseInt(kpi.trending_stores_limit, 10) || 4;
+      const defaultPages = this.getDefaultSitePages();
+      const rawPages = (pagesRes && pagesRes.success && pagesRes.pages) ? pagesRes.pages : {};
+      const sitePages = {
+        announcement: { ...defaultPages.announcement, ...(rawPages.announcement || {}) },
+        home: { ...defaultPages.home, ...(rawPages.home || {}) },
+        explore: { ...defaultPages.explore, ...(rawPages.explore || {}) },
+        deals: { ...defaultPages.deals, ...(rawPages.deals || {}) },
+        footer: { ...defaultPages.footer, ...(rawPages.footer || {}) }
+      };
       this._data = {
         kpi,
         vendors: venRes.vendors || [],
         users: usrRes.users || [],
         banners: banRes.banners || [],
         exploreBanners,
+        sitePages,
         orders: mergedOrders,
         escrowOrders,
         escrowSettings: (escSetRes && escSetRes.settings) ? escSetRes.settings : {},
@@ -341,12 +434,325 @@ const Admin = {
       const pane = document.getElementById('admin-pane-website');
       if (!pane) return;
       const esc = escrowSettings || {};
-      pane.innerHTML = `
-        <div style="margin-bottom:16px;">
-          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Pengaturan Website &amp; Rekening Escrow</h2>
-          <div style="font-size:13px; color:var(--color-muted);">Atur komisi berjenjang, rekening bersama (Escrow) Prelovedia, garansi retur, banner promosi, showcase login, dan webhook OTP Gmail.</div>
+      const subTab = this._websiteSubTab || 'banners';
+      const bannerFilter = this._bannerFilter || 'all';
+      const filteredBanners = bannerFilter === 'all'
+        ? banners
+        : banners.filter(b => (b.placement || 'home') === bannerFilter);
+      const expCards = Array.isArray(this._data.exploreBanners) ? this._data.exploreBanners : [];
+      const pagesCfg = this._data.sitePages || this.getDefaultSitePages();
+      const ann = pagesCfg.announcement || {};
+      const homePg = pagesCfg.home || {};
+      const expPg = pagesCfg.explore || {};
+      const dealsPg = pagesCfg.deals || {};
+      const footPg = pagesCfg.footer || {};
+
+      const bannersSectionHtml = `
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h3 class="card-title">Banner Promosi Beranda &amp; Deals</h3>
+              <div style="font-size:12px; color:var(--color-muted);">Kelola foto banner, target halaman/kategori/toko, dan penempatan Beranda atau Deals.</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="cms-filter-pills" role="group" aria-label="Filter penempatan banner">
+                <button type="button" class="cms-filter-pill ${bannerFilter === 'all' ? 'active' : ''}" onclick="Admin.setBannerFilter('all')">Semua (${banners.length})</button>
+                <button type="button" class="cms-filter-pill ${bannerFilter === 'home' ? 'active' : ''}" onclick="Admin.setBannerFilter('home')">Beranda (${banners.filter(b => (b.placement || 'home') === 'home').length})</button>
+                <button type="button" class="cms-filter-pill ${bannerFilter === 'deals' ? 'active' : ''}" onclick="Admin.setBannerFilter('deals')">Deals (${banners.filter(b => b.placement === 'deals').length})</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="Admin.showBannerForm()">+ Tambah Banner</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0; overflow-x:auto;">
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead><tr><th>Banner</th><th>Penempatan</th><th>Target</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
+                <tbody>
+                  ${filteredBanners.length > 0 ? filteredBanners.map(b => `
+                    <tr>
+                      <td>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                          <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:68px; height:40px; object-fit:cover; border-radius:6px;">
+                          <div><strong>${App.escapeHtml(b.title)}</strong><div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(b.subtitle || '-')}</div></div>
+                        </div>
+                      </td>
+                      <td><span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span></td>
+                      <td style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(b.target_action || '-')}</td>
+                      <td><span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.editBanner(${b.id})">Edit / Ganti Foto</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--color-muted);">Belum ada banner di filter ini.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${filteredBanners.map(b => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                      <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:56px; height:36px; object-fit:cover; border-radius:6px; flex-shrink:0;">
+                      <div style="min-width:0;">
+                        <div class="mobile-data-card-title">${App.escapeHtml(b.title)}</div>
+                        <div class="mobile-data-card-meta">${App.escapeHtml(b.subtitle || '-')}</div>
+                      </div>
+                    </div>
+                    <span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                  </div>
+                  <div class="mobile-data-card-body">
+                    <div class="mobile-data-card-row">
+                      <span style="color:var(--color-muted);">Penempatan</span>
+                      <span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span>
+                    </div>
+                  </div>
+                  <div class="mobile-data-card-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.editBanner(${b.id})">Edit</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div id="admin-banner-form-wrap" style="display:none; padding:20px; border-top:1px solid var(--color-border); background:var(--color-paper);">
+            <h4 id="ban-form-title" style="font-size:15px; font-weight:700; margin:0 0 12px;">Tambah Banner Baru</h4>
+            <form onsubmit="Admin.saveBanner(event)">
+              <input type="hidden" id="ban-id" value="">
+              <div class="input-row input-row-2" style="margin-bottom:12px;">
+                <div class="form-group"><label class="form-label" for="ban-title">Judul *</label><input type="text" id="ban-title" class="form-control" required></div>
+                <div class="form-group"><label class="form-label" for="ban-sub">Subjudul</label><input type="text" id="ban-sub" class="form-control"></div>
+              </div>
+              <div class="input-row input-row-3" style="margin-bottom:12px;">
+                <div class="form-group"><label class="form-label" for="ban-cta">Teks Tombol</label><input type="text" id="ban-cta" class="form-control" value="Jelajahi Sekarang"></div>
+                <div class="form-group">
+                  <label class="form-label" for="ban-placement">Penempatan</label>
+                  <select id="ban-placement" class="form-control"><option value="home">Beranda</option><option value="deals">Deals</option></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ban-target">Target Aksi</label>
+                  <select id="ban-target" class="form-control">
+                    ${this.buildTargetActionOptions('category:Pakaian')}
+                  </select>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:12px;">
+                <input type="hidden" id="ban-img-data" value="">
+                <input type="file" id="ban-img-file" accept="image/*" style="display:none;" onchange="Admin.handleBannerImageUpload(this)">
+                <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
+                  <img id="ban-img-preview" src="" alt="" style="display:none; width:140px; height:76px; object-fit:cover; border-radius:8px; border:1px solid var(--color-border);">
+                  <span id="ban-img-placeholder" style="display:none;"></span>
+                  <div style="flex:1; min-width:220px;">
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ban-img-file')?.click()">Upload Foto Banner</button>
+                      <span id="ban-img-file-name" style="font-size:12px; color:var(--color-muted);">Belum ada foto dipilih</span>
+                    </div>
+                    <input type="text" id="ban-img-url" class="form-control" placeholder="Atau tempel URL foto (https://... atau assets/images/...)" oninput="Admin.setBannerImageUrl(this.value)" style="font-size:12.5px;">
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary btn-sm">Simpan Banner</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.hideBannerForm()">Batal</button>
+              </div>
+            </form>
+          </div>
         </div>
 
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h3 class="card-title">Kartu Editorial Halaman Jelajahi (${expCards.length}/6 Kartu)</h3>
+              <div style="font-size:12px; color:var(--color-muted);">Atur jumlah kartu (1-6), urutan tampil, foto (upload atau URL), judul, subjudul, dan tujuan klik di <strong>Jelajahi (#explore)</strong>.</div>
+            </div>
+            ${expCards.length < 6 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="Admin.addExploreBannerCard()">+ Tambah Kartu</button>` : ''}
+          </div>
+          <div class="card-body">
+            <form onsubmit="Admin.saveExploreBanners(event)">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:16px;">
+                ${expCards.map((card, idx) => `
+                  <div style="padding:14px; border-radius:12px; border:1px solid var(--color-border); background:var(--color-paper); display:flex; flex-direction:column; gap:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <strong style="font-size:13px; color:var(--color-ink);">Kartu Editorial #${idx + 1}</strong>
+                      <div style="display:flex; align-items:center; gap:4px;">
+                        ${idx > 0 ? `<button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 7px;" onclick="Admin.moveExploreBannerCard(${idx}, -1)" title="Geser ke kiri" aria-label="Geser kartu ${idx + 1} ke kiri">&larr;</button>` : ''}
+                        ${idx < expCards.length - 1 ? `<button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 7px;" onclick="Admin.moveExploreBannerCard(${idx}, 1)" title="Geser ke kanan" aria-label="Geser kartu ${idx + 1} ke kanan">&rarr;</button>` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px;" onclick="Admin.resetExploreBannerPhoto(${idx})">Reset</button>
+                        ${expCards.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" style="font-size:11px; padding:3px 8px;" onclick="Admin.removeExploreBannerCard(${idx})">Hapus</button>` : ''}
+                      </div>
+                    </div>
+                    <div style="position:relative; width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; border:1px solid var(--color-border); background:#1E293B;">
+                      <img id="exp-ban-preview-${idx}" src="${App.escapeHtml(card.image_url || '')}" alt="Preview Kartu ${idx + 1}" style="width:100%; height:100%; object-fit:cover;">
+                    </div>
+                    <input type="hidden" id="exp-ban-img-${idx}" value="${App.escapeHtml(card.image_url || '')}">
+                    <input type="hidden" id="exp-ban-badge-${idx}" value="${App.escapeHtml(card.badge || 'Pilihan Kurator')}">
+                    <input type="file" id="exp-ban-file-${idx}" accept="image/*" style="display:none;" onchange="Admin.handleExploreBannerUpload(${idx}, this)">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('exp-ban-file-${idx}')?.click()">Upload Foto</button>
+                      <span id="exp-ban-fname-${idx}" style="font-size:11px; color:var(--color-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:140px;">Foto aktif</span>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-url-${idx}" style="font-size:11.5px;">URL Foto Langsung</label>
+                      <input type="text" id="exp-ban-url-${idx}" class="form-control" value="${App.escapeHtml((card.image_url && !card.image_url.startsWith('data:')) ? card.image_url : '')}" placeholder="https://... atau assets/images/..." oninput="Admin.setExploreBannerUrl(${idx}, this.value)" style="font-size:12px;">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-title-${idx}" style="font-size:11.5px;">Judul Kartu *</label>
+                      <input type="text" id="exp-ban-title-${idx}" class="form-control" value="${App.escapeHtml(card.title || '')}" maxlength="90" required style="font-size:12.5px;">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-sub-${idx}" style="font-size:11.5px;">Subjudul</label>
+                      <input type="text" id="exp-ban-sub-${idx}" class="form-control" value="${App.escapeHtml(card.subtitle || '')}" maxlength="140" style="font-size:12.5px;">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-cat-${idx}" style="font-size:11.5px;">Target Tujuan</label>
+                      <select id="exp-ban-cat-${idx}" class="form-control" style="font-size:12.5px;">
+                        ${this.buildTargetActionOptions(card.target_category || 'Pakaian', { includeAllCat: true, bareCategoryValues: true })}
+                      </select>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <button type="submit" id="btn-save-explore-banners" class="btn btn-primary btn-sm">Simpan Banner Jelajahi</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header"><h3 class="card-title">Pengaturan Foto Showcase Halaman Login (login.html)</h3></div>
+          <div class="card-body">
+            <form onsubmit="Admin.updateLoginShowcase(event)" style="display:flex; flex-wrap:wrap; gap:16px; align-items:center;">
+              <img id="adm-login-preview" src="${App.escapeHtml(!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'assets/images/login-mascot-1.jpg' : kpi.login_showcase_image)}" alt="Preview" style="width:84px; height:84px; object-fit:cover; border-radius:14px; border:1px solid var(--color-border);">
+              <div style="flex:1; min-width:220px;">
+                <input type="hidden" id="adm-login-img-data" value="${App.escapeHtml(kpi.login_showcase_image || 'mascot:rotate')}">
+                <input type="file" id="adm-login-img-file" accept="image/*" style="display:none;" onchange="Admin.handleLoginImageUpload(this)">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('adm-login-img-file')?.click()">Upload Foto</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.setLoginPreset('mascot:rotate', 'Rotasi 3 Maskot')">Rotasi Maskot</button>
+                  <button type="submit" class="btn btn-primary btn-sm">Simpan Foto Login</button>
+                </div>
+                <span id="adm-login-file-name" style="font-size:12px; color:var(--color-muted);">${!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'Rotasi 3 maskot aktif' : 'Foto kustom aktif'}</span>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      const pagesSectionHtml = `
+        <form onsubmit="Admin.saveSitePages(event)">
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div>
+                <h3 class="card-title">Announcement Bar (Beranda Atas)</h3>
+                <div style="font-size:12px; color:var(--color-muted);">Tampilkan pita pengumuman atau promo singkat di bagian atas beranda marketplace.</div>
+              </div>
+              <label style="display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="pg-ann-enabled" ${ann.enabled ? 'checked' : ''}>
+                <span>Aktifkan Bar</span>
+              </label>
+            </div>
+            <div class="card-body">
+              <div class="input-row input-row-2">
+                <div class="form-group">
+                  <label class="form-label" for="pg-ann-text">Teks Pengumuman</label>
+                  <input type="text" id="pg-ann-text" class="form-control" maxlength="180" value="${App.escapeHtml(ann.text || '')}" placeholder="Contoh: Gratis Ongkir Kurasi Mingguan...">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pg-ann-action">Target Klik</label>
+                  <select id="pg-ann-action" class="form-control">
+                    ${this.buildTargetActionOptions(ann.action || '', { includeNone: true })}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header"><h3 class="card-title">Tata Letak &amp; Judul Halaman Beranda (#catalog)</h3></div>
+            <div class="card-body">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:16px;">
+                <label class="cms-check-card"><input type="checkbox" id="pg-home-quick-cats" ${homePg.show_quick_cats !== false ? 'checked' : ''}><span>Tampilkan Strip Kategori Cepat</span></label>
+                <label class="cms-check-card"><input type="checkbox" id="pg-home-hero" ${homePg.show_hero !== false ? 'checked' : ''}><span>Tampilkan Hero Banner Utama</span></label>
+                <label class="cms-check-card"><input type="checkbox" id="pg-home-trending" ${homePg.show_trending_stores !== false ? 'checked' : ''}><span>Tampilkan Toko Populer</span></label>
+                <label class="cms-check-card"><input type="checkbox" id="pg-home-featured" ${homePg.show_featured_products !== false ? 'checked' : ''}><span>Tampilkan Produk Unggulan</span></label>
+              </div>
+              <div class="input-row input-row-3">
+                <div class="form-group">
+                  <label class="form-label" for="pg-home-trending-title">Judul Bagian Toko Populer</label>
+                  <input type="text" id="pg-home-trending-title" class="form-control" maxlength="80" value="${App.escapeHtml(homePg.trending_title || 'Toko Populer')}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pg-home-featured-title">Judul Bagian Produk Unggulan</label>
+                  <input type="text" id="pg-home-featured-title" class="form-control" maxlength="80" value="${App.escapeHtml(homePg.featured_title || 'Produk Unggulan')}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pg-home-catalog-title">Judul Rak Semua Pilihan</label>
+                  <input type="text" id="pg-home-catalog-title" class="form-control" maxlength="80" value="${App.escapeHtml(homePg.catalog_title || 'Semua Pilihan Kurasi')}" required>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header"><h3 class="card-title">Tata Letak &amp; Judul Halaman Jelajahi (#explore)</h3></div>
+            <div class="card-body">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:16px;">
+                <label class="cms-check-card"><input type="checkbox" id="pg-exp-editorial" ${expPg.show_editorial !== false ? 'checked' : ''}><span>Tampilkan Kartu Editorial</span></label>
+                <label class="cms-check-card"><input type="checkbox" id="pg-exp-categories" ${expPg.show_categories !== false ? 'checked' : ''}><span>Tampilkan Grid Kategori</span></label>
+                <label class="cms-check-card"><input type="checkbox" id="pg-exp-stores" ${expPg.show_stores !== false ? 'checked' : ''}><span>Tampilkan Carousel Toko</span></label>
+              </div>
+              <div class="input-row input-row-3">
+                <div class="form-group">
+                  <label class="form-label" for="pg-exp-title">Judul Halaman Jelajahi</label>
+                  <input type="text" id="pg-exp-title" class="form-control" maxlength="60" value="${App.escapeHtml(expPg.page_title || 'Jelajahi')}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pg-exp-cat-title">Judul Bagian Kategori</label>
+                  <input type="text" id="pg-exp-cat-title" class="form-control" maxlength="80" value="${App.escapeHtml(expPg.categories_title || 'Telusuri Kategori')}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pg-exp-stores-title">Judul Bagian Toko</label>
+                  <input type="text" id="pg-exp-stores-title" class="form-control" maxlength="80" value="${App.escapeHtml(expPg.stores_title || 'Toko Pilihan')}" required>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header"><h3 class="card-title">Halaman Promo (#deals) &amp; Footer Website</h3></div>
+            <div class="card-body">
+              <div class="input-row input-row-2" style="margin-bottom:12px;">
+                <div class="form-group">
+                  <label class="form-label" for="pg-deals-title">Judul Bagian Promo (Deals)</label>
+                  <input type="text" id="pg-deals-title" class="form-control" maxlength="80" value="${App.escapeHtml(dealsPg.section_title || 'Promo Kurasi Eksklusif')}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pg-deals-badge">Teks Badge Stok Deals</label>
+                  <input type="text" id="pg-deals-badge" class="form-control" maxlength="60" value="${App.escapeHtml(dealsPg.stock_badge || 'Stok Terbatas (1-3 Unit)')}" required>
+                </div>
+              </div>
+              <div class="input-row input-row-2">
+                <div class="form-group">
+                  <label class="form-label" for="pg-footer-desc">Deskripsi Brand Footer</label>
+                  <input type="text" id="pg-footer-desc" class="form-control" maxlength="260" value="${App.escapeHtml(footPg.brand_desc || '')}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pg-footer-copy">Teks Copyright Footer</label>
+                  <input type="text" id="pg-footer-copy" class="form-control" maxlength="120" value="${App.escapeHtml(footPg.copyright_text || '')}" required>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:24px;">
+            <button type="submit" id="btn-save-site-pages" class="btn btn-primary">Simpan Pengaturan Halaman</button>
+            <button type="button" class="btn btn-secondary" onclick="Admin.resetSitePages()">Reset ke Default</button>
+          </div>
+        </form>
+      `;
+
+      const systemSectionHtml = `
         <div class="card" style="margin-bottom:24px;">
           <div class="card-header"><h3 class="card-title">Skema Komisi Berjenjang + Cap &amp; Rekening Escrow Resmi</h3></div>
           <div class="card-body">
@@ -421,179 +827,6 @@ const Admin = {
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:24px;">
-          <div class="card-header"><h3 class="card-title">Pengaturan Foto Showcase Halaman Login (login.html)</h3></div>
-          <div class="card-body">
-            <form onsubmit="Admin.updateLoginShowcase(event)" style="display:flex; flex-wrap:wrap; gap:16px; align-items:center;">
-              <img id="adm-login-preview" src="${App.escapeHtml(!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'assets/images/login-mascot-1.jpg' : kpi.login_showcase_image)}" alt="Preview" style="width:84px; height:84px; object-fit:cover; border-radius:14px; border:1px solid var(--color-border);">
-              <div style="flex:1; min-width:220px;">
-                <input type="hidden" id="adm-login-img-data" value="${App.escapeHtml(kpi.login_showcase_image || 'mascot:rotate')}">
-                <input type="file" id="adm-login-img-file" accept="image/*" style="display:none;" onchange="Admin.handleLoginImageUpload(this)">
-                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('adm-login-img-file')?.click()">Upload Foto</button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.setLoginPreset('mascot:rotate', 'Rotasi 3 Maskot')">Rotasi Maskot</button>
-                  <button type="submit" class="btn btn-primary btn-sm">Simpan Foto Login</button>
-                </div>
-                <span id="adm-login-file-name" style="font-size:12px; color:var(--color-muted);">${!kpi.login_showcase_image || kpi.login_showcase_image === 'mascot:rotate' ? 'Rotasi 3 maskot aktif' : 'Foto kustom aktif'}</span>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <div class="card" style="margin-bottom:24px;">
-          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-            <div>
-              <h3 class="card-title">Banner Promosi Beranda &amp; Deals</h3>
-              <div style="font-size:12px; color:var(--color-muted);">Kelola banner utama yang tampil di etalase marketplace.</div>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="Admin.showBannerForm()">+ Tambah Banner</button>
-          </div>
-          <div class="card-body" style="padding:0; overflow-x:auto;">
-            <div class="desktop-table-view">
-              <table class="table" style="margin:0;">
-                <thead><tr><th>Banner</th><th>Penempatan</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
-                <tbody>
-                  ${banners.map(b => `
-                    <tr>
-                      <td>
-                        <div style="display:flex; align-items:center; gap:10px;">
-                          <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:68px; height:40px; object-fit:cover; border-radius:6px;">
-                          <div><strong>${App.escapeHtml(b.title)}</strong><div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(b.subtitle || '-')}</div></div>
-                        </div>
-                      </td>
-                      <td><span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span></td>
-                      <td><span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
-                      <td style="text-align:right; white-space:nowrap;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.editBanner(${b.id})">Edit / Ganti Foto</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-            <div class="mobile-cards-view" style="padding:12px;">
-              ${banners.map(b => `
-                <div class="mobile-data-card">
-                  <div class="mobile-data-card-header">
-                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                      <img src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" style="width:56px; height:36px; object-fit:cover; border-radius:6px; flex-shrink:0;">
-                      <div style="min-width:0;">
-                        <div class="mobile-data-card-title">${App.escapeHtml(b.title)}</div>
-                        <div class="mobile-data-card-meta">${App.escapeHtml(b.subtitle || '-')}</div>
-                      </div>
-                    </div>
-                    <span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span>
-                  </div>
-                  <div class="mobile-data-card-body">
-                    <div class="mobile-data-card-row">
-                      <span style="color:var(--color-muted);">Penempatan</span>
-                      <span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span>
-                    </div>
-                  </div>
-                  <div class="mobile-data-card-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.editBanner(${b.id})">Edit</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-          <div id="admin-banner-form-wrap" style="display:none; padding:20px; border-top:1px solid var(--color-border); background:var(--color-paper);">
-            <h4 id="ban-form-title" style="font-size:15px; font-weight:700; margin:0 0 12px;">Tambah Banner Baru</h4>
-            <form onsubmit="Admin.saveBanner(event)">
-              <input type="hidden" id="ban-id" value="">
-              <div class="input-row input-row-2" style="margin-bottom:12px;">
-                <div class="form-group"><label class="form-label" for="ban-title">Judul *</label><input type="text" id="ban-title" class="form-control" required></div>
-                <div class="form-group"><label class="form-label" for="ban-sub">Subjudul</label><input type="text" id="ban-sub" class="form-control"></div>
-              </div>
-              <div class="input-row input-row-3" style="margin-bottom:12px;">
-                <div class="form-group"><label class="form-label" for="ban-cta">Teks Tombol</label><input type="text" id="ban-cta" class="form-control" value="Jelajahi Sekarang"></div>
-                <div class="form-group">
-                  <label class="form-label" for="ban-placement">Penempatan</label>
-                  <select id="ban-placement" class="form-control"><option value="home">Beranda</option><option value="deals">Deals</option></select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="ban-target">Target Aksi</label>
-                  <select id="ban-target" class="form-control">
-                    <option value="category:Pakaian">Kategori: Pakaian</option>
-                    <option value="category:Tas &amp; Aksesori">Kategori: Tas &amp; Aksesori</option>
-                    <option value="category:Elektronik &amp; Gadget">Kategori: Elektronik &amp; Gadget</option>
-                    <option value="category:Sepatu">Kategori: Sepatu</option>
-                    <option value="category:Hobi &amp; Koleksi">Kategori: Hobi &amp; Koleksi</option>
-                    <option value="deals">Halaman Promo (Deals)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-group" style="margin-bottom:12px;">
-                <input type="hidden" id="ban-img-data" value="">
-                <input type="file" id="ban-img-file" accept="image/*" style="display:none;" onchange="Admin.handleBannerImageUpload(this)">
-                <img id="ban-img-preview" src="" alt="" style="display:none; width:140px; height:76px; object-fit:cover; border-radius:8px; margin-bottom:8px;">
-                <span id="ban-img-placeholder" style="display:none;"></span>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ban-img-file')?.click()">Pilih / Ganti Foto Banner</button>
-                <span id="ban-img-file-name" style="font-size:12px; color:var(--color-muted); margin-left:8px;">Belum ada foto dipilih</span>
-              </div>
-              <div style="display:flex; gap:8px;">
-                <button type="submit" class="btn btn-primary btn-sm">Simpan Banner</button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.hideBannerForm()">Batal</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <div class="card" style="margin-bottom:24px;">
-          <div class="card-header">
-            <h3 class="card-title">Banner Editorial Halaman Jelajahi (3 Kartu Sorotan)</h3>
-            <div style="font-size:12px; color:var(--color-muted);">Ganti foto, label, judul, subjudul, dan kategori tujuan untuk 3 kartu banner utama di halaman <strong>Jelajahi (#explore)</strong>.</div>
-          </div>
-          <div class="card-body">
-            <form onsubmit="Admin.saveExploreBanners(event)">
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:16px;">
-                ${(this._data.exploreBanners || []).map((card, idx) => `
-                  <div style="padding:14px; border-radius:12px; border:1px solid var(--color-border); background:var(--color-paper); display:flex; flex-direction:column; gap:10px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                      <strong style="font-size:13px; color:var(--color-ink);">Kartu Editorial #${idx + 1}</strong>
-                      <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px;" onclick="Admin.resetExploreBannerPhoto(${idx})">Reset Foto</button>
-                    </div>
-                    <div style="position:relative; width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; border:1px solid var(--color-border); background:#1E293B;">
-                      <img id="exp-ban-preview-${idx}" src="${App.escapeHtml(card.image_url || '')}" alt="Preview Kartu ${idx + 1}" style="width:100%; height:100%; object-fit:cover;">
-                    </div>
-                    <input type="hidden" id="exp-ban-img-${idx}" value="${App.escapeHtml(card.image_url || '')}">
-                    <input type="file" id="exp-ban-file-${idx}" accept="image/*" style="display:none;" onchange="Admin.handleExploreBannerUpload(${idx}, this)">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('exp-ban-file-${idx}')?.click()">Ganti Foto Kartu</button>
-                      <span id="exp-ban-fname-${idx}" style="font-size:11px; color:var(--color-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:140px;">Foto aktif</span>
-                    </div>
-                    <div class="form-group" style="margin:0;">
-                      <label class="form-label" for="exp-ban-badge-${idx}" style="font-size:11.5px;">Label Badge</label>
-                      <input type="text" id="exp-ban-badge-${idx}" class="form-control" value="${App.escapeHtml(card.badge || 'Pilihan Kurator')}" maxlength="40" required style="font-size:12.5px;">
-                    </div>
-                    <div class="form-group" style="margin:0;">
-                      <label class="form-label" for="exp-ban-title-${idx}" style="font-size:11.5px;">Judul Kartu *</label>
-                      <input type="text" id="exp-ban-title-${idx}" class="form-control" value="${App.escapeHtml(card.title || '')}" maxlength="90" required style="font-size:12.5px;">
-                    </div>
-                    <div class="form-group" style="margin:0;">
-                      <label class="form-label" for="exp-ban-sub-${idx}" style="font-size:11.5px;">Subjudul</label>
-                      <input type="text" id="exp-ban-sub-${idx}" class="form-control" value="${App.escapeHtml(card.subtitle || '')}" maxlength="140" style="font-size:12.5px;">
-                    </div>
-                    <div class="form-group" style="margin:0;">
-                      <label class="form-label" for="exp-ban-cat-${idx}" style="font-size:11.5px;">Kategori Tujuan</label>
-                      <select id="exp-ban-cat-${idx}" class="form-control" style="font-size:12.5px;">
-                        ${['Pakaian', 'Tas & Aksesori', 'Elektronik & Gadget', 'Sepatu', 'Hobi & Koleksi', 'Semua'].map(cat => `
-                          <option value="${cat}" ${(card.target_category || 'Pakaian') === cat ? 'selected' : ''}>${cat}</option>
-                        `).join('')}
-                      </select>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-              <button type="submit" id="btn-save-explore-banners" class="btn btn-primary btn-sm">Simpan 3 Banner Jelajahi</button>
-            </form>
-          </div>
-        </div>
-
         <div class="card">
           <div class="card-header"><h3 class="card-title">Layanan OTP Gmail (Lupa Kata Sandi)</h3></div>
           <div class="card-body">
@@ -610,6 +843,21 @@ const Admin = {
             </form>
           </div>
         </div>
+      `;
+
+      pane.innerHTML = `
+        <div style="margin-bottom:16px;">
+          <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">CMS Website, Banner &amp; Escrow</h2>
+          <div style="font-size:13px; color:var(--color-muted);">Kelola foto banner, pengaturan tiap halaman toko online, dan kebijakan rekening Escrow secara fleksibel.</div>
+        </div>
+
+        <div class="cms-subtabs" role="tablist" aria-label="Submenu Pengaturan Website">
+          <button type="button" class="cms-subtab-btn ${subTab === 'banners' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('banners')">Banner &amp; Foto</button>
+          <button type="button" class="cms-subtab-btn ${subTab === 'pages' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('pages')">Pengaturan Halaman</button>
+          <button type="button" class="cms-subtab-btn ${subTab === 'system' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('system')">Komisi, Escrow &amp; Sistem</button>
+        </div>
+
+        ${subTab === 'pages' ? pagesSectionHtml : (subTab === 'system' ? systemSectionHtml : bannersSectionHtml)}
       `;
       return;
     }
@@ -2295,15 +2543,34 @@ const Admin = {
 
   resetBannerImageField() {
     const dataInput = document.getElementById('ban-img-data');
+    const urlInput = document.getElementById('ban-img-url');
     const fileInput = document.getElementById('ban-img-file');
     const preview = document.getElementById('ban-img-preview');
     const placeholder = document.getElementById('ban-img-placeholder');
     const fileName = document.getElementById('ban-img-file-name');
     if (dataInput) dataInput.value = '';
+    if (urlInput) urlInput.value = '';
     if (fileInput) fileInput.value = '';
     if (preview) { preview.src = ''; preview.style.display = 'none'; }
     if (placeholder) placeholder.style.display = 'block';
     if (fileName) fileName.textContent = 'Belum ada foto dipilih';
+  },
+
+  setBannerImageUrl(val) {
+    const clean = String(val || '').trim();
+    const dataInput = document.getElementById('ban-img-data');
+    const fileInput = document.getElementById('ban-img-file');
+    const preview = document.getElementById('ban-img-preview');
+    const placeholder = document.getElementById('ban-img-placeholder');
+    const fileName = document.getElementById('ban-img-file-name');
+    if (dataInput) dataInput.value = clean;
+    if (fileInput) fileInput.value = '';
+    if (preview) {
+      preview.src = clean;
+      preview.style.display = clean ? 'block' : 'none';
+    }
+    if (placeholder) placeholder.style.display = clean ? 'none' : 'block';
+    if (fileName) fileName.textContent = clean ? 'Menggunakan URL langsung' : 'Belum ada foto dipilih';
   },
 
   async handleBannerImageUpload(input) {
@@ -2319,10 +2586,12 @@ const Admin = {
         mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg'
       });
       const dataInput = document.getElementById('ban-img-data');
+      const urlInput = document.getElementById('ban-img-url');
       const preview = document.getElementById('ban-img-preview');
       const placeholder = document.getElementById('ban-img-placeholder');
       const fileName = document.getElementById('ban-img-file-name');
       if (dataInput) dataInput.value = dataUrl;
+      if (urlInput) urlInput.value = '';
       if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
       if (placeholder) placeholder.style.display = 'none';
       if (fileName) fileName.textContent = file.name;
@@ -2366,6 +2635,7 @@ const Admin = {
     const placeIn = document.getElementById('ban-placement');
     const targetIn = document.getElementById('ban-target');
     const dataIn = document.getElementById('ban-img-data');
+    const urlIn = document.getElementById('ban-img-url');
     const preview = document.getElementById('ban-img-preview');
     const fileName = document.getElementById('ban-img-file-name');
     if (titleIn) titleIn.value = b.title || '';
@@ -2374,6 +2644,7 @@ const Admin = {
     if (placeIn) placeIn.value = b.placement || 'home';
     if (targetIn && b.target_action) targetIn.value = b.target_action;
     if (dataIn) dataIn.value = b.image_url || '';
+    if (urlIn) urlIn.value = (b.image_url && !String(b.image_url).startsWith('data:')) ? b.image_url : '';
     if (preview && b.image_url) {
       preview.src = b.image_url;
       preview.style.display = 'block';
@@ -2441,15 +2712,87 @@ const Admin = {
         mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg'
       });
       const hidden = document.getElementById(`exp-ban-img-${idx}`);
+      const urlIn = document.getElementById(`exp-ban-url-${idx}`);
       const preview = document.getElementById(`exp-ban-preview-${idx}`);
       const fname = document.getElementById(`exp-ban-fname-${idx}`);
       if (hidden) hidden.value = dataUrl;
+      if (urlIn) urlIn.value = '';
       if (preview) preview.src = dataUrl;
       if (fname) fname.textContent = file.name;
     } catch (err) {
       App.toast(err.message, 'error');
       input.value = '';
     }
+  },
+
+  setExploreBannerUrl(idx, val) {
+    const clean = String(val || '').trim();
+    const hidden = document.getElementById(`exp-ban-img-${idx}`);
+    const preview = document.getElementById(`exp-ban-preview-${idx}`);
+    const fname = document.getElementById(`exp-ban-fname-${idx}`);
+    const fileIn = document.getElementById(`exp-ban-file-${idx}`);
+    if (hidden) hidden.value = clean;
+    if (preview && clean) preview.src = clean;
+    if (fname) fname.textContent = clean ? 'URL langsung' : 'Belum diisi';
+    if (fileIn) fileIn.value = '';
+  },
+
+  syncExploreDraftFromDom() {
+    if (!this._data || !Array.isArray(this._data.exploreBanners)) return;
+    this._data.exploreBanners = this._data.exploreBanners.map((card, i) => ({
+      slot: i + 1,
+      badge: (document.getElementById(`exp-ban-badge-${i}`)?.value || card.badge || 'Pilihan Kurator').trim(),
+      title: document.getElementById(`exp-ban-title-${i}`)?.value ?? (card.title || ''),
+      subtitle: document.getElementById(`exp-ban-sub-${i}`)?.value ?? (card.subtitle || ''),
+      target_category: document.getElementById(`exp-ban-cat-${i}`)?.value ?? (card.target_category || 'Pakaian'),
+      image_url: document.getElementById(`exp-ban-img-${i}`)?.value ?? (card.image_url || 'assets/images/banner-editorial.svg')
+    }));
+  },
+
+  addExploreBannerCard() {
+    if (!this._data) return;
+    this.syncExploreDraftFromDom();
+    const list = Array.isArray(this._data.exploreBanners) ? this._data.exploreBanners : [];
+    if (list.length >= 6) {
+      App.toast('Maksimal 6 kartu editorial Jelajahi.', 'warning');
+      return;
+    }
+    list.push({
+      slot: list.length + 1,
+      badge: 'Pilihan Kurator',
+      title: `Koleksi Sorotan #${list.length + 1}`,
+      subtitle: 'Kurasi produk preloved pilihan minggu ini.',
+      target_category: 'Semua',
+      image_url: 'assets/images/banner-editorial.svg'
+    });
+    this._data.exploreBanners = list;
+    this.renderWorkbenchTab('website');
+  },
+
+  removeExploreBannerCard(idx) {
+    if (!this._data) return;
+    this.syncExploreDraftFromDom();
+    const list = Array.isArray(this._data.exploreBanners) ? this._data.exploreBanners : [];
+    if (list.length <= 1) {
+      App.toast('Minimal harus tersisa 1 kartu editorial.', 'warning');
+      return;
+    }
+    list.splice(idx, 1);
+    this._data.exploreBanners = list.map((c, i) => ({ ...c, slot: i + 1 }));
+    this.renderWorkbenchTab('website');
+  },
+
+  moveExploreBannerCard(idx, delta) {
+    if (!this._data) return;
+    this.syncExploreDraftFromDom();
+    const list = Array.isArray(this._data.exploreBanners) ? this._data.exploreBanners : [];
+    const targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    const temp = list[idx];
+    list[idx] = list[targetIdx];
+    list[targetIdx] = temp;
+    this._data.exploreBanners = list.map((c, i) => ({ ...c, slot: i + 1 }));
+    this.renderWorkbenchTab('website');
   },
 
   resetExploreBannerPhoto(idx) {
@@ -2460,10 +2803,12 @@ const Admin = {
     ];
     const fallbackUrl = defaults[idx] || 'assets/images/banner-editorial.svg';
     const hidden = document.getElementById(`exp-ban-img-${idx}`);
+    const urlIn = document.getElementById(`exp-ban-url-${idx}`);
     const preview = document.getElementById(`exp-ban-preview-${idx}`);
     const fname = document.getElementById(`exp-ban-fname-${idx}`);
     const fileIn = document.getElementById(`exp-ban-file-${idx}`);
     if (hidden) hidden.value = fallbackUrl;
+    if (urlIn) urlIn.value = fallbackUrl;
     if (preview) preview.src = fallbackUrl;
     if (fname) fname.textContent = 'Foto default';
     if (fileIn) fileIn.value = '';
@@ -2500,8 +2845,83 @@ const Admin = {
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'Simpan 3 Banner Jelajahi';
+        btn.textContent = 'Simpan Banner Jelajahi';
       }
+    }
+  },
+
+  async saveSitePages(e) {
+    e.preventDefault();
+    const pages = {
+      announcement: {
+        enabled: Boolean(document.getElementById('pg-ann-enabled')?.checked),
+        text: (document.getElementById('pg-ann-text')?.value || '').trim(),
+        action: (document.getElementById('pg-ann-action')?.value || '').trim()
+      },
+      home: {
+        show_quick_cats: Boolean(document.getElementById('pg-home-quick-cats')?.checked),
+        show_hero: Boolean(document.getElementById('pg-home-hero')?.checked),
+        show_trending_stores: Boolean(document.getElementById('pg-home-trending')?.checked),
+        show_featured_products: Boolean(document.getElementById('pg-home-featured')?.checked),
+        trending_title: (document.getElementById('pg-home-trending-title')?.value || 'Toko Populer').trim(),
+        featured_title: (document.getElementById('pg-home-featured-title')?.value || 'Produk Unggulan').trim(),
+        catalog_title: (document.getElementById('pg-home-catalog-title')?.value || 'Semua Pilihan Kurasi').trim()
+      },
+      explore: {
+        page_title: (document.getElementById('pg-exp-title')?.value || 'Jelajahi').trim(),
+        show_editorial: Boolean(document.getElementById('pg-exp-editorial')?.checked),
+        show_categories: Boolean(document.getElementById('pg-exp-categories')?.checked),
+        show_stores: Boolean(document.getElementById('pg-exp-stores')?.checked),
+        categories_title: (document.getElementById('pg-exp-cat-title')?.value || 'Telusuri Kategori').trim(),
+        stores_title: (document.getElementById('pg-exp-stores-title')?.value || 'Toko Pilihan').trim()
+      },
+      deals: {
+        section_title: (document.getElementById('pg-deals-title')?.value || 'Promo Kurasi Eksklusif').trim(),
+        stock_badge: (document.getElementById('pg-deals-badge')?.value || 'Stok Terbatas (1-3 Unit)').trim()
+      },
+      footer: {
+        brand_desc: (document.getElementById('pg-footer-desc')?.value || '').trim(),
+        copyright_text: (document.getElementById('pg-footer-copy')?.value || '').trim()
+      }
+    };
+
+    const btn = document.getElementById('btn-save-site-pages');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+    try {
+      const res = await App.api('api/banners.php?action=save_pages', 'POST', { pages });
+      if (this._data && res && res.pages) {
+        this._data.sitePages = res.pages;
+      }
+      App.toast('Pengaturan halaman website berhasil disimpan.', 'success');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Pengaturan Halaman';
+      }
+    }
+  },
+
+  async resetSitePages() {
+    const ok = await App.confirm(
+      'Kembalikan semua visibilitas bagian, judul halaman, dan footer ke pengaturan bawaan?',
+      'Reset Pengaturan Halaman',
+      'Reset Default',
+      'Batal'
+    );
+    if (!ok) return;
+    try {
+      const defaults = this.getDefaultSitePages();
+      await App.api('api/banners.php?action=save_pages', 'POST', { pages: defaults });
+      App.toast('Pengaturan halaman dikembalikan ke default.', 'success');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
     }
   },
 

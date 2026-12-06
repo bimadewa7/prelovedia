@@ -29,6 +29,111 @@ const Catalog = {
   storeSearchQuery: '',
   storeSortBy: 'newest',
   storePrevView: 'catalog',
+  sitePages: null,
+
+  getDefaultSitePages() {
+    return {
+      announcement: {
+        enabled: false,
+        text: 'Gratis Ongkir Kurasi Mingguan & Perlindungan Rekening Escrow Aman',
+        action: 'deals'
+      },
+      home: {
+        show_quick_cats: true,
+        show_hero: true,
+        show_trending_stores: true,
+        show_featured_products: true,
+        trending_title: 'Toko Populer',
+        featured_title: 'Produk Unggulan',
+        catalog_title: 'Semua Pilihan Kurasi'
+      },
+      explore: {
+        page_title: 'Jelajahi',
+        show_editorial: true,
+        show_categories: true,
+        show_stores: true,
+        categories_title: 'Telusuri Kategori',
+        stores_title: 'Toko Pilihan'
+      },
+      deals: {
+        section_title: 'Promo Kurasi Eksklusif',
+        stock_badge: 'Stok Terbatas (1-3 Unit)'
+      },
+      footer: {
+        brand_desc: 'Marketplace barang preloved UMKM terkurasi dengan kondisi transparan dan transaksi aman.',
+        copyright_text: '© 2026 Prelovedia. Marketplace Preloved Terkurasi.'
+      }
+    };
+  },
+
+  async loadSitePages(force = false) {
+    if (this.sitePages && !force) return this.sitePages;
+    const defs = this.getDefaultSitePages();
+    try {
+      const res = await App.api('api/banners.php?action=get_pages');
+      if (res && res.success && res.pages) {
+        const p = res.pages;
+        this.sitePages = {
+          announcement: { ...defs.announcement, ...(p.announcement || {}) },
+          home: { ...defs.home, ...(p.home || {}) },
+          explore: { ...defs.explore, ...(p.explore || {}) },
+          deals: { ...defs.deals, ...(p.deals || {}) },
+          footer: { ...defs.footer, ...(p.footer || {}) }
+        };
+        return this.sitePages;
+      }
+    } catch (e) {
+      // Gunakan default jika config belum tersedia
+    }
+    this.sitePages = defs;
+    return this.sitePages;
+  },
+
+  applySitePages() {
+    const pages = this.sitePages || this.getDefaultSitePages();
+    const ann = pages.announcement || {};
+    const home = pages.home || {};
+    const footer = pages.footer || {};
+
+    const annEl = document.getElementById('cms-announcement-bar');
+    if (annEl) {
+      if (ann.enabled && ann.text) {
+        annEl.style.display = 'flex';
+        const act = String(ann.action || '');
+        annEl.innerHTML = `
+          <button type="button" class="cms-announcement-inner" data-action="${App.escapeHtml(act)}" onclick="Catalog.handleBannerAction(this.dataset.action)">
+            <span class="cms-announcement-dot" aria-hidden="true"></span>
+            <span class="cms-announcement-text">${App.escapeHtml(ann.text)}</span>
+            ${act ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>` : ''}
+          </button>
+        `;
+      } else {
+        annEl.style.display = 'none';
+        annEl.innerHTML = '';
+      }
+    }
+
+    const toggleEl = (id, show) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show === false ? 'none' : '';
+    };
+    toggleEl('home-section-quick-cats', home.show_quick_cats);
+    toggleEl('home-section-hero', home.show_hero);
+    toggleEl('home-section-trending', home.show_trending_stores);
+    toggleEl('home-section-featured', home.show_featured_products);
+
+    const trendTitle = document.getElementById('home-trending-title');
+    if (trendTitle && home.trending_title) trendTitle.textContent = home.trending_title;
+
+    const featTitle = document.getElementById('home-featured-title');
+    if (featTitle && home.featured_title) featTitle.textContent = home.featured_title;
+
+    const footDesc = document.getElementById('cms-footer-desc');
+    if (footDesc && footer.brand_desc) footDesc.textContent = footer.brand_desc;
+
+    const footCopy = document.getElementById('cms-footer-copy');
+    if (footCopy && footer.copyright_text) footCopy.textContent = footer.copyright_text;
+  },
 
   async init() {
     const hasWarmChrome = Boolean(
@@ -69,8 +174,10 @@ const Catalog = {
       const needHeroBanner = !preserveChrome || !document.getElementById('curated-carousel-track');
       const [res, prefetchedBannerRes] = await Promise.all([
         App.api(`api/products.php?action=list&${params.toString()}`),
-        needHeroBanner ? App.api('api/banners.php?action=list').catch(() => null) : Promise.resolve(null)
+        needHeroBanner ? App.api('api/banners.php?action=list').catch(() => null) : Promise.resolve(null),
+        this.loadSitePages()
       ]);
+      this.applySitePages();
       this.products = res.products || [];
       if (Array.isArray(res.vendors)) this.vendors = res.vendors;
       if (Array.isArray(res.favorite_ids)) {
@@ -534,17 +641,36 @@ const Catalog = {
   },
 
   handleBannerAction(targetAction) {
-    if (!targetAction) {
+    const raw = String(targetAction || '').trim();
+    if (!raw) {
       document.getElementById('category-carousel-section')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
-    if (targetAction === 'deals') {
+    if (raw === 'deals') {
       App.navigate('deals');
       return;
     }
-    if (targetAction.startsWith('category:')) {
-      const cat = targetAction.replace('category:', '').trim();
-      this.setCategory(cat);
+    if (raw === 'explore') {
+      App.navigate('explore');
+      return;
+    }
+    if (raw === 'catalog') {
+      App.navigate('catalog');
+      return;
+    }
+    if (raw.startsWith('store:')) {
+      const storeId = parseInt(raw.slice(6), 10);
+      if (storeId > 0) {
+        this.openStorePage(storeId);
+        return;
+      }
+    }
+    if (raw.startsWith('category:')) {
+      const cat = raw.replace('category:', '').trim();
+      if (window.App && App.activeView !== 'catalog') {
+        App.navigate('catalog');
+      }
+      this.setCategory(cat || 'Semua');
       document.getElementById('category-carousel-section')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
@@ -1158,7 +1284,8 @@ const Catalog = {
     if (!section || !titleEl || !track) return;
 
     const currentCat = this.activeCategory || 'Semua';
-    const catLabel = currentCat === 'Semua' ? 'Semua Pilihan Kurasi' : currentCat;
+    const defaultHomeCatalogTitle = (this.sitePages && this.sitePages.home && this.sitePages.home.catalog_title) || 'Semua Pilihan Kurasi';
+    const catLabel = currentCat === 'Semua' ? defaultHomeCatalogTitle : currentCat;
     titleEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:10px; justify-content:center;"><img src="assets/images/favicon.svg" alt="" width="30" height="30" style="flex-shrink:0;"><span>${App.escapeHtml(catLabel)}</span></span>`;
 
     // Filter products for this carousel track
@@ -2157,10 +2284,13 @@ const Catalog = {
     }
 
     try {
-      const [res, exploreBanRes] = await Promise.all([
+      const [res, exploreBanRes, pagesCfg] = await Promise.all([
         App.api('api/products.php?action=list'),
-        App.api('api/banners.php?action=list_explore').catch(() => null)
+        App.api('api/banners.php?action=list_explore').catch(() => null),
+        this.loadSitePages()
       ]);
+      this.applySitePages();
+      const expCfg = (pagesCfg && pagesCfg.explore) || this.getDefaultSitePages().explore;
       const allProds = res.products || [];
       const defaultExploreCards = [
         { slot: 1, badge: 'Pilihan Kurator', title: 'Gaya Kasual Vintage Pilihan', subtitle: 'Kurasi jaket denim & kemeja linen terawat.', image_url: 'assets/images/denim-jacket.svg', target_category: 'Pakaian' },
@@ -2300,68 +2430,77 @@ const Catalog = {
 
       const isFocusedMode = Boolean(searchBandHtml);
       const discoveryHtml = isFocusedMode ? '' : `
-        <!-- 3 Editorial Spotlight Banners (Managed via Admin CMS) -->
-        <div class="explore-editorial-grid">
-          ${exploreCards.map((card, idx) => {
-            const safeImg = App.sanitizeUrl(card.image_url, { allowDataImage: true }) || (defaultExploreCards[idx]?.image_url || 'assets/images/banner-editorial.svg');
-            const targetCat = card.target_category || 'Pakaian';
-            const clickAttr = targetCat === 'Semua'
-              ? "Catalog.clearExploreCategoryFilter();"
-              : "Catalog.selectExploreCategory(this.dataset.cat);";
-            return `
-              <div class="explore-editorial-card" data-cat="${App.escapeHtml(targetCat)}" onclick="${clickAttr}">
-                <img class="explore-editorial-bg" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(card.title || 'Banner Kurasi')}" loading="lazy">
-                <div class="explore-editorial-overlay">
-                  <div class="explore-editorial-bottom">
-                    <div>
-                      <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">${App.escapeHtml(card.title || 'Pilihan Kurasi')}</h3>
-                      <div style="font-size:12px; color:rgba(255,255,255,0.85);">${App.escapeHtml(card.subtitle || '')}</div>
-                    </div>
-                    <div class="explore-arrow-circle">&rarr;</div>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-
-        <!-- Section: Browse Categories (5 Product Categories + Toko Pilihan Card) -->
-        <div style="margin-bottom:36px;">
-          <h2 class="section-headline">Telusuri Kategori</h2>
-          <div class="browse-categories-grid">
-            ${categoriesList.map(cat => {
-              const catProds = pByCat[cat] || [];
-              const p1 = catProds[0];
-              const p2 = catProds[1];
+        ${expCfg.show_editorial !== false ? `
+          <!-- Editorial Spotlight Banners (Managed via Admin CMS) -->
+          <div class="explore-editorial-grid">
+            ${exploreCards.map((card, idx) => {
+              const safeImg = App.sanitizeUrl(card.image_url, { allowDataImage: true }) || (defaultExploreCards[idx]?.image_url || 'assets/images/banner-editorial.svg');
+              const targetCat = card.target_category || 'Pakaian';
+              let clickAttr = "Catalog.selectExploreCategory(this.dataset.cat);";
+              if (targetCat === 'Semua') {
+                clickAttr = "Catalog.clearExploreCategoryFilter();";
+              } else if (targetCat.startsWith('store:') || targetCat === 'deals') {
+                clickAttr = "Catalog.handleBannerAction(this.dataset.cat);";
+              }
               return `
-                <div class="browse-cat-card" style="background:${catColors[cat] || '#1E3A8A'};" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
-                  <div class="browse-cat-title">${App.escapeHtml(cat)}</div>
-                  <div class="browse-cat-swatches">
-                    <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/leather-bag.svg')}" alt="Item">
-                    <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p2 && p2.primary_image) || App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/denim-jacket.svg')}" alt="Item">
+                <div class="explore-editorial-card" data-cat="${App.escapeHtml(targetCat)}" onclick="${clickAttr}">
+                  <img class="explore-editorial-bg" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(card.title || 'Banner Kurasi')}" loading="lazy">
+                  <div class="explore-editorial-overlay">
+                    <div class="explore-editorial-bottom">
+                      <div>
+                        <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">${App.escapeHtml(card.title || 'Pilihan Kurasi')}</h3>
+                        <div style="font-size:12px; color:rgba(255,255,255,0.85);">${App.escapeHtml(card.subtitle || '')}</div>
+                      </div>
+                      <div class="explore-arrow-circle">&rarr;</div>
+                    </div>
                   </div>
                 </div>
               `;
             }).join('')}
-            <div class="browse-cat-card" style="background:linear-gradient(135deg, #1E293B 0%, #1E3A8A 100%);" onclick="document.getElementById('explore-stores-section')?.scrollIntoView({behavior:'smooth'});">
-              <div class="browse-cat-title">Toko Pilihan (${activeVendors.length})</div>
-              <div class="browse-cat-swatches">
-                <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[0] && allProds[0].primary_image) || 'assets/images/denim-jacket.svg')}" alt="Toko 1">
-                <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[6] && allProds[6].primary_image) || App.sanitizeUrl(allProds[1] && allProds[1].primary_image) || 'assets/images/leather-bag.svg')}" alt="Toko 2">
+          </div>
+        ` : ''}
+
+        ${expCfg.show_categories !== false ? `
+          <!-- Section: Browse Categories (5 Product Categories + Toko Pilihan Card) -->
+          <div style="margin-bottom:36px;">
+            <h2 class="section-headline">${App.escapeHtml(expCfg.categories_title || 'Telusuri Kategori')}</h2>
+            <div class="browse-categories-grid">
+              ${categoriesList.map(cat => {
+                const catProds = pByCat[cat] || [];
+                const p1 = catProds[0];
+                const p2 = catProds[1];
+                return `
+                  <div class="browse-cat-card" style="background:${catColors[cat] || '#1E3A8A'};" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
+                    <div class="browse-cat-title">${App.escapeHtml(cat)}</div>
+                    <div class="browse-cat-swatches">
+                      <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/leather-bag.svg')}" alt="Item">
+                      <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p2 && p2.primary_image) || App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/denim-jacket.svg')}" alt="Item">
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+              <div class="browse-cat-card" style="background:linear-gradient(135deg, #1E293B 0%, #1E3A8A 100%);" onclick="document.getElementById('explore-stores-section')?.scrollIntoView({behavior:'smooth'});">
+                <div class="browse-cat-title">${App.escapeHtml(expCfg.stores_title || 'Toko Pilihan')} (${activeVendors.length})</div>
+                <div class="browse-cat-swatches">
+                  <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[0] && allProds[0].primary_image) || 'assets/images/denim-jacket.svg')}" alt="Toko 1">
+                  <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[6] && allProds[6].primary_image) || App.sanitizeUrl(allProds[1] && allProds[1].primary_image) || 'assets/images/leather-bag.svg')}" alt="Toko 2">
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        ` : ''}
 
-        <!-- Section: Toko-Toko Terpercaya (Simple Swipe Carousel) -->
-        <div id="explore-stores-section" class="explore-stores-section">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
-            <h2 class="section-headline" style="margin:0;">Toko Pilihan &rsaquo;</h2>
+        ${expCfg.show_stores !== false ? `
+          <!-- Section: Toko-Toko Terpercaya (Simple Swipe Carousel) -->
+          <div id="explore-stores-section" class="explore-stores-section">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
+              <h2 class="section-headline" style="margin:0;">${App.escapeHtml(expCfg.stores_title || 'Toko Pilihan')} &rsaquo;</h2>
+            </div>
+            <div id="explore-stores-track" class="explore-stores-carousel">
+              ${activeVendors.map(v => this.renderExploreStoreCardHtml(v, db, allProds)).join('')}
+            </div>
           </div>
-          <div id="explore-stores-track" class="explore-stores-carousel">
-            ${activeVendors.map(v => this.renderExploreStoreCardHtml(v, db, allProds)).join('')}
-          </div>
-        </div>
+        ` : ''}
 
         <!-- Section: Multi-Category Horizontal Product Carousels -->
         ${categoriesList.map(cat => {
@@ -2391,7 +2530,7 @@ const Catalog = {
 
       container.innerHTML = `
         <div style="margin-bottom:18px;">
-          <h1 style="font-family:var(--font-display); font-size:clamp(24px, 5vw, 38px); font-weight:800; color:var(--color-ink-brand, #1E3A8A); letter-spacing:-0.04em;">Jelajahi</h1>
+          <h1 style="font-family:var(--font-display); font-size:clamp(24px, 5vw, 38px); font-weight:800; color:var(--color-ink-brand, #1E3A8A); letter-spacing:-0.04em;">${App.escapeHtml(expCfg.page_title || 'Jelajahi')}</h1>
         </div>
 
         ${searchBandHtml}
@@ -2433,10 +2572,15 @@ const Catalog = {
     }
 
     try {
-      if (!this.products || this.products.length === 0) {
-        const res = await App.api('api/products.php?action=list');
-        this.products = res.products || [];
+      const [listRes, pagesCfg] = await Promise.all([
+        (!this.products || this.products.length === 0) ? App.api('api/products.php?action=list') : Promise.resolve(null),
+        this.loadSitePages()
+      ]);
+      if (listRes) {
+        this.products = listRes.products || [];
       }
+      this.applySitePages();
+      const dealsCfg = (pagesCfg && pagesCfg.deals) || this.getDefaultSitePages().deals;
 
       // Fetch deals banner
       let currentBan = {
@@ -2473,10 +2617,10 @@ const Catalog = {
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
           <div>
-            <h2 class="section-headline" style="margin:0; font-size:22px;">Promo Kurasi Eksklusif</h2>
+            <h2 class="section-headline" style="margin:0; font-size:22px;">${App.escapeHtml(dealsCfg.section_title || 'Promo Kurasi Eksklusif')}</h2>
             <span style="font-size:13px; color:var(--color-muted, #4B5563);">${discounted.length} barang pilihan sedang turun harga${maxSaving > 0 ? ` &bull; Hemat hingga ${App.formatRupiah(maxSaving)}` : ''}</span>
           </div>
-          <span style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-size:12px; font-weight:700; padding:6px 14px; border-radius:999px;">Stok Terbatas (1-3 Unit)</span>
+          <span style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-size:12px; font-weight:700; padding:6px 14px; border-radius:999px;">${App.escapeHtml(dealsCfg.stock_badge || 'Stok Terbatas (1-3 Unit)')}</span>
         </div>
 
         ${discounted.length > 0 ? `

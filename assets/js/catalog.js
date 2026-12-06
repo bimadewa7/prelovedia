@@ -162,6 +162,10 @@ const Catalog = {
           <div class="curated-banner-slide ${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
             <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="lazy">
             <div class="curated-banner-overlay">
+              <div class="curated-banner-eyebrow">
+                <span class="curated-banner-eyebrow-dot" aria-hidden="true"></span>
+                <span>KURASI PILIHAN &bull; ESCROW AMAN</span>
+              </div>
               <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
               ${subtitleHtml}
               <div class="curated-banner-actions">
@@ -654,6 +658,7 @@ const Catalog = {
           <div class="trending-store-overlay">
             <div class="trending-store-info">
               <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">${App.escapeHtml(v.store_name)}</div>
+              <div class="trending-store-meta">${App.escapeHtml(v.city || 'Indonesia')} &bull; ${vendorProds.length} barang</div>
               <div class="trending-store-previews">
                 ${topTwo.map(tp => `
                   <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
@@ -668,21 +673,37 @@ const Catalog = {
       `;
     });
 
+    const activeAll = (this.products || []).filter(p => p.is_active !== false);
+    const isPhotoImg = (img) => Boolean(img) && !/\.svg(\?|$)/i.test(String(img));
+    const isLikeNewCond = (cond) => {
+      const c = String(cond || '').toLowerCase();
+      return c.includes('seperti baru') || c.includes('mint') || c.includes('95') || c.includes('98');
+    };
+    const likeNewPhoto = activeAll.filter(p => isPhotoImg(p.primary_image) && isLikeNewCond(p.condition_desc));
+    const anyPhoto = activeAll.filter(p => isPhotoImg(p.primary_image));
+    const likeNewPool = likeNewPhoto.length ? likeNewPhoto : (anyPhoto.length ? anyPhoto : activeAll);
+    const likeNewTopTwo = likeNewPool.slice(0, 2);
+    const likeNewCover = likeNewTopTwo[0] ? resolveImage(likeNewTopTwo[0]) : 'assets/images/banner-editorial.svg';
+
     storeCards.push(`
       <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${vendorsList.length}; background:#0F172A;" onclick="Catalog.toggleQuickFilter('like_new', null);" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.toggleQuickFilter('like_new',null);}">
-        <img class="trending-store-bg" src="assets/images/leather-bag.svg" alt="Kurasi Pilihan" loading="lazy">
+        <img class="trending-store-bg" src="${App.escapeHtml(likeNewCover)}" alt="Kurasi Kondisi Seperti Baru" loading="lazy">
         <div class="trending-store-overlay">
           <div class="trending-store-info">
             <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">Kondisi Seperti Baru</div>
+            <div class="trending-store-meta">Kurasi kondisi terbaik</div>
             <div class="trending-store-previews">
-              <div class="mini-preview-card">
-                <img class="mini-preview-img" src="assets/images/linen-shirt.svg" alt="Kemeja Linen">
-                <span class="mini-preview-pill">Rp 95.000</span>
-              </div>
-              <div class="mini-preview-card">
-                <img class="mini-preview-img" src="assets/images/vinyl-chrisye.svg" alt="Piringan Hitam">
-                <span class="mini-preview-pill">Rp 350.000</span>
-              </div>
+              ${likeNewTopTwo.length > 0 ? likeNewTopTwo.map(tp => `
+                <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
+                  <img class="mini-preview-img" src="${App.escapeHtml(resolveImage(tp))}" alt="${App.escapeHtml(tp.name)}">
+                  <span class="mini-preview-pill">${App.formatRupiah(tp.price)}</span>
+                </div>
+              `).join('') : `
+                <div class="mini-preview-card">
+                  <img class="mini-preview-img" src="assets/images/banner-editorial.svg" alt="Kurasi Pilihan">
+                  <span class="mini-preview-pill">Terkurasi</span>
+                </div>
+              `}
             </div>
           </div>
         </div>

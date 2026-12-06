@@ -110,17 +110,26 @@ const Admin = {
       activePane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat data CMS Admin...</div>';
     }
     try {
-      const [ovRes, venRes, usrRes, banRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes, expBanRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
         App.api('api/banners.php?action=list'),
+        App.api('api/banners.php?action=list_explore').catch(() => null),
         App.api('api/orders.php?action=list&limit=200'),
         App.api('api/escrow.php?action=get_platform_settings').catch(() => null),
         App.api('api/escrow.php?action=admin_list_orders').catch(() => null),
         App.api('api/escrow.php?action=admin_list_withdrawals').catch(() => null)
       ]);
       const kpi = ovRes.kpi || {};
+      const defaultExploreBanners = [
+        { slot: 1, badge: 'Pilihan Kurator', title: 'Gaya Kasual Vintage Pilihan', subtitle: 'Kurasi jaket denim & kemeja linen terawat.', image_url: 'assets/images/denim-jacket.svg', target_category: 'Pakaian' },
+        { slot: 2, badge: 'Pilihan Kurator', title: 'Kamera & Audio Analog Klasik', subtitle: 'Kamera Canonet QL17 & Walkman klasik.', image_url: 'assets/images/canon-camera.svg', target_category: 'Elektronik & Gadget' },
+        { slot: 3, badge: 'Sorotan Koleksi', title: 'Kulit Patina & Jam Mekanik', subtitle: 'Tas kulit asli & jam tangan Seiko otomatis.', image_url: 'assets/images/vintage-watch.svg', target_category: 'Tas & Aksesori' }
+      ];
+      const exploreBanners = (expBanRes && expBanRes.success && Array.isArray(expBanRes.cards) && expBanRes.cards.length > 0)
+        ? expBanRes.cards
+        : defaultExploreBanners;
       const escrowOrders = (escOrdRes && escOrdRes.success && Array.isArray(escOrdRes.orders)) ? escOrdRes.orders : [];
       const baseOrders = ordRes.orders || [];
       const escrowMap = new Map(escrowOrders.map(e => [Number(e.id), e]));
@@ -141,6 +150,7 @@ const Admin = {
         vendors: venRes.vendors || [],
         users: usrRes.users || [],
         banners: banRes.banners || [],
+        exploreBanners,
         orders: mergedOrders,
         escrowOrders,
         escrowSettings: (escSetRes && escSetRes.settings) ? escSetRes.settings : {},
@@ -453,7 +463,8 @@ const Admin = {
                       </td>
                       <td><span class="badge badge-secondary">${b.placement === 'deals' ? 'Deals' : 'Beranda'}</span></td>
                       <td><span class="badge ${b.is_active ? 'badge-success' : 'badge-danger'}">${b.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
-                      <td style="text-align:right;">
+                      <td style="text-align:right; white-space:nowrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.editBanner(${b.id})">Edit / Ganti Foto</button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
                         <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
                       </td>
@@ -482,6 +493,7 @@ const Admin = {
                     </div>
                   </div>
                   <div class="mobile-data-card-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.editBanner(${b.id})">Edit</button>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
                   </div>
@@ -490,8 +502,9 @@ const Admin = {
             </div>
           </div>
           <div id="admin-banner-form-wrap" style="display:none; padding:20px; border-top:1px solid var(--color-border); background:var(--color-paper);">
-            <h4 style="font-size:15px; font-weight:700; margin:0 0 12px;">Tambah Banner Baru</h4>
+            <h4 id="ban-form-title" style="font-size:15px; font-weight:700; margin:0 0 12px;">Tambah Banner Baru</h4>
             <form onsubmit="Admin.saveBanner(event)">
+              <input type="hidden" id="ban-id" value="">
               <div class="input-row input-row-2" style="margin-bottom:12px;">
                 <div class="form-group"><label class="form-label" for="ban-title">Judul *</label><input type="text" id="ban-title" class="form-control" required></div>
                 <div class="form-group"><label class="form-label" for="ban-sub">Subjudul</label><input type="text" id="ban-sub" class="form-control"></div>
@@ -504,7 +517,14 @@ const Admin = {
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="ban-target">Target Aksi</label>
-                  <select id="ban-target" class="form-control"><option value="category:Pakaian">Pakaian</option><option value="category:Tas &amp; Aksesori">Tas &amp; Aksesori</option><option value="deals">Deals</option></select>
+                  <select id="ban-target" class="form-control">
+                    <option value="category:Pakaian">Kategori: Pakaian</option>
+                    <option value="category:Tas &amp; Aksesori">Kategori: Tas &amp; Aksesori</option>
+                    <option value="category:Elektronik &amp; Gadget">Kategori: Elektronik &amp; Gadget</option>
+                    <option value="category:Sepatu">Kategori: Sepatu</option>
+                    <option value="category:Hobi &amp; Koleksi">Kategori: Hobi &amp; Koleksi</option>
+                    <option value="deals">Halaman Promo (Deals)</option>
+                  </select>
                 </div>
               </div>
               <div class="form-group" style="margin-bottom:12px;">
@@ -512,13 +532,64 @@ const Admin = {
                 <input type="file" id="ban-img-file" accept="image/*" style="display:none;" onchange="Admin.handleBannerImageUpload(this)">
                 <img id="ban-img-preview" src="" alt="" style="display:none; width:140px; height:76px; object-fit:cover; border-radius:8px; margin-bottom:8px;">
                 <span id="ban-img-placeholder" style="display:none;"></span>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ban-img-file')?.click()">Pilih Foto Banner</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ban-img-file')?.click()">Pilih / Ganti Foto Banner</button>
                 <span id="ban-img-file-name" style="font-size:12px; color:var(--color-muted); margin-left:8px;">Belum ada foto dipilih</span>
               </div>
               <div style="display:flex; gap:8px;">
                 <button type="submit" class="btn btn-primary btn-sm">Simpan Banner</button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.hideBannerForm()">Batal</button>
               </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header">
+            <h3 class="card-title">Banner Editorial Halaman Jelajahi (3 Kartu Sorotan)</h3>
+            <div style="font-size:12px; color:var(--color-muted);">Ganti foto, label, judul, subjudul, dan kategori tujuan untuk 3 kartu banner utama di halaman <strong>Jelajahi (#explore)</strong>.</div>
+          </div>
+          <div class="card-body">
+            <form onsubmit="Admin.saveExploreBanners(event)">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:16px;">
+                ${(this._data.exploreBanners || []).map((card, idx) => `
+                  <div style="padding:14px; border-radius:12px; border:1px solid var(--color-border); background:var(--color-paper); display:flex; flex-direction:column; gap:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                      <strong style="font-size:13px; color:var(--color-ink);">Kartu Editorial #${idx + 1}</strong>
+                      <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px;" onclick="Admin.resetExploreBannerPhoto(${idx})">Reset Foto</button>
+                    </div>
+                    <div style="position:relative; width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; border:1px solid var(--color-border); background:#1E293B;">
+                      <img id="exp-ban-preview-${idx}" src="${App.escapeHtml(card.image_url || '')}" alt="Preview Kartu ${idx + 1}" style="width:100%; height:100%; object-fit:cover;">
+                    </div>
+                    <input type="hidden" id="exp-ban-img-${idx}" value="${App.escapeHtml(card.image_url || '')}">
+                    <input type="file" id="exp-ban-file-${idx}" accept="image/*" style="display:none;" onchange="Admin.handleExploreBannerUpload(${idx}, this)">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('exp-ban-file-${idx}')?.click()">Ganti Foto Kartu</button>
+                      <span id="exp-ban-fname-${idx}" style="font-size:11px; color:var(--color-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:140px;">Foto aktif</span>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-badge-${idx}" style="font-size:11.5px;">Label Badge</label>
+                      <input type="text" id="exp-ban-badge-${idx}" class="form-control" value="${App.escapeHtml(card.badge || 'Pilihan Kurator')}" maxlength="40" required style="font-size:12.5px;">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-title-${idx}" style="font-size:11.5px;">Judul Kartu *</label>
+                      <input type="text" id="exp-ban-title-${idx}" class="form-control" value="${App.escapeHtml(card.title || '')}" maxlength="90" required style="font-size:12.5px;">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-sub-${idx}" style="font-size:11.5px;">Subjudul</label>
+                      <input type="text" id="exp-ban-sub-${idx}" class="form-control" value="${App.escapeHtml(card.subtitle || '')}" maxlength="140" style="font-size:12.5px;">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                      <label class="form-label" for="exp-ban-cat-${idx}" style="font-size:11.5px;">Kategori Tujuan</label>
+                      <select id="exp-ban-cat-${idx}" class="form-control" style="font-size:12.5px;">
+                        ${['Pakaian', 'Tas & Aksesori', 'Elektronik & Gadget', 'Sepatu', 'Hobi & Koleksi', 'Semua'].map(cat => `
+                          <option value="${cat}" ${(card.target_category || 'Pakaian') === cat ? 'selected' : ''}>${cat}</option>
+                        `).join('')}
+                      </select>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <button type="submit" id="btn-save-explore-banners" class="btn btn-primary btn-sm">Simpan 3 Banner Jelajahi</button>
             </form>
           </div>
         </div>
@@ -2263,6 +2334,51 @@ const Admin = {
 
   showBannerForm() {
     this.resetBannerImageField();
+    const idEl = document.getElementById('ban-id');
+    const titleHead = document.getElementById('ban-form-title');
+    if (idEl) idEl.value = '';
+    if (titleHead) titleHead.textContent = 'Tambah Banner Baru';
+    const titleIn = document.getElementById('ban-title');
+    const subIn = document.getElementById('ban-sub');
+    const ctaIn = document.getElementById('ban-cta');
+    if (titleIn) titleIn.value = '';
+    if (subIn) subIn.value = '';
+    if (ctaIn) ctaIn.value = 'Jelajahi Sekarang';
+    const wrap = document.getElementById('admin-banner-form-wrap');
+    if (wrap) {
+      wrap.style.display = 'block';
+      wrap.scrollIntoView({ behavior: 'smooth' });
+    }
+  },
+
+  editBanner(id) {
+    const list = (this._data && Array.isArray(this._data.banners)) ? this._data.banners : [];
+    const b = list.find(x => Number(x.id) === Number(id));
+    if (!b) return;
+    this.resetBannerImageField();
+    const idEl = document.getElementById('ban-id');
+    const titleHead = document.getElementById('ban-form-title');
+    if (idEl) idEl.value = String(b.id);
+    if (titleHead) titleHead.textContent = `Edit Banner #${b.id}`;
+    const titleIn = document.getElementById('ban-title');
+    const subIn = document.getElementById('ban-sub');
+    const ctaIn = document.getElementById('ban-cta');
+    const placeIn = document.getElementById('ban-placement');
+    const targetIn = document.getElementById('ban-target');
+    const dataIn = document.getElementById('ban-img-data');
+    const preview = document.getElementById('ban-img-preview');
+    const fileName = document.getElementById('ban-img-file-name');
+    if (titleIn) titleIn.value = b.title || '';
+    if (subIn) subIn.value = b.subtitle || '';
+    if (ctaIn) ctaIn.value = b.cta_text || 'Jelajahi Sekarang';
+    if (placeIn) placeIn.value = b.placement || 'home';
+    if (targetIn && b.target_action) targetIn.value = b.target_action;
+    if (dataIn) dataIn.value = b.image_url || '';
+    if (preview && b.image_url) {
+      preview.src = b.image_url;
+      preview.style.display = 'block';
+    }
+    if (fileName) fileName.textContent = 'Foto saat ini (klik tombol untuk mengganti)';
     const wrap = document.getElementById('admin-banner-form-wrap');
     if (wrap) {
       wrap.style.display = 'block';
@@ -2272,12 +2388,15 @@ const Admin = {
 
   hideBannerForm() {
     this.resetBannerImageField();
+    const idEl = document.getElementById('ban-id');
+    if (idEl) idEl.value = '';
     const wrap = document.getElementById('admin-banner-form-wrap');
     if (wrap) wrap.style.display = 'none';
   },
 
   async saveBanner(e) {
     e.preventDefault();
+    const idVal = parseInt(document.getElementById('ban-id')?.value || '0', 10) || 0;
     const title = document.getElementById('ban-title').value.trim();
     const sub = document.getElementById('ban-sub').value.trim();
     const cta = document.getElementById('ban-cta').value.trim();
@@ -2291,18 +2410,98 @@ const Admin = {
     }
 
     try {
-      const res = await App.api('api/banners.php?action=save', 'POST', {
+      const payload = {
         title,
         subtitle: sub,
         cta_text: cta,
         image_url: img,
         placement: placement,
         target_action: action
-      });
+      };
+      if (idVal > 0) payload.id = idVal;
+      const res = await App.api('api/banners.php?action=save', 'POST', payload);
       App.toast(res.message, 'success');
+      this.hideBannerForm();
       this.loadDashboard();
     } catch (err) {
       App.toast(err.message, 'error');
+    }
+  },
+
+  async handleExploreBannerUpload(idx, input) {
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+    try {
+      const dataUrl = await App.compressImageFile(file, {
+        keepOriginalBelowBytes: 1.8 * 1024 * 1024,
+        maxSizeBytes: 15 * 1024 * 1024,
+        maxWidth: 1600,
+        maxHeight: 1000,
+        quality: 0.9,
+        mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+      });
+      const hidden = document.getElementById(`exp-ban-img-${idx}`);
+      const preview = document.getElementById(`exp-ban-preview-${idx}`);
+      const fname = document.getElementById(`exp-ban-fname-${idx}`);
+      if (hidden) hidden.value = dataUrl;
+      if (preview) preview.src = dataUrl;
+      if (fname) fname.textContent = file.name;
+    } catch (err) {
+      App.toast(err.message, 'error');
+      input.value = '';
+    }
+  },
+
+  resetExploreBannerPhoto(idx) {
+    const defaults = [
+      'assets/images/denim-jacket.svg',
+      'assets/images/canon-camera.svg',
+      'assets/images/vintage-watch.svg'
+    ];
+    const fallbackUrl = defaults[idx] || 'assets/images/banner-editorial.svg';
+    const hidden = document.getElementById(`exp-ban-img-${idx}`);
+    const preview = document.getElementById(`exp-ban-preview-${idx}`);
+    const fname = document.getElementById(`exp-ban-fname-${idx}`);
+    const fileIn = document.getElementById(`exp-ban-file-${idx}`);
+    if (hidden) hidden.value = fallbackUrl;
+    if (preview) preview.src = fallbackUrl;
+    if (fname) fname.textContent = 'Foto default';
+    if (fileIn) fileIn.value = '';
+  },
+
+  async saveExploreBanners(e) {
+    e.preventDefault();
+    const count = (this._data && Array.isArray(this._data.exploreBanners) && this._data.exploreBanners.length) || 3;
+    const cards = [];
+    for (let i = 0; i < count; i++) {
+      const title = (document.getElementById(`exp-ban-title-${i}`)?.value || '').trim();
+      const subtitle = (document.getElementById(`exp-ban-sub-${i}`)?.value || '').trim();
+      const badge = (document.getElementById(`exp-ban-badge-${i}`)?.value || '').trim() || 'Pilihan Kurator';
+      const target_category = (document.getElementById(`exp-ban-cat-${i}`)?.value || 'Pakaian').trim();
+      const image_url = (document.getElementById(`exp-ban-img-${i}`)?.value || '').trim();
+      if (!title || !image_url) {
+        App.toast(`Judul dan foto Kartu Editorial #${i + 1} wajib diisi.`, 'warning');
+        return;
+      }
+      cards.push({ slot: i + 1, badge, title, subtitle, target_category, image_url });
+    }
+
+    const btn = document.getElementById('btn-save-explore-banners');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+    try {
+      const res = await App.api('api/banners.php?action=save_explore', 'POST', { cards });
+      App.toast((res && res.message) || 'Banner editorial Jelajahi berhasil disimpan.', 'success');
+      await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan 3 Banner Jelajahi';
+      }
     }
   },
 

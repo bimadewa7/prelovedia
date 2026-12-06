@@ -2184,8 +2184,19 @@ const Catalog = {
     }
 
     try {
-      const res = await App.api('api/products.php?action=list');
+      const [res, exploreBanRes] = await Promise.all([
+        App.api('api/products.php?action=list'),
+        App.api('api/banners.php?action=list_explore').catch(() => null)
+      ]);
       const allProds = res.products || [];
+      const defaultExploreCards = [
+        { slot: 1, badge: 'Pilihan Kurator', title: 'Gaya Kasual Vintage Pilihan', subtitle: 'Kurasi jaket denim & kemeja linen terawat.', image_url: 'assets/images/denim-jacket.svg', target_category: 'Pakaian' },
+        { slot: 2, badge: 'Pilihan Kurator', title: 'Kamera & Audio Analog Klasik', subtitle: 'Kamera Canonet QL17 & Walkman klasik.', image_url: 'assets/images/canon-camera.svg', target_category: 'Elektronik & Gadget' },
+        { slot: 3, badge: 'Sorotan Koleksi', title: 'Kulit Patina & Jam Mekanik', subtitle: 'Tas kulit asli & jam tangan Seiko otomatis.', image_url: 'assets/images/vintage-watch.svg', target_category: 'Tas & Aksesori' }
+      ];
+      const exploreCards = (exploreBanRes && exploreBanRes.success && Array.isArray(exploreBanRes.cards) && exploreBanRes.cards.length > 0)
+        ? exploreBanRes.cards
+        : defaultExploreCards;
       if (!this.products || this.products.length === 0) {
         this.products = allProds;
       }
@@ -2316,49 +2327,30 @@ const Catalog = {
 
       const isFocusedMode = Boolean(searchBandHtml);
       const discoveryHtml = isFocusedMode ? '' : `
-        <!-- 3 Editorial Spotlight Banners -->
+        <!-- 3 Editorial Spotlight Banners (Managed via Admin CMS) -->
         <div class="explore-editorial-grid">
-          <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Pakaian');">
-            <img class="explore-editorial-bg" src="assets/images/denim-jacket.svg" alt="Gaya Kasual Vintage Pilihan">
-            <div class="explore-editorial-overlay">
-              <span class="explore-tag-pill">Pilihan Kurator</span>
-              <div class="explore-editorial-bottom">
-                <div>
-                  <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">Gaya Kasual Vintage Pilihan</h3>
-                  <div style="font-size:12px; color:rgba(255,255,255,0.85);">Kurasi jaket denim &amp; kemeja linen terawat.</div>
+          ${exploreCards.map((card, idx) => {
+            const safeImg = App.sanitizeUrl(card.image_url, { allowDataImage: true }) || (defaultExploreCards[idx]?.image_url || 'assets/images/banner-editorial.svg');
+            const targetCat = card.target_category || 'Pakaian';
+            const clickAttr = targetCat === 'Semua'
+              ? "Catalog.clearExploreCategoryFilter();"
+              : "Catalog.selectExploreCategory(this.dataset.cat);";
+            return `
+              <div class="explore-editorial-card" data-cat="${App.escapeHtml(targetCat)}" onclick="${clickAttr}">
+                <img class="explore-editorial-bg" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(card.title || 'Banner Kurasi')}" loading="lazy">
+                <div class="explore-editorial-overlay">
+                  <span class="explore-tag-pill">${App.escapeHtml(card.badge || 'Pilihan Kurator')}</span>
+                  <div class="explore-editorial-bottom">
+                    <div>
+                      <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">${App.escapeHtml(card.title || 'Pilihan Kurasi')}</h3>
+                      <div style="font-size:12px; color:rgba(255,255,255,0.85);">${App.escapeHtml(card.subtitle || '')}</div>
+                    </div>
+                    <div class="explore-arrow-circle">&rarr;</div>
+                  </div>
                 </div>
-                <div class="explore-arrow-circle">&rarr;</div>
               </div>
-            </div>
-          </div>
-
-          <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Elektronik & Gadget');">
-            <img class="explore-editorial-bg" src="assets/images/canon-camera.svg" alt="Kamera dan Audio Analog Klasik">
-            <div class="explore-editorial-overlay">
-              <span class="explore-tag-pill">Pilihan Kurator</span>
-              <div class="explore-editorial-bottom">
-                <div>
-                  <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">Kamera &amp; Audio Analog Klasik</h3>
-                  <div style="font-size:12px; color:rgba(255,255,255,0.85);">Kamera Canonet QL17 &amp; Walkman klasik.</div>
-                </div>
-                <div class="explore-arrow-circle">&rarr;</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Tas & Aksesori');">
-            <img class="explore-editorial-bg" src="assets/images/vintage-watch.svg" alt="Kulit Patina dan Jam Mekanik">
-            <div class="explore-editorial-overlay">
-              <span class="explore-tag-pill">Sorotan Koleksi</span>
-              <div class="explore-editorial-bottom">
-                <div>
-                  <h3 style="font-size:18px; font-weight:700; color:#FFFFFF; margin-bottom:4px;">Kulit Patina &amp; Jam Mekanik</h3>
-                  <div style="font-size:12px; color:rgba(255,255,255,0.85);">Tas kulit asli &amp; jam tangan Seiko otomatis.</div>
-                </div>
-                <div class="explore-arrow-circle">&rarr;</div>
-              </div>
-            </div>
-          </div>
+            `;
+          }).join('')}
         </div>
 
         <!-- Section: Browse Categories (5 Product Categories + Toko Pilihan Card) -->

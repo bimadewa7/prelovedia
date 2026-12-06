@@ -96,8 +96,41 @@
 
     // 3. Banners API
     if (urlPath.includes('banners.php')) {
+      if (action === 'list_explore') {
+        return await bridge.rpc('rpc_cms_explore_banners', {
+          p_action: 'list',
+          p_token: token,
+          p_payload: {}
+        });
+      }
+      if (action === 'save_explore') {
+        if (Array.isArray(payload.cards)) {
+          const uploadedCards = [];
+          for (const c of payload.cards) {
+            const card = { ...(c || {}) };
+            if (typeof card.image_url === 'string' && card.image_url.startsWith('data:')) {
+              const pubUrl = await bridge.uploadMedia('cms-banners', card.image_url, 'explore');
+              if (!pubUrl) {
+                throw new Error('Gagal mengunggah foto banner Jelajahi ke storage.');
+              }
+              card.image_url = pubUrl;
+            }
+            uploadedCards.push(card);
+          }
+          payload.cards = uploadedCards;
+        }
+        return await bridge.rpc('rpc_cms_explore_banners', {
+          p_action: 'save',
+          p_token: token,
+          p_payload: payload
+        });
+      }
       if (action === 'save' && typeof payload.image_url === 'string' && payload.image_url.startsWith('data:')) {
-        payload.image_url = await bridge.uploadMedia('cms-banners', payload.image_url, 'banners');
+        const pubUrl = await bridge.uploadMedia('cms-banners', payload.image_url, 'banners');
+        if (!pubUrl) {
+          throw new Error('Gagal mengunggah foto banner ke storage.');
+        }
+        payload.image_url = pubUrl;
       }
       return await bridge.rpc('rpc_catalog_action', {
         p_action: `banners:${action}`,

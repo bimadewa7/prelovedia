@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=%E9%98%AE%E6%A2%85" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=%E9%98%AE%E6%A2%85%E9%80%89" rel="stylesheet">
 
   <!-- Core CSS Tokens & Modules -->
   <link rel="stylesheet" href="assets/css/variables.css?v=20261205n">
@@ -42,6 +42,19 @@
       <div class="shop-ambient-mei-right">
         <span class="shop-ambient-mei-char">阮</span>
         <span class="shop-ambient-mei-char">梅</span>
+        <svg class="shop-ambient-seal" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="seal-rough" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="3" seed="7" result="n"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+          </defs>
+          <g filter="url(#seal-rough)">
+            <rect x="4" y="4" width="56" height="56" rx="6" fill="#c8312f"/>
+            <rect x="8.5" y="8.5" width="47" height="47" rx="3.5" fill="none" stroke="#F8FAFC" stroke-opacity="0.32" stroke-width="1.2"/>
+            <text x="32" y="45" text-anchor="middle" fill="#F8FAFC" font-family="'Ma Shan Zheng','KaiTi','STKaiti',serif" font-size="38">选</text>
+          </g>
+        </svg>
       </div>
     </div>
 

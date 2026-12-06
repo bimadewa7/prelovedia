@@ -5514,6 +5514,39 @@
   color: var(--fm-primary-hover);
 }
 
+/* Rice-Paper Ink Texture (all viewports, static) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='rp'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23rp)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+
+.shop-ambient-seal {
+  display: none;
+  pointer-events: none;
+}
+
+@media (min-width: 1100px) {
+  .shop-ambient-seal {
+    display: block;
+    position: absolute;
+    bottom: -22px;
+    left: -24px;
+    width: 64px;
+    height: 64px;
+    opacity: 0.75;
+    transform: rotate(-3deg);
+    pointer-events: none;
+  }
+}
+
 /* ============================================================
    Desktop Ambient Calligraphy ("阮梅", >= 1360px)
    ============================================================ */

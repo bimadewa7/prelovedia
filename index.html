@@ -520,30 +520,45 @@
   </main>
 
   <!-- ============================================================
-       Five Mart Footer (Ink Brand #1E3A8A, Accent #FACC15, Primary Line #BFDBFE)
+       Prelovedia Footer
        ============================================================ -->
   <footer class="shop-clean-footer no-print">
-    <div class="container" style="display:flex; flex-direction:column; gap:20px;">
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px;">
-        <div style="display:flex; align-items:flex-start; gap:12px;">
-          <span style="width:42px; height:42px; border-radius:12px; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; padding:4px; margin-top:2px; flex-shrink:0; box-shadow:0 4px 12px rgba(17,24,39,0.18);">
-            <img src="assets/images/favicon.svg" alt="Prelovedia" width="34" height="34">
-          </span>
-          <div>
-            <span style="font-family:var(--font-display); font-size:23px; font-weight:800; color:#FFFFFF; letter-spacing:-0.03em; text-transform:lowercase; line-height:1;">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:1px; left:50%; transform:translateX(-50%); width:5.5px; height:5.5px; border-radius:50%; background:#FACC15;"></span></span>a</span>
-            <p style="font-size:13px; color:#BFDBFE; margin-top:4px; max-width:540px; line-height:1.5;">
-              Marketplace Preloved Multi-Vendor dengan kurasi kondisi transparan dan sistem pembukuan terpisah.
-            </p>
+    <div class="container footer-inner">
+      <div class="footer-main-row">
+        <div class="footer-brand-col">
+          <a href="#catalog" class="footer-brand-wordmark" onclick="App.navigate('catalog'); return false;" aria-label="Prelovedia Beranda">
+            prelove<span class="footer-brand-accent">d</span><span class="footer-brand-i">&#305;<span class="footer-brand-dot" aria-hidden="true"></span></span>a
+          </a>
+          <p class="footer-brand-desc">
+            Marketplace barang preloved UMKM terkurasi dengan kondisi transparan dan transaksi aman.
+          </p>
+        </div>
+
+        <nav class="footer-nav-grid" aria-label="Navigasi Footer">
+          <div class="footer-nav-col">
+            <h3 class="footer-col-title">Jelajahi</h3>
+            <ul class="footer-nav-list">
+              <li><a href="#catalog" class="footer-nav-link" onclick="App.navigate('catalog'); return false;">Beranda</a></li>
+              <li><a href="#explore" class="footer-nav-link" onclick="App.navigate('explore'); return false;">Kategori &amp; Toko</a></li>
+              <li><a href="#deals" class="footer-nav-link" onclick="App.navigate('deals'); return false;">Diskon &amp; Promo</a></li>
+            </ul>
           </div>
-        </div>
+          <div class="footer-nav-col">
+            <h3 class="footer-col-title">Aktivitas</h3>
+            <ul class="footer-nav-list">
+              <li><a href="#favorites" class="footer-nav-link" onclick="App.navigate('favorites'); return false;">Wishlist</a></li>
+              <li><a href="#checkout" class="footer-nav-link" onclick="App.navigate('checkout'); return false;">Keranjang</a></li>
+              <li><a href="#orders" class="footer-nav-link" onclick="App.navigate('orders'); return false;">Pesanan Saya</a></li>
+            </ul>
+          </div>
+        </nav>
       </div>
+
       <div class="footer-bottom-bar">
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
-          <span style="color:#E2E8F0; font-size:13px;">&copy; 2026 Prelovedia. Marketplace Preloved Terkurasi.</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="footer-copy">&copy; 2026 Prelovedia. Marketplace Preloved Terkurasi.</span>
+        <div class="footer-legal-links">
           <a href="legal.html#ketentuan" class="footer-text-link">Ketentuan Layanan</a>
-          <span aria-hidden="true" style="color:#93C5FD;">&middot;</span>
+          <span class="footer-legal-dot" aria-hidden="true">&middot;</span>
           <a href="legal.html#privasi" class="footer-text-link">Kebijakan Privasi</a>
         </div>
       </div>

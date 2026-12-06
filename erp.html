@@ -27,6 +27,19 @@
   <!-- Mobile Drawer Backdrop -->
   <div id="workbench-backdrop" class="workbench-backdrop" onclick="Accounting.closeDrawer()" aria-hidden="true"></div>
 
+  <div id="erp-auth-gate" style="display:none; min-height:100vh; align-items:center; justify-content:center; padding:24px; background:var(--color-bg, #F9FAFB);">
+    <div class="card" style="max-width:420px; width:100%; text-align:center;">
+      <div class="card-body" style="padding:32px 24px;">
+        <h2 style="font-size:20px; font-weight:800; color:var(--color-ink); margin:0 0 8px;">Akses Khusus Akuntansi UMKM</h2>
+        <p style="font-size:13px; color:var(--color-muted); margin-bottom:20px;">Silakan masuk menggunakan akun Penjual untuk mengakses jurnal dan laporan keuangan UMKM.</p>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <a href="login.html?returnTo=erp.html" class="btn btn-primary">Masuk Akun Penjual &rarr;</a>
+          <a href="index.html" class="btn btn-secondary">Kembali ke Beranda</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==========================================================
        ERP ACCOUNTING WORKSPACE: Tampil jika terautentikasi vendor
        ========================================================== -->
@@ -142,7 +155,7 @@
         <div class="workbench-topbar-actions">
           <button type="button" class="theme-switch-btn" onclick="App.toggleTheme()" title="Ganti Tema Tampilan" aria-label="Ganti Tema Tampilan" aria-pressed="false">
             <span class="theme-switch-icon" aria-hidden="true"></span>
-            <span class="theme-switch-label">Light</span>
+            <span class="theme-switch-label">Terang</span>
           </button>
           <div class="workspace-segmented" role="navigation" aria-label="Beralih Ruang Kerja">
             <a href="index.html" class="workspace-seg-item">Katalog</a>

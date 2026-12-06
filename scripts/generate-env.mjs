@@ -34,6 +34,31 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   }
 }
 
+if (SUPABASE_URL && SUPABASE_URL.includes('your-project-ref')) {
+  console.error('[generate-env] Error: SUPABASE_URL masih berisi placeholder your-project-ref.');
+  process.exit(1);
+}
+
+if (SUPABASE_ANON_KEY && SUPABASE_ANON_KEY.startsWith('sb_secret_')) {
+  console.error('[generate-env] Error: Secret Key (sb_secret_) dilarang keras dimasukkan ke env.js frontend.');
+  process.exit(1);
+}
+
+if (SUPABASE_ANON_KEY) {
+  try {
+    const parts = SUPABASE_ANON_KEY.split('.');
+    if (parts.length === 3) {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+      if (payload && payload.role === 'service_role') {
+        console.error('[generate-env] Error: JWT service_role dilarang keras dimasukkan ke env.js frontend.');
+        process.exit(1);
+      }
+    }
+  } catch (_) {
+    // Non-JWT publishable key tetap diizinkan
+  }
+}
+
 const runtimeConfig = {
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
@@ -73,14 +98,24 @@ const buildVersion = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 8) || Da
 
 for (const file of publicHtmlFiles) {
   const srcFile = path.join(rootDir, file);
-  if (fs.existsSync(srcFile)) {
-    let html = fs.readFileSync(srcFile, 'utf8');
-    html = html.replace(
-      /(["'])(\/?assets\/(?:css|js)\/[^"']+?\.(?:css|js))(?:\?v=[^"']*)?\1/g,
-      `$1$2?v=${buildVersion}$1`
-    );
-    fs.writeFileSync(path.join(distDir, file), html, 'utf8');
+  if (!fs.existsSync(srcFile)) {
+    console.error(`[generate-env] Error: Berkas HTML publik wajib tidak ditemukan: ${file}`);
+    process.exit(1);
   }
+  let html = fs.readFileSync(srcFile, 'utf8');
+  html = html.replace(
+    /(["'])(\/?assets\/(?:css|js)\/[^"']+?\.(?:css|js))(?:\?v=[^"']*)?\1/g,
+    `$1$2?v=${buildVersion}$1`
+  );
+  fs.writeFileSync(path.join(distDir, file), html, 'utf8');
+}
+
+const unlistedHtml = fs
+  .readdirSync(rootDir)
+  .filter((name) => name.endsWith('.html') && !publicHtmlFiles.includes(name));
+if (unlistedHtml.length > 0) {
+  console.error(`[generate-env] Error: Berkas HTML root belum terdaftar di publicHtmlFiles: ${unlistedHtml.join(', ')}`);
+  process.exit(1);
 }
 
 const assetsSrc = path.join(rootDir, 'assets');

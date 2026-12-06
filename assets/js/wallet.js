@@ -229,7 +229,7 @@ const EscrowWallet = {
               <h4 style="font-size:14px; font-weight:700; margin:0 0 10px;">Ajukan Pencairan Dana (Withdraw)</h4>
               <div class="form-group" style="margin-bottom:10px;">
                 <label class="form-label" for="wd-request-amount" style="font-size:12px;">Nominal Penarikan (Rp) *</label>
-                <input type="number" id="wd-request-amount" class="form-control" min="${minWd}" max="${Math.floor(w.wallet_balance || 0)}" step="1000" value="${canWithdraw ? Math.floor(w.wallet_balance || 0) : ''}" placeholder="Min. ${minWd}" required ${!canWithdraw ? 'disabled' : ''}>
+                <input type="number" id="wd-request-amount" class="form-control" min="${minWd}" max="${Math.floor(w.wallet_balance || 0)}" step="1" value="${canWithdraw ? Math.floor(w.wallet_balance || 0) : ''}" placeholder="Min. ${minWd}" required ${!canWithdraw ? 'disabled' : ''}>
               </div>
               <div style="font-size:12px; color:var(--color-muted); line-height:1.5; margin-bottom:12px;">
                 Saldo yang masuk sudah bersih setelah potongan komisi platform. Tujuan pencairan aktif: <strong>${App.escapeHtml(payoutSummaryText)}</strong>.
@@ -383,10 +383,19 @@ const EscrowWallet = {
 
   async requestWithdraw(e) {
     e.preventDefault();
-    const amount = parseFloat(document.getElementById('wd-request-amount')?.value || 0);
-    if (!amount || amount <= 0) {
+    if (this._isWithdrawing) return;
+    const rawVal = document.getElementById('wd-request-amount')?.value || '0';
+    const amount = Math.trunc(Number(rawVal));
+    if (!Number.isFinite(amount) || amount <= 0) {
       App.toast('Masukkan nominal penarikan yang valid.', 'warning');
       return;
+    }
+    const submitBtn = e.target?.querySelector('button[type="submit"]');
+    this._isWithdrawing = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.dataset.prevText = submitBtn.textContent;
+      submitBtn.textContent = 'Mengirim...';
     }
     try {
       const res = await App.api('api/escrow.php?action=vendor_request_withdraw', 'POST', { amount });
@@ -397,6 +406,12 @@ const EscrowWallet = {
       await this.loadWalletModalContent();
     } catch (err) {
       App.toast(err.message, 'error');
+    } finally {
+      this._isWithdrawing = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        if (submitBtn.dataset.prevText) submitBtn.textContent = submitBtn.dataset.prevText;
+      }
     }
   }
 };

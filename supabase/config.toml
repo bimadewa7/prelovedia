@@ -1,0 +1,4 @@
+project_id = "hwlbmjmuaoeygqaliros"
+
+[functions.private-media]
+verify_jwt = false

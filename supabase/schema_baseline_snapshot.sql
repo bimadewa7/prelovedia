@@ -623,7 +623,6 @@ CREATE INDEX IF NOT EXISTS idx_psub_order ON public.payment_submissions USING bt
 CREATE INDEX IF NOT EXISTS idx_pje_date ON public.platform_journal_entries USING btree (entry_date DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_platform_journal_entries_created_by ON public.platform_journal_entries USING btree (created_by);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_platform_jrn_ref ON public.platform_journal_entries USING btree (source_type, reference_code) WHERE ((reference_code)::text <> ''::text);
-CREATE INDEX IF NOT EXISTS idx_pjl_entry ON public.platform_journal_lines USING btree (journal_entry_id);
 CREATE INDEX IF NOT EXISTS idx_platform_journal_lines_account_id ON public.platform_journal_lines USING btree (account_id);
 CREATE INDEX IF NOT EXISTS idx_platform_jrn_lines_entry ON public.platform_journal_lines USING btree (journal_entry_id);
 CREATE INDEX IF NOT EXISTS idx_pimages_prod ON public.product_images USING btree (product_id, is_primary, sort_order);
@@ -641,18 +640,16 @@ CREATE INDEX IF NOT EXISTS idx_vpm_vendor ON public.vendor_payment_methods USING
 CREATE INDEX IF NOT EXISTS idx_vendor_withdrawals_processed_by ON public.vendor_withdrawals USING btree (processed_by);
 CREATE INDEX IF NOT EXISTS idx_vendor_withdrawals_status ON public.vendor_withdrawals USING btree (status, id DESC);
 CREATE INDEX IF NOT EXISTS idx_vendor_withdrawals_vendor ON public.vendor_withdrawals USING btree (vendor_id, id DESC);
-CREATE INDEX IF NOT EXISTS idx_vw_status ON public.vendor_withdrawals USING btree (status, id DESC);
-CREATE INDEX IF NOT EXISTS idx_vw_vendor ON public.vendor_withdrawals USING btree (vendor_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_vendors_status ON public.vendors USING btree (status);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_vendors_store_name_lower ON public.vendors USING btree (lower((store_name)::text));
 
 -- -----------------------------------------------------------------------------
 -- 6. RLS Policies (public & storage.objects)
 -- -----------------------------------------------------------------------------
-DROP POLICY IF EXISTS "Public read active banners" ON public.banners; CREATE POLICY "Public read active banners" ON public.banners FOR SELECT TO anon, authenticated USING ((is_active = true));
+DROP POLICY IF EXISTS "Public read active banners" ON public.banners; CREATE POLICY "Public read active banners" ON public.banners FOR SELECT TO anon, authenticated USING (false);
 DROP POLICY IF EXISTS "Public read marketplace config" ON public.marketplace_config; CREATE POLICY "Public read marketplace config" ON public.marketplace_config FOR SELECT TO anon, authenticated USING (false);
-DROP POLICY IF EXISTS "Public read product images" ON public.product_images; CREATE POLICY "Public read product images" ON public.product_images FOR SELECT TO anon, authenticated USING (true);
-DROP POLICY IF EXISTS "Public read approved reviews" ON public.reviews; CREATE POLICY "Public read approved reviews" ON public.reviews FOR SELECT TO anon, authenticated USING ((moderation_status = 'disetujui'::review_mod_status));
+DROP POLICY IF EXISTS "Public read product images" ON public.product_images; CREATE POLICY "Public read product images" ON public.product_images FOR SELECT TO anon, authenticated USING (false);
+DROP POLICY IF EXISTS "Public read approved reviews" ON public.reviews; CREATE POLICY "Public read approved reviews" ON public.reviews FOR SELECT TO anon, authenticated USING (false);
 DROP POLICY IF EXISTS "Client upload media buckets" ON storage.objects;
 DROP POLICY IF EXISTS "Public read media buckets" ON storage.objects; CREATE POLICY "Public read media buckets" ON storage.objects FOR SELECT TO anon, authenticated USING ((bucket_id = ANY (ARRAY['product-images'::text, 'cms-banners'::text])));
 

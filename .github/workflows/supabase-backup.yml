@@ -20,6 +20,27 @@ jobs:
     timeout-minutes: 45
 
     steps:
+      - name: Validate required secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "ERROR: Secret SUPABASE_DB_URL belum diisi di Settings > Secrets and variables > Actions."
+            echo "Gunakan Session Pooler URI (IPv4) dari Supabase Dashboard > Connect."
+            exit 1
+          fi
+          if [ -z "$BACKUP_PASSPHRASE" ] || [ ${#BACKUP_PASSPHRASE} -lt 16 ]; then
+            echo "ERROR: Secret BACKUP_PASSPHRASE wajib diisi minimal 16 karakter acak di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "ERROR: Secret SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY wajib diisi agar backup Storage berjalan lengkap."
+            exit 1
+          fi
+
       - name: Purge legacy unencrypted backup artifacts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,21 +78,6 @@ jobs:
             })().catch(err => console.warn("Artifact purge skipped:", err.message));
           '
 
-      - name: Validate required secrets
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "ERROR: Secret SUPABASE_DB_URL belum diisi di Settings > Secrets and variables > Actions."
-            echo "Gunakan Session Pooler URI (IPv4) dari Supabase Dashboard > Connect."
-            exit 1
-          fi
-          if [ -z "$BACKUP_PASSPHRASE" ] || [ ${#BACKUP_PASSPHRASE} -lt 16 ]; then
-            echo "ERROR: Secret BACKUP_PASSPHRASE wajib diisi minimal 16 karakter acak di Settings > Secrets and variables > Actions agar hasil backup aman di repositori publik."
-            exit 1
-          fi
-
       - name: Install PostgreSQL 17 client & GnuPG
         run: |
           sudo apt-get update
@@ -93,11 +99,15 @@ jobs:
             echo "ERROR: Hasil pg_dump kosong (0 bytes). Periksa SUPABASE_DB_URL (Session pooler IPv4)."
             exit 1
           fi
+          cat <<'EOF' > "backup_work/db/pre_restore_extensions.sql"
+          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          CREATE EXTENSION IF NOT EXISTS pg_net;
+          EOF
           psql "$SUPABASE_DB_URL" -Atc "
             SELECT 'REVOKE ALL ON FUNCTION ' || p.oid::regprocedure || ' FROM PUBLIC, anon, authenticated;'
             FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace
-              AND (p.prosecdef = true OR p.proname IN ('hash_session_token', 'normalize_phone_id'))
+              AND (p.prosecdef = true OR p.proname IN ('hash_session_token', 'normalize_phone_id', 'json_safe_text'))
               AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
             UNION ALL
             SELECT 'GRANT EXECUTE ON FUNCTION ' || p.oid::regprocedure || ' TO anon, authenticated, service_role;'
@@ -106,7 +116,11 @@ jobs:
               AND p.proname LIKE 'rpc\_%' ESCAPE '\'
               AND has_function_privilege('anon', p.oid, 'EXECUTE')
             UNION ALL
-            SELECT 'REVOKE ALL ON TABLE public.private_system_secrets, public.auth_rate_limits, public.email_outbox, public.password_resets, public.user_sessions FROM PUBLIC, anon, authenticated;';
+            SELECT 'DO \$\$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY[''private_system_secrets'',''auth_rate_limits'',''email_outbox'',''email_otps'',''user_sessions'',''admin_audit_logs''] LOOP IF to_regclass(''public.'' || t) IS NOT NULL THEN EXECUTE format(''REVOKE ALL ON TABLE public.%I FROM PUBLIC, anon, authenticated'', t); END IF; END LOOP; END \$\$;'
+            UNION ALL
+            SELECT 'GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;'
+            UNION ALL
+            SELECT 'GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role; GRANT ALL ON ALL ROUTINES IN SCHEMA public TO service_role;';
           " > "backup_work/db/post_restore_security_grants.sql"
           psql "$SUPABASE_DB_URL" -Atc "
             SELECT 'DROP POLICY IF EXISTS ' || quote_ident(policyname) || ' ON storage.objects; CREATE POLICY '
@@ -125,7 +139,7 @@ jobs:
             FROM supabase_migrations.schema_migrations
             ORDER BY version;
           " > "backup_work/db/migrations_ledger.sql"
-          wc -l backup_work/db/prelovedia.sql backup_work/db/post_restore_security_grants.sql backup_work/db/storage_policies.sql backup_work/db/migrations_ledger.sql
+          wc -l backup_work/db/pre_restore_extensions.sql backup_work/db/prelovedia.sql backup_work/db/post_restore_security_grants.sql backup_work/db/storage_policies.sql backup_work/db/migrations_ledger.sql
 
       - name: Download Supabase Storage objects
         env:
@@ -191,7 +205,12 @@ jobs:
                   const res = await fetchWithRetry(`${sbUrl}/storage/v1/object/list/${bucket}`, {
                     method: "POST",
                     headers,
-                    body: JSON.stringify({ prefix, limit: 100, offset })
+                    body: JSON.stringify({
+                      prefix,
+                      limit: 100,
+                      offset,
+                      sortBy: { column: "name", order: "asc" }
+                    })
                   });
                   const rows = await res.json();
                   if (!Array.isArray(rows) || rows.length === 0) break;
@@ -214,20 +233,30 @@ jobs:
               const bucketsCfg = await bucketsCfgRes.json();
               fs.writeFileSync(path.join(outRoot, "buckets-config.json"), JSON.stringify(bucketsCfg, null, 2));
 
+              const dynamicBuckets = Array.isArray(bucketsCfg)
+                ? bucketsCfg.map(b => b && b.id).filter(Boolean)
+                : [];
+              const targetBuckets = Array.from(new Set([...buckets, ...dynamicBuckets]));
+
               const manifest = { skipped: false, generated_at: new Date().toISOString(), buckets: {} };
-              for (const bucket of buckets) {
+              for (const bucket of targetBuckets) {
                 const objects = await listPrefix(bucket, "");
                 manifest.buckets[bucket] = [];
-                for (const obj of objects) {
-                  const dlUrl = `${sbUrl}/storage/v1/object/${bucket}/${obj.path.split("/").map(encodeURIComponent).join("/")}`;
-                  const dlRes = await fetchWithRetry(dlUrl, { headers: authHeaders });
-                  const buf = Buffer.from(await dlRes.arrayBuffer());
-                  const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
-                  const mimetype = (obj.metadata && obj.metadata.mimetype) || dlRes.headers.get("content-type") || fallbackMime(obj.path);
-                  const dest = path.join(outRoot, bucket, obj.path);
-                  fs.mkdirSync(path.dirname(dest), { recursive: true });
-                  fs.writeFileSync(dest, buf);
-                  manifest.buckets[bucket].push({ path: obj.path, bytes: buf.length, mimetype, sha256 });
+                const concurrency = 5;
+                for (let idx = 0; idx < objects.length; idx += concurrency) {
+                  const batch = objects.slice(idx, idx + concurrency);
+                  const results = await Promise.all(batch.map(async (obj) => {
+                    const dlUrl = `${sbUrl}/storage/v1/object/${bucket}/${obj.path.split("/").map(encodeURIComponent).join("/")}`;
+                    const dlRes = await fetchWithRetry(dlUrl, { headers: authHeaders });
+                    const buf = Buffer.from(await dlRes.arrayBuffer());
+                    const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
+                    const mimetype = (obj.metadata && obj.metadata.mimetype) || dlRes.headers.get("content-type") || fallbackMime(obj.path);
+                    const dest = path.join(outRoot, bucket, obj.path);
+                    fs.mkdirSync(path.dirname(dest), { recursive: true });
+                    fs.writeFileSync(dest, buf);
+                    return { path: obj.path, bytes: buf.length, mimetype, sha256 };
+                  }));
+                  manifest.buckets[bucket].push(...results);
                 }
                 console.log(`Bucket ${bucket}: ${manifest.buckets[bucket].length} files downloaded.`);
               }
@@ -257,6 +286,7 @@ jobs:
           sha256sum "$ENC_FILE" > "${ENC_FILE}.sha256"
           sha256sum -c "${ENC_FILE}.sha256"
           gpg --list-packets "$ENC_FILE" >/dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --decrypt "$ENC_FILE" | tar -tzf - > /dev/null
           if ls backup_work *.sql *.tar.gz >/dev/null 2>&1; then
             echo "ERROR: File backup mentah masih ditemukan di workspace runner."
             exit 1
@@ -283,12 +313,12 @@ jobs:
           BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
         run: |
           set -euo pipefail
-          ENDPOINT_FLAG=""
+          AWS_ARGS=()
           if [ -n "$BACKUP_S3_ENDPOINT" ]; then
-            ENDPOINT_FLAG="--endpoint-url $BACKUP_S3_ENDPOINT"
+            AWS_ARGS+=(--endpoint-url "$BACKUP_S3_ENDPOINT")
           fi
           for f in prelovedia-backup-*.tar.gz.gpg prelovedia-backup-*.tar.gz.gpg.sha256; do
-            aws s3 cp "$f" "s3://${BACKUP_S3_BUCKET}/prelovedia/${f}" $ENDPOINT_FLAG
+            aws s3 cp "$f" "s3://${BACKUP_S3_BUCKET}/prelovedia/${f}" "${AWS_ARGS[@]}"
           done
 
       - name: Upload encrypted backup artifact (fallback when private S3/R2 not configured)
@@ -302,6 +332,24 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      - name: Ping backup dead-man's switch heartbeat (if configured)
+        if: success()
+        env:
+          BACKUP_HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+        run: |
+          if [ -n "$BACKUP_HEARTBEAT_URL" ]; then
+            node -e '
+              fetch(process.env.BACKUP_HEARTBEAT_URL, { method: "GET", signal: AbortSignal.timeout(10000) })
+                .then(res => { if (!res.ok) console.warn("Heartbeat HTTP", res.status); })
+                .catch(err => console.warn("Heartbeat warning:", err.message));
+            '
+          fi
+
+      - name: Cleanup runner workspace
+        if: always()
+        run: |
+          rm -rf backup_work prelovedia-backup-*.tar.gz prelovedia-backup-*.tar.gz.gpg prelovedia-backup-*.tar.gz.gpg.sha256 || true
+
       - name: Notify on backup failure
         if: failure()
         env:
@@ -312,13 +360,15 @@ jobs:
           echo "ERROR: Backup workflow gagal! Periksa log GitHub Actions run #${RUN_ID}."
           if [ -n "$BACKUP_ALERT_WEBHOOK_URL" ]; then
             node -e '
+              const runUrl = `https://github.com/${process.env.REPO}/actions/runs/${process.env.RUN_ID}`;
+              const msg = `[ALERT] Backup Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})\nLog: ${runUrl}`;
               fetch(process.env.BACKUP_ALERT_WEBHOOK_URL, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  text: `[ALERT] Backup Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`,
-                  content: `[ALERT] Backup Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`
-                })
-              }).catch(() => {});
+                body: JSON.stringify({ text: msg, content: msg }),
+                signal: AbortSignal.timeout(10000)
+              })
+                .then(res => { if (!res.ok) console.error("Webhook gagal HTTP", res.status); })
+                .catch(err => console.error("Webhook error:", err.message));
             '
           fi

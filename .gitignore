@@ -22,3 +22,8 @@ Thumbs.db
 node_modules/
 .vercel/
 dist/
+backup_work/
+prelovedia-extracted-*/
+*.tar.gz
+*.tar.gz.gpg
+*.tar.gz.gpg.sha256

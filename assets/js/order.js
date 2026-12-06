@@ -30,7 +30,7 @@ const Order = {
     return map[String(status || '').toLowerCase()] || '';
   },
 
-  initCheckout() {
+  async initCheckout(opts = {}) {
     const container = document.getElementById('checkout-container');
     if (!container) return;
 
@@ -67,8 +67,36 @@ const Order = {
       return;
     }
 
-    // Pastikan hanya 1 toko yang tercentang aktif secara default
+    // Sinkronkan harga & stok terbaru dari server saat masuk checkout agar stale cart segera diperbarui
     let cartModified = false;
+    if (!opts.skipSync) {
+      try {
+        const syncRes = await App.api('api/products.php?action=list&limit=200');
+        const liveMap = new Map((syncRes.products || []).map(p => [Number(p.id), p]));
+        App.cart.forEach(item => {
+          const live = liveMap.get(Number(item.product_id));
+          if (!live) return;
+          let livePrice = Number(live.price || item.price);
+          let liveStock = Math.max(0, parseInt(live.stock_quantity, 10) || 0);
+          if (item.selected_variant && Array.isArray(live.variants)) {
+            const matchedVar = live.variants.find(v => v.name === item.selected_variant);
+            if (matchedVar) {
+              liveStock = Math.max(0, parseInt(matchedVar.stock, 10) || 0);
+              if (matchedVar.price !== undefined) livePrice = Number(matchedVar.price);
+            }
+          }
+          if (liveStock !== item.max_stock || livePrice !== item.price) {
+            item.max_stock = liveStock;
+            item.price = livePrice;
+            if (liveStock > 0 && item.quantity > liveStock) item.quantity = liveStock;
+            if (liveStock <= 0) item.selected = false;
+            cartModified = true;
+          }
+        });
+      } catch (_) {}
+    }
+
+    // Pastikan hanya 1 toko yang tercentang aktif secara default
     const selectedVendors = new Set(
       App.cart.filter(i => i.selected === true).map(i => i.vendor_id || 1)
     );
@@ -275,7 +303,7 @@ const Order = {
     }
 
     App.saveCart();
-    this.initCheckout();
+    this.initCheckout({ skipSync: true });
   },
 
   toggleStoreSelect(vendorId, isChecked) {
@@ -296,7 +324,7 @@ const Order = {
     }
 
     App.saveCart();
-    this.initCheckout();
+    this.initCheckout({ skipSync: true });
   },
 
   async updateQuantity(index, delta) {
@@ -310,20 +338,25 @@ const Order = {
       }
       return;
     }
-    const maxStock = parseInt(item.max_stock, 10) || 999;
+    const parsedMax = parseInt(item.max_stock, 10);
+    const maxStock = Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : 0;
+    if (maxStock <= 0) {
+      App.toast(`Stok produk "${item.name}" saat ini habis.`, 'warning');
+      return;
+    }
     if (newQty > maxStock) {
       App.toast(`Stok produk "${item.name}" hanya tersedia ${maxStock} unit.`, 'warning');
       return;
     }
     item.quantity = newQty;
     App.saveCart();
-    this.initCheckout();
+    this.initCheckout({ skipSync: true });
   },
 
   removeItem(index) {
     App.cart.splice(index, 1);
     App.saveCart();
-    this.initCheckout();
+    this.initCheckout({ skipSync: true });
   },
 
   async submitCheckout(e) {
@@ -768,44 +801,49 @@ const Order = {
           const ret = o.return_request || {};
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:16px; background:var(--color-warning-bg, #FAF2EF); border:1px solid var(--color-border); border-radius:8px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
                 <h4 style="font-weight:700; color:var(--color-clay); margin:0; font-size:15px; display:inline-flex; align-items:center; gap:6px;">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                  <span>Pengajuan Retur Sedang Ditinjau Toko</span>
+                  <span>${ret.status === 'mediasi_admin' ? 'Retur Dalam Mediasi Admin Platform' : 'Pengajuan Retur Sedang Ditinjau Toko'}</span>
                 </h4>
-                <span class="badge badge-danger">Menunggu Persetujuan Penjual</span>
+                <span class="badge badge-danger">${ret.status === 'mediasi_admin' ? 'Mediasi Admin' : 'Menunggu Persetujuan Penjual'}</span>
               </div>
               <div style="font-size:13px; color:var(--color-ink); background:var(--color-surface, #FFFFFF); padding:10px 12px; border-radius:6px; border:1px solid var(--color-border); margin-bottom:8px;">
                 <div><strong>Alasan Retur:</strong> ${App.escapeHtml(ret.reason || 'Barang tidak sesuai')}</div>
                 <div><strong>Keterangan Keluhan:</strong> <em>${App.escapeHtml(ret.notes || '-')}</em></div>
                 <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">Diajukan pada: ${App.formatDateTime(ret.requested_at)}</div>
               </div>
-              <div style="font-size:12px; color:var(--color-muted);">
-                Penjual akan meninjau pengajuan retur Anda. Jika disetujui, Anda dapat mengembalikan barang untuk pengembalian dana.
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--color-muted);">
+                <span>${ret.status === 'mediasi_admin' ? 'Admin sedang meninjau sengketa retur Anda secara objektif.' : 'Penjual akan meninjau pengajuan retur Anda. Jika butuh bantuan lebih lanjut, ajukan mediasi ke Admin.'}</span>
+                ${ret.status !== 'mediasi_admin' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="Order.escalateReturn(${o.id})">Ajukan Mediasi Admin</button>` : ''}
               </div>
             </div>
           `;
         } else if (o.order_status === 'retur') {
+          const cleanVendorWa = App.normalizePhone(o.whatsapp_number);
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:16px; background:var(--color-danger-bg, #FDF0EF); border:1px solid var(--color-border); border-radius:8px;">
-              <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px; font-size:15px;">✓ Pengajuan Retur Disetujui Penjual</div>
+              <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px; font-size:15px;">&#10003; Pengajuan Retur Disetujui${o.refund_amount ? ` &bull; Refund ${App.formatRupiah(o.refund_amount)}` : ''}</div>
               <p style="font-size:13px; color:var(--color-ink); margin-bottom:6px;">
-                Toko telah menyetujui pengembalian barang pesanan ini. Silakan hubungi penjual via WhatsApp resmi toko untuk konfirmasi alamat retur.
+                ${o.refund_reason ? App.escapeHtml(o.refund_reason) : 'Pengembalian barang pesanan ini telah disetujui. Silakan hubungi penjual atau Admin Escrow untuk proses pengembalian dana.'}
               </p>
-              ${o.whatsapp_number ? `
-                <a href="https://wa.me/${App.escapeHtml(o.whatsapp_number)}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="background:var(--color-success); border-color:var(--color-success); color:#FFFFFF;">
-                  Hubungi Penjual via WhatsApp ↗
+              ${cleanVendorWa ? `
+                <a href="https://wa.me/${cleanVendorWa}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:var(--color-success); border-color:var(--color-success); color:#FFFFFF;">
+                  Hubungi Penjual via WhatsApp &nearr;
                 </a>
               ` : ''}
             </div>
           `;
         } else if (o.order_status === 'selesai') {
+          const rejRet = (o.return_request && o.return_request.status === 'ditolak') ? o.return_request : null;
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:14px 16px; background:var(--color-success-bg, #E8F3ED); border:1px solid var(--color-border); border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <div>
                 <div style="font-weight:700; color:var(--color-success); font-size:14px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis)' : ''}</div>
                 <div style="font-size:12px; color:var(--color-muted);">Dana Escrow telah diteruskan ke penjual setelah konfirmasi selesai.</div>
+                ${rejRet ? `<div style="font-size:12px; color:var(--color-danger); margin-top:4px;">Pengajuan retur ditolak: ${App.escapeHtml(rejRet.review_note || '-')}</div>` : ''}
               </div>
+              ${rejRet ? `<button type="button" class="btn btn-secondary btn-sm" onclick="Order.escalateReturn(${o.id})">Ajukan Mediasi Admin</button>` : ''}
             </div>
           `;
         } else if (o.order_status === 'menunggu_pembayaran' || o.order_status === 'menunggu_konfirmasi') {
@@ -1078,6 +1116,29 @@ const Order = {
         reason: 'Dibatalkan oleh pembeli'
       });
       App.toast(res.message, 'success');
+      this.loadOrderDetail(orderId);
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  async escalateReturn(orderId) {
+    const reason = await App.prompt(
+      'Tuliskan alasan singkat permintaan mediasi Admin atas sengketa retur pesanan ini:',
+      {
+        title: 'Ajukan Mediasi Admin',
+        placeholder: 'Contoh: Penjual menolak retur padahal barang tidak sesuai foto...',
+        confirmText: 'Kirim ke Admin',
+        allowEmpty: false
+      }
+    );
+    if (reason === null) return;
+    try {
+      const res = await App.api('api/orders.php?action=escalate_return', 'POST', {
+        id: orderId,
+        notes: reason
+      });
+      App.toast((res && res.message) || 'Sengketa retur dikirim untuk mediasi Admin.', 'success');
       this.loadOrderDetail(orderId);
     } catch (err) {
       App.toast(err.message, 'error');

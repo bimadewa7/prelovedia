@@ -745,7 +745,7 @@
               <div class="signup-field">
                 <label class="signup-label" for="buyer-password">Kata Sandi *</label>
                 <div class="password-input-wrap">
-                  <input type="password" id="buyer-password" class="signup-input" placeholder="Minimal 6 karakter" minlength="6" required autocomplete="new-password">
+                  <input type="password" id="buyer-password" class="signup-input" placeholder="Minimal 8 karakter" minlength="8" required autocomplete="new-password">
                   <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('buyer-password', this)" aria-label="Tampilkan atau sembunyikan kata sandi">
                     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                   </button>
@@ -754,7 +754,7 @@
               <div class="signup-field">
                 <label class="signup-label" for="buyer-password-confirm">Ulangi Kata Sandi *</label>
                 <div class="password-input-wrap">
-                  <input type="password" id="buyer-password-confirm" class="signup-input" placeholder="Ketik ulang sandi" minlength="6" required autocomplete="new-password">
+                  <input type="password" id="buyer-password-confirm" class="signup-input" placeholder="Ketik ulang sandi" minlength="8" required autocomplete="new-password">
                   <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('buyer-password-confirm', this)" aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi">
                     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                   </button>
@@ -813,7 +813,7 @@
                 <div class="signup-field">
                   <label class="signup-label" for="vendor-password">Kata Sandi *</label>
                   <div class="password-input-wrap">
-                    <input type="password" id="vendor-password" class="signup-input" placeholder="Minimal 6 karakter" minlength="6" required autocomplete="new-password">
+                    <input type="password" id="vendor-password" class="signup-input" placeholder="Minimal 8 karakter" minlength="8" required autocomplete="new-password">
                     <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('vendor-password', this)" aria-label="Tampilkan atau sembunyikan kata sandi">
                       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     </button>
@@ -822,7 +822,7 @@
                 <div class="signup-field">
                   <label class="signup-label" for="vendor-password-confirm">Ulangi Kata Sandi *</label>
                   <div class="password-input-wrap">
-                    <input type="password" id="vendor-password-confirm" class="signup-input" placeholder="Ketik ulang sandi" minlength="6" required autocomplete="new-password">
+                    <input type="password" id="vendor-password-confirm" class="signup-input" placeholder="Ketik ulang sandi" minlength="8" required autocomplete="new-password">
                     <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('vendor-password-confirm', this)" aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi">
                       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     </button>
@@ -1089,8 +1089,8 @@
           document.getElementById('vendor-whatsapp').focus();
           return;
         }
-        if (pwd.length < 6) {
-          showRegisterError('Kata sandi minimal 6 karakter.');
+        if (pwd.length < 8) {
+          showRegisterError('Kata sandi minimal 8 karakter.');
           document.getElementById('vendor-password').focus();
           return;
         }
@@ -1145,8 +1145,8 @@
         showRegisterError('Nomor HP / WhatsApp harus 9 sampai 15 digit.');
         return;
       }
-      if (password.length < 6) {
-        showRegisterError('Kata sandi minimal 6 karakter.');
+      if (password.length < 8) {
+        showRegisterError('Kata sandi minimal 8 karakter.');
         return;
       }
       if (password !== passwordConfirm) {

@@ -1773,14 +1773,21 @@ const Accounting = {
         });
       });
 
-      const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + rows.map(e => e.map(i => `"${String(i ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-      const encodedUri = encodeURI(csvContent);
+      const safeCsvCell = (v) => {
+        const raw = String(v ?? '');
+        const escaped = /^[=+\-@\t\r]/.test(raw) ? "'" + raw : raw;
+        return `"${escaped.replace(/"/g, '""')}"`;
+      };
+      const csvText = '\uFEFF' + rows.map(e => e.map(safeCsvCell).join(',')).join('\n');
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
+      link.setAttribute('href', blobUrl);
       link.setAttribute('download', `Laporan_Keuangan_ME_${storeName.replace(/\s+/g, '_')}_${this.getLocalDateStr()}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
 
       App.toast('Laporan keuangan lengkap (Laba Rugi, Neraca, Neraca Saldo, Jurnal & COA) berhasil diekspor.', 'success');
     } catch (err) {

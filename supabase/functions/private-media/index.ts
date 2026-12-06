@@ -1,11 +1,30 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 
 const DEFAULT_ORIGIN = 'https://prelovedia.vercel.app';
-const ALLOWED_ORIGIN_RE = /^(https:\/\/[a-z0-9-]*prelovedia[a-z0-9-]*\.vercel\.app|http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)$/i;
+
+function getAllowedOrigins(): Set<string> {
+  const raw = (Deno.env.get('ALLOWED_ORIGINS') || DEFAULT_ORIGIN).trim();
+  const list = raw
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return new Set(list.length ? list : [DEFAULT_ORIGIN]);
+}
+
+function isOriginAllowed(reqOrigin: string): boolean {
+  if (!reqOrigin) return false;
+  const clean = reqOrigin.replace(/\/+$/, '');
+  if (getAllowedOrigins().has(clean)) return true;
+  const allowLocal = Deno.env.get('ALLOW_LOCALHOST_CORS') === 'true' || Deno.env.get('DENO_ENV') === 'development';
+  if (allowLocal && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(clean)) {
+    return true;
+  }
+  return false;
+}
 
 function getCorsHeaders(req: Request) {
   const reqOrigin = (req.headers.get('origin') || '').trim();
-  const allowOrigin = ALLOWED_ORIGIN_RE.test(reqOrigin) ? reqOrigin : DEFAULT_ORIGIN;
+  const allowOrigin = isOriginAllowed(reqOrigin) ? reqOrigin : DEFAULT_ORIGIN;
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-session-token',
@@ -17,6 +36,8 @@ function getCorsHeaders(req: Request) {
 const PRIVATE_BUCKETS = new Set(['payment-proofs', 'vendor-qris']);
 const PUBLIC_BUCKETS = new Set(['product-images', 'cms-banners']);
 const ALL_BUCKETS = new Set(['payment-proofs', 'vendor-qris', 'product-images', 'cms-banners']);
+const MAX_JSON_CONTENT_LENGTH = 7_500_000;
+const MAX_DATAURL_CHARS = 7_200_000;
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -99,6 +120,11 @@ Deno.serve(async (req) => {
     return jsonRes(req, { success: false, message: 'Method not allowed' }, 405);
   }
 
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_CONTENT_LENGTH) {
+    return jsonRes(req, { success: false, message: 'Ukuran payload melebihi batas maksimal (5 MB gambar).' }, 413);
+  }
+
   const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   if (!supabaseUrl || !serviceKey) {
@@ -123,7 +149,11 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown> = {};
   try {
-    body = await req.json();
+    const rawText = await req.text();
+    if (rawText.length > MAX_JSON_CONTENT_LENGTH) {
+      return jsonRes(req, { success: false, message: 'Ukuran payload melebihi batas maksimal (5 MB gambar).' }, 413);
+    }
+    body = JSON.parse(rawText || '{}');
   } catch {
     return jsonRes(req, { success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
@@ -132,6 +162,7 @@ Deno.serve(async (req) => {
   const uid = Number(user.id);
   const vid = user.vendor_id ? Number(user.vendor_id) : null;
   const isAdmin = user.role === 'admin';
+  const isSuspendedStore = !isAdmin && user.role === 'vendor' && user.store_status === 'ditangguhkan';
 
   if (action === 'upload') {
     const bucket = String(body.bucket || '');
@@ -141,38 +172,25 @@ Deno.serve(async (req) => {
     if ((bucket === 'vendor-qris' || bucket === 'product-images' || bucket === 'cms-banners') && user.role !== 'vendor' && !isAdmin) {
       return jsonRes(req, { success: false, message: 'Hanya penjual atau admin yang dapat mengunggah media toko/katalog.' }, 403);
     }
+    if (isSuspendedStore && bucket !== 'payment-proofs') {
+      return jsonRes(req, { success: false, message: 'Toko sedang ditangguhkan sehingga tidak dapat mengunggah media toko.' }, 403);
+    }
 
-    // Per-user upload throttling (max 40 uploads per 10 minutes)
-    const rlIdentifier = `uid:${uid}`;
-    const nowIso = new Date().toISOString();
-    const { data: rlRow } = await admin
-      .from('auth_rate_limits')
-      .select('attempt_count, window_started_at, locked_until')
-      .eq('identifier', rlIdentifier)
-      .eq('action_type', 'media_upload')
-      .maybeSingle();
-
-    const tenMinAgo = Date.now() - 10 * 60 * 1000;
-    if (rlRow && rlRow.locked_until && new Date(rlRow.locked_until).getTime() > Date.now()) {
+    const { data: rlData } = await admin.rpc('internal_check_rate_limit', {
+      p_identifier: `uid:${uid}`,
+      p_action_type: 'media_upload',
+      p_max_attempts: 40,
+      p_window_minutes: 10,
+      p_lock_minutes: 10,
+    });
+    if (rlData && rlData.allowed === false) {
       return jsonRes(req, { success: false, message: 'Terlalu banyak unggahan dalam waktu singkat. Coba lagi dalam beberapa menit.' }, 429);
     }
 
-    const inWindow = rlRow && new Date(rlRow.window_started_at).getTime() >= tenMinAgo;
-    const nextCount = inWindow ? Number(rlRow.attempt_count || 0) + 1 : 1;
-    const lockUntil = inWindow && nextCount >= 40 ? new Date(Date.now() + 10 * 60 * 1000).toISOString() : null;
-    await admin.from('auth_rate_limits').upsert(
-      {
-        identifier: rlIdentifier,
-        action_type: 'media_upload',
-        attempt_count: nextCount,
-        window_started_at: inWindow ? rlRow.window_started_at : nowIso,
-        locked_until: lockUntil,
-        updated_at: nowIso,
-      },
-      { onConflict: 'identifier,action_type' }
-    );
-
     const dataUrl = String(body.dataUrl || '');
+    if (dataUrl.length > MAX_DATAURL_CHARS) {
+      return jsonRes(req, { success: false, message: 'Ukuran gambar maksimal 5 MB.' }, 413);
+    }
     const m = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
     if (!m) {
       return jsonRes(req, { success: false, message: 'Format gambar harus PNG, JPG, WEBP, atau GIF (base64).' }, 400);
@@ -232,7 +250,18 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'sign_batch') {
-    const urls = Array.isArray(body.urls) ? body.urls.slice(0, 50) : [];
+    const { data: signRl } = await admin.rpc('internal_check_rate_limit', {
+      p_identifier: `uid:${uid}`,
+      p_action_type: 'media_sign',
+      p_max_attempts: 120,
+      p_window_minutes: 10,
+      p_lock_minutes: 10,
+    });
+    if (signRl && signRl.allowed === false) {
+      return jsonRes(req, { success: false, message: 'Terlalu banyak permintaan akses media. Coba lagi nanti.' }, 429);
+    }
+
+    const urls = Array.isArray(body.urls) ? body.urls.slice(0, 100) : [];
     const grouped: Record<string, Array<{ orig: string; path: string }>> = {
       'payment-proofs': [],
       'vendor-qris': [],
@@ -251,14 +280,13 @@ Deno.serve(async (req) => {
     };
 
     if (!isAdmin && (grouped['payment-proofs'].length > 0 || grouped['vendor-qris'].length > 0)) {
-      const addAllowedUrl = (rawUrl: unknown, expectedBucket: string) => {
+      const addAllowedUrl = (rawUrl: unknown, expectedBucket: string, requiredPrefix?: string) => {
         const parsed = parseBucketPath(rawUrl);
-        if (parsed && parsed.bucket === expectedBucket) {
-          allowed[expectedBucket].add(parsed.path);
-        }
+        if (!parsed || parsed.bucket !== expectedBucket) return;
+        if (requiredPrefix && !parsed.path.startsWith(requiredPrefix)) return;
+        allowed[expectedBucket].add(parsed.path);
       };
 
-      // Buyer orders -> buyer can sign their own payment submissions & active payment QRIS of ongoing/active orders
       const { data: buyerOrders } = await admin
         .from('orders')
         .select('id, vendor_id, order_status')
@@ -282,7 +310,7 @@ Deno.serve(async (req) => {
           .select('proof_path')
           .in('order_id', buyerOrderIds);
         if (Array.isArray(subs)) {
-          for (const s of subs) addAllowedUrl(s.proof_path, 'payment-proofs');
+          for (const s of subs) addAllowedUrl(s.proof_path, 'payment-proofs', `u_${uid}/`);
         }
       }
 
@@ -290,11 +318,11 @@ Deno.serve(async (req) => {
       if (pmVendorIds.length > 0) {
         const { data: pms } = await admin
           .from('vendor_payment_methods')
-          .select('qr_image_path')
+          .select('vendor_id, qr_image_path')
           .in('vendor_id', pmVendorIds)
           .eq('is_active', true);
         if (Array.isArray(pms)) {
-          for (const pm of pms) addAllowedUrl(pm.qr_image_path, 'vendor-qris');
+          for (const pm of pms) addAllowedUrl(pm.qr_image_path, 'vendor-qris', `v_${pm.vendor_id}/`);
         }
       }
 
@@ -304,7 +332,7 @@ Deno.serve(async (req) => {
           .select('payout_qris_url')
           .eq('id', vid)
           .maybeSingle();
-        if (vRow) addAllowedUrl(vRow.payout_qris_url, 'vendor-qris');
+        if (vRow) addAllowedUrl(vRow.payout_qris_url, 'vendor-qris', `v_${vid}/`);
 
         const { data: wds } = await admin
           .from('vendor_withdrawals')
@@ -312,8 +340,11 @@ Deno.serve(async (req) => {
           .eq('vendor_id', vid);
         if (Array.isArray(wds)) {
           for (const wd of wds) {
-            addAllowedUrl(wd.qris_image_url, 'vendor-qris');
-            addAllowedUrl(wd.transfer_proof_url, 'payment-proofs');
+            addAllowedUrl(wd.qris_image_url, 'vendor-qris', `v_${vid}/`);
+            const parsedProof = parseBucketPath(wd.transfer_proof_url);
+            if (parsedProof && parsedProof.bucket === 'payment-proofs' && /^(?:admin|u_\d+)\//.test(parsedProof.path)) {
+              allowed['payment-proofs'].add(parsedProof.path);
+            }
           }
         }
       }

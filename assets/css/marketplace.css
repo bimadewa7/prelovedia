@@ -258,8 +258,19 @@
 @media (min-width: 900px) {
   .shop-top-header {
     max-width: none;
-    padding: 16px 28px 12px;
+    min-height: 76px;
+    padding: 15px 28px 12px;
     justify-content: center;
+    background-color: transparent;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, padding 0.2s ease;
+  }
+
+  .shop-top-header.is-scrolled {
+    background-color: rgba(248, 250, 252, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
   }
 
   .shop-top-header .shop-brand-mark {
@@ -298,6 +309,8 @@
 
   .shop-top-header .shop-header-omnibox {
     margin: 0 auto;
+    width: min(520px, calc(100vw - 470px));
+    min-width: 240px;
   }
 
   .shop-top-header .shop-top-header-right {
@@ -315,6 +328,19 @@
     bottom: auto;
     left: auto;
     transform-origin: top right;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1180px) {
+  .shop-top-header .shop-brand-mark .shop-brand-wordmark {
+    font-size: 26px;
+  }
+
+  .shop-top-header .shop-header-omnibox {
+    margin-left: 168px;
+    margin-right: 120px;
+    width: auto;
+    max-width: 440px;
   }
 }
 
@@ -2027,9 +2053,14 @@
   transform: scale(1.03);
 }
 
-.category-carousel-track .product-condition-tag,
+.category-carousel-track .product-condition-tag {
+  font-size: 10px;
+  padding: 2px 7px;
+}
+
 .category-carousel-track .product-discount-pill {
-  display: none;
+  font-size: 10px;
+  padding: 2px 7px;
 }
 
 .category-carousel-track .btn-favorite-card {
@@ -2075,7 +2106,7 @@
 
 .category-carousel-track .product-price-strike {
   font-size: 11px;
-  color: #9CA3AF;
+  color: var(--color-muted-gray, #64748B);
 }
 
 @media (max-width: 640px) {
@@ -2478,7 +2509,8 @@
   transform: translateX(-50%) translateY(0) scale(1);
 }
 
-.floating-bottom-omnibox-wrap.is-leaving {
+.floating-bottom-omnibox-wrap.is-leaving,
+.floating-bottom-omnibox-wrap.is-near-footer {
   opacity: 0;
   transform: translateX(-50%) translateY(14px) scale(0.97);
   pointer-events: none;
@@ -5466,6 +5498,10 @@
   color: #F8FAFC !important;
 }
 
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .skeleton-shimmer {
+  background-color: #1E293B;
+}
+
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-brand-mark,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-user-capsule,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-header-omnibox,
@@ -5490,6 +5526,19 @@
   background: var(--fm-surface) !important;
   border-color: var(--fm-border) !important;
   color: var(--fm-ink);
+}
+
+@media (min-width: 900px) {
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-header .shop-brand-mark {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-header.is-scrolled {
+    background-color: rgba(15, 23, 42, 0.88) !important;
+    border-bottom-color: rgba(148, 163, 184, 0.14) !important;
+  }
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workspace-segmented {
@@ -5696,8 +5745,13 @@
   color: var(--color-danger);
 }
 
-/* Rice-Paper Ink Texture (all viewports, static) */
-body::before {
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-carousel-track .product-price-strike,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .product-price-strike {
+  color: #94A3B8;
+}
+
+/* Rice-Paper Ink Texture (scoped to marketplace body, static) */
+body.shop-body::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -5710,33 +5764,24 @@ body::before {
   background-size: 180px 180px;
 }
 
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) body.shop-body::before {
+  mix-blend-mode: soft-light;
+  opacity: 0.025;
+}
+
 .shop-ambient-seal {
   display: none;
   pointer-events: none;
 }
 
-@media (min-width: 1100px) {
-  .shop-ambient-seal {
-    display: block;
-    position: absolute;
-    bottom: -22px;
-    left: -24px;
-    width: 64px;
-    height: 64px;
-    opacity: 0.75;
-    transform: rotate(-3deg);
-    pointer-events: none;
-  }
-}
-
 /* ============================================================
-   Desktop Ambient Calligraphy ("阮梅", >= 1360px)
+   Desktop Ambient Calligraphy ("阮梅" + Seal "选", >= 1380px gutter-safe)
    ============================================================ */
 .shop-ambient-art {
   display: none;
 }
 
-@media (min-width: 1360px) {
+@media (min-width: 1380px) {
   .shop-ambient-art {
     display: block;
     position: fixed;
@@ -5749,10 +5794,10 @@ body::before {
 
   .shop-ambient-mei-right {
     position: absolute;
-    right: clamp(0px, 0.6vw, 20px);
+    right: clamp(4px, 0.8vw, 22px);
     left: auto;
     top: 50%;
-    transform: translateY(-50%);
+    transform: translateY(-54%);
     z-index: 1;
     display: flex;
     flex-direction: column;
@@ -5762,20 +5807,46 @@ body::before {
 
   .shop-ambient-mei-char {
     font-family: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', 'DFKai-SB', serif;
-    font-size: clamp(165px, 12.5vw, 255px);
+    font-size: clamp(112px, 7.6vw, 152px);
     line-height: 0.94;
     font-weight: 400;
     font-synthesis-weight: none;
-    background: linear-gradient(180deg, rgba(30, 58, 138, 0.24) 0%, rgba(15, 23, 42, 0.16) 100%);
+    background: linear-gradient(180deg, rgba(30, 58, 138, 0.16) 0%, rgba(15, 23, 42, 0.1) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
 
+  .shop-ambient-seal {
+    display: block;
+    position: relative;
+    margin-top: 8px;
+    width: 48px;
+    height: 48px;
+    opacity: 0.28;
+    transform: rotate(-3deg);
+    pointer-events: none;
+  }
+
   :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-mei-char {
-    background: linear-gradient(180deg, rgba(147, 197, 253, 0.24) 0%, rgba(148, 163, 184, 0.12) 100%);
+    background: linear-gradient(180deg, rgba(147, 197, 253, 0.18) 0%, rgba(148, 163, 184, 0.08) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-seal {
+    opacity: 0.22;
+  }
+}
+
+@media (min-width: 1600px) {
+  .shop-ambient-mei-char {
+    font-size: clamp(160px, 11vw, 220px);
+  }
+
+  .shop-ambient-seal {
+    width: 58px;
+    height: 58px;
   }
 }

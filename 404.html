@@ -3,13 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>404 Halaman Tidak Ditemukan - Prelovedia</title>
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Halaman yang Anda cari tidak ditemukan di Prelovedia.">
-  <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg">
-  <link rel="stylesheet" href="/assets/css/variables.css">
-  <link rel="stylesheet" href="/assets/css/base.css">
-  <link rel="stylesheet" href="/assets/css/components.css">
+  <meta name="color-scheme" content="light dark">
   <script>
     (function () {
       try {
@@ -20,22 +14,44 @@
       } catch (e) {}
     })();
   </script>
+  <title>404 Halaman Tidak Ditemukan - Prelovedia</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Halaman yang Anda cari tidak ditemukan di Prelovedia.">
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/variables.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/base.css?v=20261205n">
+  <link rel="stylesheet" href="assets/css/components.css?v=20261205n">
   <style>
     body {
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 24px;
-      background: var(--color-bg, #F8FAFC);
-      color: var(--color-ink, #0F172A);
+      background: var(--fm-bg, #F8FAFC);
+      color: var(--fm-ink, #0F172A);
+    }
+    .notfound-brand {
+      display: inline-flex;
+      align-items: baseline;
+      font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      color: #1E3A8A;
+      text-decoration: none;
+      margin-bottom: 18px;
     }
     .notfound-card {
       max-width: 460px;
       width: 100%;
       text-align: center;
-      background: var(--color-surface, #FFFFFF);
-      border: 1px solid var(--color-border, #E2E8F0);
+      background: var(--fm-surface, #FFFFFF);
+      border: 1px solid var(--fm-border, #E2E8F0);
       border-radius: 20px;
       padding: 36px 28px;
       box-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.14);
@@ -55,11 +71,11 @@
       font-size: 24px;
       font-weight: 800;
       margin: 0 0 10px;
-      color: var(--color-ink, #0F172A);
+      color: var(--fm-ink, #0F172A);
     }
     .notfound-card p {
       font-size: 14px;
-      color: var(--color-muted, #64748B);
+      color: var(--fm-muted, #64748B);
       line-height: 1.6;
       margin: 0 0 24px;
     }
@@ -69,16 +85,24 @@
       justify-content: center;
       flex-wrap: wrap;
     }
+    html[data-theme="dark"] .notfound-brand {
+      color: #93C5FD;
+    }
+    html[data-theme="dark"] .notfound-code {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93C5FD;
+    }
   </style>
 </head>
 <body>
+  <a href="index.html#catalog" class="notfound-brand" aria-label="Beranda Prelovedia">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:2px; left:50%; transform:translateX(-50%); width:5.5px; height:5.5px; border-radius:50%; background:#FACC15;"></span></span>a</a>
   <main class="notfound-card">
     <span class="notfound-code">ERROR 404</span>
     <h1>Halaman Tidak Ditemukan</h1>
     <p>Tautan yang Anda buka mungkin sudah dipindahkan atau tidak tersedia lagi di Prelovedia.</p>
     <div class="notfound-actions">
-      <a href="/index.html#catalog" class="btn btn-primary">Kembali ke Beranda</a>
-      <a href="/login.html" class="btn btn-secondary">Masuk Akun</a>
+      <a href="index.html#catalog" class="btn btn-primary">Kembali ke Beranda</a>
+      <a href="login.html" class="btn btn-secondary">Masuk Akun</a>
     </div>
   </main>
 </body>

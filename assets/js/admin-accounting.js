@@ -776,7 +776,10 @@ const AdminAccounting = {
             <h2 style="font-size:20px; font-weight:700; margin:0;">Laporan Keuangan Platform</h2>
             <div style="font-size:13px; color:var(--color-muted);">Laporan Laba Rugi &amp; Posisi Keuangan (Neraca) Entitas Platform.</div>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.exportReportsCsv()">Export CSV</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;" class="no-print">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">Cetak / PDF</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.exportReportsCsv()">Export CSV</button>
+          </div>
         </div>
         <div style="margin-bottom:16px;">${this.renderPeriodFilterBar()}</div>
 
@@ -845,21 +848,43 @@ const AdminAccounting = {
     const { inc, bs } = this._lastReports;
     const rows = [
       ['PRELOVEDIA PLATFORM - LAPORAN KEUANGAN'],
-      ['Total Pendapatan', inc.total_revenue || 0],
-      ['Total Beban', inc.total_expense || 0],
-      ['Laba Bersih', inc.net_income || 0],
-      ['Total Aset', bs.total_assets || 0],
-      ['Total Liabilitas', bs.total_liabilities || 0],
-      ['Total Ekuitas', bs.total_equity || 0]
+      [],
+      ['=== 1. LABA RUGI PLATFORM ==='],
+      ['Kode', 'Akun', 'Jumlah (Rp)'],
+      ...(inc.revenues || []).map(r => [r.code, r.name, Number(r.amount || 0)]),
+      ['', 'Total Pendapatan', Number(inc.total_revenue || 0)],
+      ...(inc.expenses || []).map(x => [x.code, x.name, Number(x.amount || 0)]),
+      ['', 'Total Beban', Number(inc.total_expense || 0)],
+      ['', 'Laba Bersih Platform', Number(inc.net_income || 0)],
+      [],
+      ['=== 2. NERACA (POSISI KEUANGAN) ==='],
+      ['Kode', 'Akun', 'Jumlah (Rp)'],
+      ...(bs.assets || []).map(a => [a.code, a.name, Number(a.amount || 0)]),
+      ['', 'Total Aset', Number(bs.total_assets || 0)],
+      ...(bs.liabilities || []).map(l => [l.code, l.name, Number(l.amount || 0)]),
+      ['', 'Total Liabilitas', Number(bs.total_liabilities || 0)],
+      ...(bs.equities || []).map(q => [q.code, q.name, Number(q.amount || 0)]),
+      ['', 'Laba Ditahan (Periode Lalu)', Number(bs.retained_earnings || 0)],
+      ['', 'Laba Tahun Berjalan', Number(bs.current_earnings || 0)],
+      ['', 'Total Ekuitas', Number(bs.total_equity || 0)],
+      ['', 'Total Liabilitas & Ekuitas', Number(bs.total_liabilities_and_equity || 0)],
+      ['', 'Status Neraca', bs.is_balanced ? 'SEIMBANG' : 'SELISIH']
     ];
-    const csv = rows.map(r => r.join(',')).join('\n');
+    const safeCell = (v) => {
+      const raw = String(v ?? '');
+      const escaped = /^[=+\-@\t\r]/.test(raw) ? "'" + raw : raw;
+      return `"${escaped.replace(/"/g, '""')}"`;
+    };
+    const csv = '\uFEFF' + rows.map(r => r.map(safeCell).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `prelovedia-admin-erp-${this.getLocalDateStr()}.csv`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 };
 

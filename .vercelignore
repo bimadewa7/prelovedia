@@ -7,3 +7,9 @@ SKILLS_CODE/
 .github/
 .vscode/
 dist/
+backup_work/
+prelovedia-extracted-*/
+scripts/
+*.tar.gz
+*.gpg
+*.sha256

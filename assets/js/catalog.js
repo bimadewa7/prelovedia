@@ -20,6 +20,7 @@ const Catalog = {
   activeQuickFilter: null,
   displayLimit: 12,
   selectedVariant: null,
+  favoriteIds: new Set(),
   _searchTimer: null,
 
   async init() {
@@ -65,6 +66,11 @@ const Catalog = {
       ]);
       this.products = res.products || [];
       if (Array.isArray(res.vendors)) this.vendors = res.vendors;
+      if (Array.isArray(res.favorite_ids)) {
+        this.favoriteIds = new Set(res.favorite_ids.map(x => Number(x)).filter(Boolean));
+      } else if (!App.currentUser) {
+        this.favoriteIds = new Set();
+      }
       this.trendingMode = res.trending_stores_mode || 'random';
       this.trendingLimit = parseInt(res.trending_stores_limit, 10) || 4;
       this.categories = res.categories || [];
@@ -1209,7 +1215,15 @@ const Catalog = {
 
     const countEl = document.getElementById('catalog-product-count');
     if (countEl) {
-      countEl.textContent = `${trackProducts.length} barang ditemukan`;
+      const activeParts = [];
+      if (currentCat !== 'Semua') activeParts.push(`Kategori: ${currentCat}`);
+      if (this.activeQuickFilter) activeParts.push(`Filter: ${this.activeQuickFilter}`);
+      if (this.searchQuery) activeParts.push(`Kata kunci: "${this.searchQuery}"`);
+      if (activeParts.length > 0) {
+        countEl.innerHTML = `${trackProducts.length} barang ditemukan (${App.escapeHtml(activeParts.join(' • '))}) <button type="button" class="quick-filter-chip" style="margin-left:6px; padding:2px 9px; font-size:11px;" onclick="Catalog.resetAllFilters()">Reset Filter</button>`;
+      } else {
+        countEl.textContent = `${trackProducts.length} barang ditemukan`;
+      }
     }
 
     if (trackProducts.length === 0) {
@@ -1241,6 +1255,18 @@ const Catalog = {
         track.scrollLeft = dragStartScrollLeft - dx;
       }
     });
+  },
+
+  resetAllFilters() {
+    this.activeCategory = 'Semua';
+    this.activeQuickFilter = null;
+    this.searchQuery = '';
+    this.exploreVendorFilter = null;
+    this.exploreCategoryFilter = null;
+    this.displayLimit = 12;
+    this.syncSearchInputs('');
+    document.querySelectorAll('.quick-filter-chip').forEach(el => el.classList.remove('active'));
+    this.loadCatalog({ preserveChrome: false });
   },
 
   renderCategories() {
@@ -1372,15 +1398,19 @@ const Catalog = {
     const strikePrice = hasDiscount ? App.formatRupiah(p.original_price) : '';
     const discountPercent = hasDiscount ? (p.discount_percent || Math.round((1 - p.price / p.original_price) * 100)) : 0;
     const isAdminOnly = Boolean(App.currentUser && App.currentUser.role === 'admin');
+    const isOutOfStock = (parseInt(p.stock_quantity, 10) || 0) <= 0;
+    const isFav = this.favoriteIds.has(Number(p.id));
+    const safeImg = App.sanitizeUrl(p.primary_image, { allowDataImage: true }) || 'assets/images/denim-jacket.svg';
 
     return `
       <article class="product-card" tabindex="0" role="button" onclick="Catalog.openDetail(${p.id})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();Catalog.openDetail(${p.id});}">
         <div class="product-image-wrap">
-          <img class="product-image" src="${App.escapeHtml(p.primary_image)}" alt="${App.escapeHtml(p.name)}" loading="lazy">
+          <img class="product-image" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(p.name)}" loading="lazy">
           ${hasDiscount ? `<span class="product-discount-pill">-${discountPercent}%</span>` : this.getConditionBadge(p.condition_desc)}
+          ${isOutOfStock ? '<span class="product-discount-pill" style="top:auto; bottom:8px; left:8px; background:#0F172A; color:#FFFFFF; border-color:#334155;">Terjual</span>' : ''}
           ${!isAdminOnly ? `
-            <button type="button" class="btn-favorite-card" onclick="event.stopPropagation(); Catalog.toggleFavorite(${p.id}, this);" title="Simpan ke favorit" aria-label="Simpan ${App.escapeHtml(p.name)} ke favorit">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            <button type="button" class="btn-favorite-card ${isFav ? 'active' : ''}" data-product-id="${p.id}" onclick="event.stopPropagation(); Catalog.toggleFavorite(${p.id}, this);" title="${isFav ? 'Hapus dari favorit' : 'Simpan ke favorit'}" aria-label="${isFav ? 'Hapus' : 'Simpan'} ${App.escapeHtml(p.name)} ${isFav ? 'dari' : 'ke'} favorit">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="${isFav ? '#B91C1C' : 'none'}" stroke="${isFav ? '#B91C1C' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             </button>
           ` : ''}
         </div>
@@ -1489,13 +1519,15 @@ const Catalog = {
 
       let waChatBtn = '';
       if (p.whatsapp_number) {
-        const cleanWa = p.whatsapp_number.replace(/\D/g, '');
+        const cleanWa = App.normalizePhone(p.whatsapp_number);
         const waMsg = encodeURIComponent(`Halo ${p.store_name}, saya tertarik dengan barang preloved "${p.name}" di Prelovedia.`);
-        waChatBtn = `
-          <a href="https://wa.me/${cleanWa}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="color:var(--color-success, #15803D); border-color:var(--color-success, #15803D);">
-            Chat Toko via WhatsApp
-          </a>
-        `;
+        if (cleanWa) {
+          waChatBtn = `
+            <a href="https://wa.me/${cleanWa}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="color:var(--color-success, #15803D); border-color:var(--color-success, #15803D);">
+              Chat Toko via WhatsApp
+            </a>
+          `;
+        }
       }
 
       // Review list
@@ -1628,8 +1660,8 @@ const Catalog = {
                 <button id="detail-btn-buy" class="btn btn-primary btn-lg" style="flex:1.6; min-width:155px; ${isProductOutOfStock ? 'opacity:0.6; cursor:not-allowed;' : ''}" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.buyNow()">
                   ${isProductOutOfStock ? 'Stok Habis' : 'Beli Sekarang &rarr;'}
                 </button>
-                <button class="btn btn-secondary btn-lg" onclick="Catalog.toggleFavorite(${p.id}, null)" title="Simpan ke favorit" aria-label="Simpan ke favorit" style="display:inline-flex; align-items:center; justify-content:center; padding:10px 14px; flex-shrink:0;">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                <button type="button" id="detail-btn-favorite" class="btn btn-secondary btn-lg ${this.favoriteIds.has(Number(p.id)) ? 'active' : ''}" onclick="Catalog.toggleFavorite(${p.id}, this)" title="Simpan ke favorit" aria-label="Simpan ke favorit" style="display:inline-flex; align-items:center; justify-content:center; padding:10px 14px; flex-shrink:0;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="${this.favoriteIds.has(Number(p.id)) ? '#B91C1C' : 'none'}" stroke="${this.favoriteIds.has(Number(p.id)) ? '#B91C1C' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
                 </button>
               </div>
             `}
@@ -1942,8 +1974,24 @@ const Catalog = {
     try {
       const res = await App.api('api/favorites.php?action=toggle', 'POST', { product_id: productId });
       App.toast(res.message, 'success');
-      if (btnEl) {
-        btnEl.classList.toggle('active', res.is_favorite);
+      const pidNum = Number(productId);
+      if (res.is_favorite) this.favoriteIds.add(pidNum);
+      else this.favoriteIds.delete(pidNum);
+
+      const applyHeartStyle = (el) => {
+        if (!el) return;
+        el.classList.toggle('active', Boolean(res.is_favorite));
+        const svg = el.querySelector('svg');
+        if (svg) {
+          svg.setAttribute('fill', res.is_favorite ? '#B91C1C' : 'none');
+          svg.setAttribute('stroke', res.is_favorite ? '#B91C1C' : 'currentColor');
+        }
+      };
+
+      applyHeartStyle(btnEl);
+      document.querySelectorAll(`.btn-favorite-card[data-product-id="${pidNum}"]`).forEach(applyHeartStyle);
+      if (App.currentProduct && Number(App.currentProduct.id) === pidNum) {
+        applyHeartStyle(document.getElementById('detail-btn-favorite'));
       }
       if (App.activeView === 'favorites') {
         await this.loadFavorites();
@@ -2466,9 +2514,17 @@ const Catalog = {
           <span style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-size:12px; font-weight:700; padding:6px 14px; border-radius:999px;">Stok Terbatas (1-3 Unit)</span>
         </div>
 
-        <div class="product-grid">
-          ${discounted.map(p => this.renderProductCardHtml(p)).join('')}
-        </div>
+        ${discounted.length > 0 ? `
+          <div class="product-grid">
+            ${discounted.map(p => this.renderProductCardHtml(p)).join('')}
+          </div>
+        ` : `
+          <div class="empty-state" style="margin:24px auto;">
+            <h3 class="empty-state-title">Belum Ada Promo Aktif Saat Ini</h3>
+            <p class="empty-state-desc">Penjual sedang menyiapkan koleksi turun harga terbaru. Cek seluruh katalog kurasi untuk menemukan barang unik.</p>
+            <button type="button" class="btn btn-primary" onclick="App.navigate('catalog')">Jelajahi Semua Produk &rarr;</button>
+          </div>
+        `}
       `;
     } catch (e) {
       container.innerHTML = `<div style="color:var(--color-danger); text-align:center;">Gagal memuat halaman deals: ${App.escapeHtml(e.message)}</div>`;

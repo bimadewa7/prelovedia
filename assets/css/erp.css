@@ -1463,6 +1463,15 @@
 /* -------------------------------------------------------------
    Mobile Breakpoints (< 900px)
    ------------------------------------------------------------- */
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-label {
+  color: #93C5FD;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-sidebar-footer {
+  background: #0B1120;
+  border-top-color: #1E293B;
+}
+
 @media (max-width: 900px) {
   .workbench-sidebar {
     position: fixed;
@@ -1505,7 +1514,8 @@
   }
 
   #workbench-current-title,
-  #me-current-title {
+  #me-current-title,
+  #admin-current-title {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1561,16 +1571,16 @@
     background: transparent;
     border: none;
     border-radius: 999px;
-    padding: 6px 3px;
-    min-height: 48px;
+    padding: 5px 2px;
+    min-height: 46px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 2px;
     color: #64748B;
     font-family: var(--font-sans);
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 600;
     line-height: 1.1;
     cursor: pointer;
@@ -1782,6 +1792,15 @@
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .ledger-badge-kredit {
   background: rgba(245, 158, 11, 0.2);
   color: #FCD34D;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-nav-label {
+  color: #93C5FD;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .workbench-sidebar-footer {
+  background: #0B1120;
+  border-top-color: #1E293B;
 }
 
 @media (max-width: 900px) {

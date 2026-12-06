@@ -385,6 +385,36 @@ const App = {
   // -------------------------------------------------------------
   // Cart Management (Login Required & Single-Vendor Enforcement)
   // -------------------------------------------------------------
+  sanitizeCartItems(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const safe = [];
+    for (const raw of rawList) {
+      if (!raw || typeof raw !== 'object') continue;
+      const pid = parseInt(raw.product_id, 10);
+      const price = Number(raw.price);
+      const maxStock = parseInt(raw.max_stock, 10);
+      const qty = Math.max(1, parseInt(raw.quantity, 10) || 1);
+      if (!Number.isFinite(pid) || pid <= 0 || !Number.isFinite(price) || price < 0) continue;
+      const vid = raw.vendor_id !== undefined && raw.vendor_id !== null ? (parseInt(raw.vendor_id, 10) || 1) : 1;
+      const safeImg = this.sanitizeUrl(raw.image_path, { allowDataImage: true }) || 'assets/images/denim-jacket.svg';
+      safe.push({
+        product_id: pid,
+        name: String(raw.name || 'Produk Preloved').slice(0, 200),
+        price: Math.trunc(price),
+        quantity: Number.isFinite(maxStock) && maxStock > 0 ? Math.min(qty, maxStock) : qty,
+        max_stock: Number.isFinite(maxStock) && maxStock >= 0 ? maxStock : 0,
+        selected_variant: raw.selected_variant ? String(raw.selected_variant).slice(0, 120) : null,
+        selected_variant_id: raw.selected_variant_id ? String(raw.selected_variant_id).slice(0, 80) : null,
+        variant_name: raw.variant_name ? String(raw.variant_name).slice(0, 120) : null,
+        vendor_id: vid,
+        store_name: String(raw.store_name || 'Toko Preloved').slice(0, 140),
+        image_path: safeImg,
+        selected: raw.selected === undefined ? true : Boolean(raw.selected)
+      });
+    }
+    return safe;
+  },
+
   loadCart() {
     if (!this.currentUser) {
       this.cart = [];
@@ -393,7 +423,7 @@ const App = {
     }
     try {
       const saved = localStorage.getItem(`shopme_cart_${this.currentUser.id}`);
-      this.cart = saved ? JSON.parse(saved) : [];
+      this.cart = saved ? this.sanitizeCartItems(JSON.parse(saved)) : [];
     } catch (e) {
       this.cart = [];
     }
@@ -402,8 +432,8 @@ const App = {
       try {
         const guestRaw = localStorage.getItem(this.GUEST_CART_KEY);
         if (guestRaw) {
-          const guestItems = JSON.parse(guestRaw);
-          if (Array.isArray(guestItems) && guestItems.length > 0) {
+          const guestItems = this.sanitizeCartItems(JSON.parse(guestRaw));
+          if (guestItems.length > 0) {
             let merged = 0;
             guestItems.forEach(gi => {
               if (!gi || !gi.product_id) return;
@@ -744,11 +774,8 @@ const App = {
       if (btn) btn.classList.add('active');
     }
 
-    // Sync Mobile Bottom Tab Bar & Drawer active highlight
+    // Sync Mobile Bottom Tab Bar active highlight
     const normalizedDrawerView = viewName === 'order_detail' ? 'orders' : viewName;
-    document.querySelectorAll('#nav-mobile-menu-drawer [data-drawer-view]').forEach(link => {
-      link.classList.toggle('active', link.getAttribute('data-drawer-view') === normalizedDrawerView);
-    });
     document.querySelectorAll('.mobile-bottom-nav [data-bottom-view]').forEach(tab => {
       tab.classList.toggle('active', tab.getAttribute('data-bottom-view') === normalizedDrawerView);
     });
@@ -1282,12 +1309,8 @@ const App = {
       const isAdmin = (this.currentUser.role === 'admin');
       const isAdminOnly = isAdmin;
 
-      ['rail-btn-cart', 'rail-btn-favorites', 'rail-btn-orders', 'bottom-btn-cart', 'bottom-btn-orders'].forEach(id => {
+      ['rail-btn-cart', 'rail-btn-favorites', 'rail-btn-orders', 'bottom-btn-favorites', 'bottom-btn-cart', 'bottom-btn-orders', 'header-btn-favorites'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.style.display = isAdminOnly ? 'none' : '';
-      });
-      ['checkout', 'favorites', 'orders'].forEach(v => {
-        const el = document.querySelector(`#nav-mobile-menu-drawer [data-drawer-view="${v}"]`);
         if (el) el.style.display = isAdminOnly ? 'none' : '';
       });
 
@@ -1299,15 +1322,6 @@ const App = {
       if (railErp) railErp.style.display = isVendor ? '' : 'none';
       if (railAdmin) railAdmin.style.display = isAdmin ? '' : 'none';
       if (railAdminErp) railAdminErp.style.display = isAdmin ? '' : 'none';
-
-      const drawerVendor = document.getElementById('drawer-btn-vendor');
-      const drawerErp = document.getElementById('drawer-btn-erp');
-      const drawerAdmin = document.getElementById('drawer-btn-admin');
-      const drawerAdminErp = document.getElementById('drawer-btn-admin-erp');
-      if (drawerVendor) drawerVendor.style.display = isVendor ? '' : 'none';
-      if (drawerErp) drawerErp.style.display = isVendor ? '' : 'none';
-      if (drawerAdmin) drawerAdmin.style.display = isAdmin ? '' : 'none';
-      if (drawerAdminErp) drawerAdminErp.style.display = isAdmin ? '' : 'none';
 
       const bottomDeals = document.getElementById('bottom-btn-deals');
       const bottomManage = document.getElementById('bottom-btn-manage');
@@ -1322,28 +1336,14 @@ const App = {
       if (manageAdmin) manageAdmin.style.display = isAdmin ? '' : 'none';
       if (manageAdminErp) manageAdminErp.style.display = isAdmin ? '' : 'none';
       if (!isVendor && !isAdmin) this.closeMobileManageMenu();
-
-      if (authActionsMobile) {
-        authActionsMobile.innerHTML = `
-          <div style="padding: 10px; background: var(--color-paper); border-radius: var(--radius-sm); border: 1px solid var(--color-border); margin-bottom: 8px;">
-            <div style="font-weight: 700; font-size: 14px;">${this.escapeHtml(this.currentUser.name)}</div>
-            <div style="margin-top: 4px;">${roleBadge}</div>
-          </div>
-          <button class="btn btn-secondary btn-block btn-sm" onclick="App.closeMobileMenu(); App.logout();">Keluar dari Akun</button>
-        `;
-      }
     } else {
-      ['rail-btn-cart', 'rail-btn-favorites', 'rail-btn-orders', 'bottom-btn-cart', 'bottom-btn-orders'].forEach(id => {
+      ['rail-btn-cart', 'rail-btn-favorites', 'rail-btn-orders', 'bottom-btn-favorites', 'bottom-btn-cart', 'bottom-btn-orders', 'header-btn-favorites'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.style.display = '';
-      });
-      ['checkout', 'favorites', 'orders'].forEach(v => {
-        const el = document.querySelector(`#nav-mobile-menu-drawer [data-drawer-view="${v}"]`);
         if (el) el.style.display = '';
       });
       const bottomDeals = document.getElementById('bottom-btn-deals');
       if (bottomDeals) bottomDeals.style.display = '';
-      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'rail-btn-admin-erp', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp', 'bottom-btn-manage', 'mobile-manage-vendor', 'mobile-manage-erp', 'mobile-manage-admin', 'mobile-manage-admin-erp'].forEach(id => {
+      ['rail-btn-vendor', 'rail-btn-erp', 'rail-btn-admin', 'rail-btn-admin-erp', 'bottom-btn-manage', 'mobile-manage-vendor', 'mobile-manage-erp', 'mobile-manage-admin', 'mobile-manage-admin-erp'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
       });
@@ -1360,12 +1360,6 @@ const App = {
         authActions.innerHTML = `
           <a href="login.html" class="btn btn-secondary btn-sm">Masuk</a>
           <a href="register.html" class="btn btn-primary btn-sm">Daftar Akun</a>
-        `;
-      }
-      if (authActionsMobile) {
-        authActionsMobile.innerHTML = `
-          <a href="login.html" class="btn btn-primary btn-block btn-sm" onclick="App.closeMobileMenu();">Masuk ke Akun</a>
-          <a href="register.html" class="btn btn-secondary btn-block btn-sm" onclick="App.closeMobileMenu();">Daftar Akun Baru</a>
         `;
       }
     }
@@ -1503,6 +1497,26 @@ const App = {
       window.addEventListener('scroll', syncScrollState, { passive: true });
       syncScrollState();
     }
+
+    // Hide floating omnibox automatically when footer enters viewport
+    const footerEl = document.querySelector('.shop-clean-footer');
+    const floatingOmnibox = document.getElementById('floating-bottom-omnibox-wrap');
+    if (footerEl && floatingOmnibox && typeof IntersectionObserver !== 'undefined') {
+      const footerObserver = new IntersectionObserver((entries) => {
+        const isVisible = entries.some(entry => entry.isIntersecting);
+        floatingOmnibox.classList.toggle('is-near-footer', isVisible);
+        document.body.classList.toggle('is-near-footer', isVisible);
+      }, { threshold: 0.05 });
+      footerObserver.observe(footerEl);
+    }
+
+    // Network status feedback
+    window.addEventListener('offline', () => {
+      this.toast('Koneksi internet terputus. Beberapa fitur tidak tersedia sementara.', 'warning');
+    });
+    window.addEventListener('online', () => {
+      this.toast('Koneksi internet kembali tersambung.', 'success');
+    });
 
     // Close modals on Escape key (delegate to closeModal so aria-hidden & focus restore stay synced)
     window.addEventListener('keydown', (e) => {
@@ -1876,7 +1890,7 @@ const App = {
           </div>
           <div class="form-group" style="margin-bottom:12px;">
             <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi Baru (Kosongkan jika tidak diganti)</label>
-            <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 6 karakter)" minlength="6" autocomplete="new-password" style="font-size:13px; padding:8px 14px;">
+            <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 8 karakter)" minlength="8" autocomplete="new-password" style="font-size:13px; padding:8px 14px;">
           </div>
           <div style="margin-bottom:16px; padding:12px; background:var(--color-muted-surface, #F8FAFC); border:1px solid var(--color-border, #E2E8F0); border-radius:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -2123,6 +2137,12 @@ const App = {
     const currentPassword = currentPwdInput ? currentPwdInput.value : '';
     const newPassword = pwdInput && pwdInput.value.trim() ? pwdInput.value.trim() : '';
     const otpCode = otpInput ? otpInput.value.trim() : '';
+
+    if (newPassword && newPassword.length < 8) {
+      this.toast('Kata sandi baru minimal 8 karakter.', 'warning');
+      if (pwdInput) pwdInput.focus();
+      return;
+    }
 
     if ((newEmail && newEmail !== currentEmail) || newPassword) {
       if (!currentPassword) {
@@ -2396,7 +2416,7 @@ const App = {
 
   syncThemeToggleUI(theme = this.getTheme()) {
     const isDark = theme === 'dark';
-    const activeModeLabel = isDark ? 'Dark' : 'Light';
+    const activeModeLabel = isDark ? 'Gelap' : 'Terang';
     document.querySelectorAll('.theme-switch-btn').forEach(btn => {
       btn.setAttribute('aria-pressed', String(isDark));
       const iconEl = btn.querySelector('.theme-switch-icon');
@@ -2431,7 +2451,7 @@ const App = {
 
   renderThemeSwitchRowHtml() {
     const isDark = this.getTheme() === 'dark';
-    const label = isDark ? 'Dark' : 'Light';
+    const label = isDark ? 'Gelap' : 'Terang';
     return `
       <button type="button" class="theme-dropdown-row" role="switch" aria-checked="${isDark}" onclick="App.toggleTheme()">
         <span>${label}</span>

@@ -191,16 +191,29 @@
       throw new Error('Sesi autentikasi atau konfigurasi Supabase tidak tersedia.');
     }
 
-    const res = await fetch(`${baseUrl}/functions/v1/private-media`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-        'x-session-token': token
-      },
-      body: JSON.stringify(body)
-    });
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 20000) : null;
+    let res;
+    try {
+      res = await fetch(`${baseUrl}/functions/v1/private-media`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          'x-session-token': token
+        },
+        body: JSON.stringify(body),
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (fetchErr) {
+      if (fetchErr && fetchErr.name === 'AbortError') {
+        throw new Error('Koneksi ke server media melebihi batas waktu (20 detik). Silakan coba lagi.');
+      }
+      throw fetchErr;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
 
     const json = await res.json().catch(() => null);
     if (!res.ok || !json || json.success === false) {
@@ -261,11 +274,18 @@
     if (urls.size === 0) return data;
 
     try {
-      const res = await callPrivateMediaFn({
-        action: 'sign_batch',
-        urls: Array.from(urls)
-      });
-      const signedMap = (res && res.signedMap) ? res.signedMap : {};
+      const urlList = Array.from(urls);
+      const signedMap = {};
+      for (let i = 0; i < urlList.length; i += 45) {
+        const chunk = urlList.slice(i, i + 45);
+        const res = await callPrivateMediaFn({
+          action: 'sign_batch',
+          urls: chunk
+        });
+        if (res && res.signedMap && typeof res.signedMap === 'object') {
+          Object.assign(signedMap, res.signedMap);
+        }
+      }
       const replace = (node) => {
         if (!node) return;
         if (Array.isArray(node)) {

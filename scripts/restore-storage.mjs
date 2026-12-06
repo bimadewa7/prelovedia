@@ -17,7 +17,7 @@ if (!fs.existsSync(manifestPath)) {
   process.exit(1);
 }
 
-const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
 if (manifest.skipped) {
   console.error('ERROR: Backup storage di manifest.json berstatus skipped.');
   process.exit(1);
@@ -62,7 +62,7 @@ async function fetchWithRetry(url, options, retries = 3) {
 const bucketsCfgPath = path.join(storageDir, 'buckets-config.json');
 if (fs.existsSync(bucketsCfgPath)) {
   try {
-    const cfgList = JSON.parse(fs.readFileSync(bucketsCfgPath, 'utf8'));
+    const cfgList = JSON.parse(fs.readFileSync(bucketsCfgPath, 'utf8').replace(/^\uFEFF/, ''));
     if (Array.isArray(cfgList)) {
       for (const b of cfgList) {
         if (!b || !b.id) continue;
@@ -77,9 +77,6 @@ if (fs.existsSync(bucketsCfgPath)) {
           method: 'POST',
           headers: { ...authHeaders, 'Content-Type': 'application/json' },
           body: JSON.stringify(bucketPayload)
-        }).catch((err) => {
-          console.warn(`Peringatan: gagal membuat bucket ${b.id}:`, err.message);
-          return null;
         });
         if (createRes && createRes.status === 409) {
           await fetchWithRetry(`${sbUrl}/storage/v1/bucket/${encodeURIComponent(b.id)}`, {
@@ -90,77 +87,82 @@ if (fs.existsSync(bucketsCfgPath)) {
               file_size_limit: bucketPayload.file_size_limit,
               allowed_mime_types: bucketPayload.allowed_mime_types
             })
-          }).catch((err) => {
-            console.warn(`Peringatan: gagal memperbarui konfigurasi bucket ${b.id}:`, err.message);
           });
         }
       }
     }
   } catch (e) {
-    console.warn('Peringatan: gagal membaca buckets-config.json:', e.message);
+    console.error(`ERROR: gagal memulihkan konfigurasi bucket dari buckets-config.json: ${e.message}`);
+    process.exit(1);
   }
 }
 
 let uploaded = 0;
 let failed = 0;
+const CONCURRENCY = 5;
+
+async function uploadEntry(bucket, bucketRoot, entry) {
+  const relPath = typeof entry.path === 'string' ? entry.path : '';
+  if (!relPath || relPath.startsWith('/') || relPath.includes('..') || relPath.includes('\\')) {
+    console.error(`UNSAFE PATH SKIPPED [${bucket}]: ${relPath}`);
+    failed++;
+    return;
+  }
+  const localFile = path.resolve(bucketRoot, relPath);
+  if (!localFile.startsWith(bucketRoot + path.sep)) {
+    console.error(`PATH TRAVERSAL BLOCKED [${bucket}]: ${relPath}`);
+    failed++;
+    return;
+  }
+  if (!fs.existsSync(localFile)) {
+    console.error(`MISSING: ${localFile}`);
+    failed++;
+    return;
+  }
+
+  const buf = fs.readFileSync(localFile);
+  if (entry.sha256) {
+    const actualHash = crypto.createHash('sha256').update(buf).digest('hex');
+    if (actualHash !== entry.sha256) {
+      console.error(`CHECKSUM MISMATCH [${bucket}/${relPath}]: expected ${entry.sha256}, got ${actualHash}`);
+      failed++;
+      return;
+    }
+  }
+
+  const contentType = inferMimeType(relPath, entry.mimetype);
+  const encodedPath = relPath.split('/').map(encodeURIComponent).join('/');
+  const url = `${sbUrl}/storage/v1/object/${bucket}/${encodedPath}`;
+
+  try {
+    const res = await fetchWithRetry(url, {
+      method: 'POST',
+      headers: {
+        ...authHeaders,
+        'x-upsert': 'true',
+        'Content-Type': contentType
+      },
+      body: buf
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(() => '');
+      console.error(`FAILED [${bucket}/${relPath}]: HTTP ${res.status} ${msg}`);
+      failed++;
+    } else {
+      uploaded++;
+    }
+  } catch (err) {
+    console.error(`FAILED [${bucket}/${relPath}]: ${err.message}`);
+    failed++;
+  }
+}
 
 for (const [bucket, files] of Object.entries(manifest.buckets || {})) {
   if (!Array.isArray(files)) continue;
   const bucketRoot = path.resolve(storageDir, bucket);
-  for (const entry of files) {
-    const relPath = typeof entry.path === 'string' ? entry.path : '';
-    if (!relPath || relPath.startsWith('/') || relPath.includes('..') || relPath.includes('\\')) {
-      console.error(`UNSAFE PATH SKIPPED [${bucket}]: ${relPath}`);
-      failed++;
-      continue;
-    }
-    const localFile = path.resolve(bucketRoot, relPath);
-    if (!localFile.startsWith(bucketRoot + path.sep)) {
-      console.error(`PATH TRAVERSAL BLOCKED [${bucket}]: ${relPath}`);
-      failed++;
-      continue;
-    }
-    if (!fs.existsSync(localFile)) {
-      console.error(`MISSING: ${localFile}`);
-      failed++;
-      continue;
-    }
-
-    const buf = fs.readFileSync(localFile);
-    if (entry.sha256) {
-      const actualHash = crypto.createHash('sha256').update(buf).digest('hex');
-      if (actualHash !== entry.sha256) {
-        console.error(`CHECKSUM MISMATCH [${bucket}/${relPath}]: expected ${entry.sha256}, got ${actualHash}`);
-        failed++;
-        continue;
-      }
-    }
-
-    const contentType = inferMimeType(relPath, entry.mimetype);
-    const encodedPath = relPath.split('/').map(encodeURIComponent).join('/');
-    const url = `${sbUrl}/storage/v1/object/${bucket}/${encodedPath}`;
-
-    try {
-      const res = await fetchWithRetry(url, {
-        method: 'POST',
-        headers: {
-          ...authHeaders,
-          'x-upsert': 'true',
-          'Content-Type': contentType
-        },
-        body: buf
-      });
-      if (!res.ok) {
-        const msg = await res.text().catch(() => '');
-        console.error(`FAILED [${bucket}/${relPath}]: HTTP ${res.status} ${msg}`);
-        failed++;
-      } else {
-        uploaded++;
-      }
-    } catch (err) {
-      console.error(`FAILED [${bucket}/${relPath}]: ${err.message}`);
-      failed++;
-    }
+  for (let i = 0; i < files.length; i += CONCURRENCY) {
+    const batch = files.slice(i, i + CONCURRENCY);
+    await Promise.all(batch.map((entry) => uploadEntry(bucket, bucketRoot, entry)));
   }
 }
 

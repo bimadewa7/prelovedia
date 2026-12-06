@@ -47,8 +47,9 @@
 prelovedia/
 ├── .github/
 │   └── workflows/
+│       ├── ci-build.yml                 # Validasi syntax JS/MJS & build dist/ pada setiap push/PR
 │       ├── supabase-backup.yml          # Jadwal harian backup terenkripsi AES-256 GPG (DB + Storage)
-│       └── supabase-maintenance.yml     # Cron pembersihan order kedaluwarsa, outbox email & sesi
+│       └── supabase-maintenance.yml     # Cron kedaluwarsa order, auto-complete & outbox email
 ├── assets/
 │   ├── css/
 │   │   ├── base.css                     # Reset CSS, tipografi, dukungan light/dark mode
@@ -69,14 +70,18 @@ prelovedia/
 │       ├── supabase-client.js           # Inisialisasi client Supabase & upload media terautentikasi
 │       ├── vendor.js                    # UI Vendor CMS (produk, pesanan, persediaan, toko)
 │       └── wallet.js                    # Dompet Escrow & pengajuan withdraw vendor
+├── docs/
+│   └── DISASTER_RECOVERY.md             # SOP pemulihan bencana, RPO/RTO & migrasi proyek Supabase
 ├── scripts/
-│   ├── buka-backup.bat                  # Utilitas Windows 1-klik cek SHA-256, dekripsi GPG & ekstrak
+│   ├── buka-backup.bat                  # Utilitas Windows 1-klik membuka & memeriksa backup terenkripsi
+│   ├── dr-restore.mjs                   # Runner lintas platform verifikasi, dekripsi & DR --restore
 │   ├── generate-env.mjs                 # Generator env.js & build folder dist/ saat deploy Vercel
 │   └── restore-storage.mjs              # Utilitas CLI restore seluruh objek Storage dari manifest
 ├── supabase/
+│   ├── config.toml                      # Konfigurasi Edge Function (verify_jwt = false)
 │   ├── functions/
 │   │   └── private-media/               # Edge Function upload tervalidasi magic-bytes & signed URL
-│   ├── migrations/                      # Skema PostgreSQL, RLS, RPC & seed data (001 - 031)
+│   ├── migrations/                      # Skema PostgreSQL, RLS, RPC & seed data (001 - 033)
 │   └── schema_baseline_snapshot.sql     # Snapshot DDL baseline skema public
 ├── admin.html                           # Halaman mandiri CMS Admin Platform
 ├── admin-erp.html                       # Halaman mandiri Mini ERP Akuntansi Platform
@@ -116,18 +121,18 @@ node scripts/generate-env.mjs
 > **Catatan:** File `.env` dan `assets/js/env.js` diabaikan oleh `.gitignore`. Saat deploy ke **Vercel**, tambahkan ketiga environment variable di atas pada **Project Settings > Environment Variables** sehingga `vercel.json` otomatis menjalankan `node scripts/generate-env.mjs` ketika build.
 
 ### 2. Migrasi Database & Edge Function (Supabase)
-Jalankan seluruh berkas SQL di folder `supabase/migrations/` secara berurutan mulai dari `20261203000001_init_schema_and_rls.sql` hingga `20261206000031_p4_security_business_and_dr_hardening.sql` melalui Supabase CLI atau SQL Editor, lalu deploy Edge Function `supabase/functions/private-media/index.ts` (`verify_jwt: false`).
+Jalankan seluruh berkas SQL di folder `supabase/migrations/` secara berurutan mulai dari `20261203000001_init_schema_and_rls.sql` hingga `20261206000033_p5b_auth_catalog_admin_and_erp_rpcs.sql` melalui Supabase CLI atau SQL Editor, lalu deploy Edge Function `supabase/functions/private-media/index.ts` (`verify_jwt: false`).
 
-### 3. Backup Terenkripsi Tingkat Server (GitHub Actions - Aman untuk Repo Publik)
-Workflow [`.github/workflows/supabase-backup.yml`](.github/workflows/supabase-backup.yml) membungkus `pg_dump` database beserta seluruh objek gambar dari 4 bucket Supabase Storage, lalu mengenkripsinya dengan **AES-256 GPG** setiap hari pukul 02.00 WIB (`19:00 UTC`) atau manual melalui tab **Actions**.
+### 3. Backup Terenkripsi Tingkat Server & Disaster Recovery
+Workflow [`.github/workflows/supabase-backup.yml`](.github/workflows/supabase-backup.yml) membungkus `pg_dump` database beserta seluruh objek gambar Supabase Storage, lalu mengenkripsinya dengan **AES-256 GPG** setiap hari pukul 02.00 WIB (`19:00 UTC`) atau manual melalui tab **Actions**.
 1. Ambil **Session pooler URI** (IPv4) dari **Supabase Dashboard > Connect > Direct > Session pooler**, lalu simpan sebagai secret `SUPABASE_DB_URL` di **GitHub Settings > Secrets and variables > Actions**.
 2. Buat secret `BACKUP_PASSPHRASE` (minimal 16 karakter acak; disarankan 24+ karakter) agar file backup terenkripsi aman disimpan di artifact repositori publik.
-3. Opsional untuk menyertakan file gambar Storage di dalam bundel: tambahkan secret `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY`.
-4. Hasil artifact tersimpan dengan ekstensi `.tar.gz.gpg` selama 30 hari. Untuk dekripsi & restore:
+3. Simpan `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` di GitHub Actions Secrets agar seluruh bucket Storage ikut dicadangkan.
+4. Untuk verifikasi, dekripsi, maupun restore darurat lintas platform, gunakan:
    ```bash
-   gpg --decrypt prelovedia-backup-YYYYMMDD-HHMMSS.tar.gz.gpg | tar -xzf -
-   psql "$SUPABASE_DB_URL" -f backup_work/db/prelovedia.sql
+   node scripts/dr-restore.mjs prelovedia-backup-YYYYMMDD-HHMMSS.tar.gz.gpg
    ```
+   Lihat panduan lengkap RPO/RTO & prosedur pemulihan di [`docs/DISASTER_RECOVERY.md`](docs/DISASTER_RECOVERY.md).
 
 ### 4. Opsional: OTP Gmail Gratis untuk Lupa Kata Sandi
 Pengguna otomatis mendapat **Kode Pemulihan 8 karakter** saat mendaftar. Untuk mengaktifkan pengiriman OTP 6 digit ke inbox `@gmail.com`:

@@ -69,7 +69,10 @@
         for (const img of payload.images) {
           if (typeof img === 'string' && img.startsWith('data:')) {
             const pubUrl = await bridge.uploadMedia('product-images', img, 'items');
-            uploadedImages.push(pubUrl || img);
+            if (!pubUrl) {
+              throw new Error('Gagal mengunggah gambar produk ke storage.');
+            }
+            uploadedImages.push(pubUrl);
           } else if (img && typeof img === 'object') {
             uploadedImages.push({
               ...img,

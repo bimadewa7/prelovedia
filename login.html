@@ -917,8 +917,8 @@
           <label class="login-field-label" for="rec-code">Kode Pemulihan 8 Karakter</label>
           <input type="text" id="rec-code" class="login-input-pill" placeholder="XXXX-XXXX" required style="text-transform:uppercase; letter-spacing:1.5px;">
 
-          <label class="login-field-label" for="rec-new-pwd">Kata Sandi Baru (Minimal 6 karakter)</label>
-          <input type="password" id="rec-new-pwd" class="login-input-pill" placeholder="Masukkan kata sandi baru" minlength="6" required autocomplete="new-password">
+          <label class="login-field-label" for="rec-new-pwd">Kata Sandi Baru (Minimal 8 karakter)</label>
+          <input type="password" id="rec-new-pwd" class="login-input-pill" placeholder="Masukkan kata sandi baru (min. 8 karakter)" minlength="8" required autocomplete="new-password">
 
           <button type="submit" id="btn-submit-recovery" class="login-btn-continue">Simpan Kata Sandi Baru</button>
         </form>
@@ -953,8 +953,8 @@
           <label class="login-field-label" for="otp-reset-code">Kode OTP 6 Digit</label>
           <input type="text" id="otp-reset-code" class="login-input-pill" inputmode="numeric" maxlength="6" placeholder="123456" required style="letter-spacing:3px;">
 
-          <label class="login-field-label" for="otp-reset-new-pwd">Kata Sandi Baru (Minimal 6 karakter)</label>
-          <input type="password" id="otp-reset-new-pwd" class="login-input-pill" placeholder="Masukkan kata sandi baru" minlength="6" required autocomplete="new-password">
+          <label class="login-field-label" for="otp-reset-new-pwd">Kata Sandi Baru (Minimal 8 karakter)</label>
+          <input type="password" id="otp-reset-new-pwd" class="login-input-pill" placeholder="Masukkan kata sandi baru (min. 8 karakter)" minlength="8" required autocomplete="new-password">
 
           <button type="submit" id="btn-submit-otp-reset" class="login-btn-continue">Reset Kata Sandi via OTP</button>
         </form>
@@ -1128,6 +1128,10 @@
       const email = (document.getElementById('rec-email')?.value || '').trim();
       const recoveryCode = (document.getElementById('rec-code')?.value || '').trim();
       const newPassword = document.getElementById('rec-new-pwd')?.value || '';
+      if (newPassword.length < 8) {
+        showForgotError('Kata sandi baru minimal 8 karakter.');
+        return;
+      }
       const btn = document.getElementById('btn-submit-recovery');
       if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
       try {
@@ -1203,6 +1207,10 @@
       const email = (document.getElementById('otp-reset-email')?.value || '').trim();
       const otpCode = (document.getElementById('otp-reset-code')?.value || '').trim();
       const newPassword = document.getElementById('otp-reset-new-pwd')?.value || '';
+      if (newPassword.length < 8) {
+        showForgotError('Kata sandi baru minimal 8 karakter.');
+        return;
+      }
       const btn = document.getElementById('btn-submit-otp-reset');
       if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa OTP...'; }
       try {

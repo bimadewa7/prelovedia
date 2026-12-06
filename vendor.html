@@ -27,6 +27,19 @@
   <!-- Mobile Drawer Backdrop -->
   <div id="workbench-backdrop" class="workbench-backdrop" onclick="Vendor.closeDrawer()" aria-hidden="true"></div>
 
+  <div id="vendor-auth-gate" style="display:none; min-height:100vh; align-items:center; justify-content:center; padding:24px; background:var(--color-bg, #F9FAFB);">
+    <div class="card" style="max-width:420px; width:100%; text-align:center;">
+      <div class="card-body" style="padding:32px 24px;">
+        <h2 style="font-size:20px; font-weight:800; color:var(--color-ink); margin:0 0 8px;">Akses Khusus Penjual UMKM</h2>
+        <p style="font-size:13px; color:var(--color-muted); margin-bottom:20px;">Silakan masuk menggunakan akun Penjual untuk mengelola produk, pesanan, dan dompet toko.</p>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <a href="login.html?returnTo=vendor.html" class="btn btn-primary">Masuk Akun Penjual &rarr;</a>
+          <a href="index.html" class="btn btn-secondary">Kembali ke Beranda</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==========================================================
        CMS WORKSPACE: Tampil jika terautentikasi sebagai vendor
        ========================================================== -->
@@ -80,10 +93,10 @@
         <div class="workbench-nav-label">Pindah Ruang Kerja</div>
         <ul class="workbench-nav-list">
           <li>
-            <a href="erp.html" class="workbench-nav-link workbench-nav-link-external" title="Pindah ke ME Akuntansi">
+            <a href="erp.html" class="workbench-nav-link workbench-nav-link-external" title="Pindah ke Akuntansi UMKM">
               <span class="nav-link-left">
                 <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></span>
-                <span>ME Akuntansi</span>
+                <span>Akuntansi UMKM</span>
               </span>
               <span class="nav-external-icon" aria-hidden="true">&rarr;</span>
             </a>
@@ -104,7 +117,7 @@
         <button type="button" class="theme-dropdown-row theme-drawer-switch" role="switch" aria-checked="false" onclick="App.toggleTheme()">
           <span style="display:inline-flex; align-items:center; gap:8px;">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-            <span>Light</span>
+            <span>Terang</span>
           </span>
           <span class="theme-pill-track" aria-hidden="true"></span>
         </button>
@@ -138,7 +151,7 @@
         <div class="workbench-topbar-actions">
           <button type="button" class="theme-switch-btn" onclick="App.toggleTheme()" title="Ganti Tema Tampilan" aria-label="Ganti Tema Tampilan" aria-pressed="false">
             <span class="theme-switch-icon" aria-hidden="true"></span>
-            <span class="theme-switch-label">Light</span>
+            <span class="theme-switch-label">Terang</span>
           </button>
           <div class="workspace-segmented" role="navigation" aria-label="Beralih Ruang Kerja">
             <a href="index.html" class="workspace-seg-item">Katalog</a>
@@ -241,11 +254,18 @@
             </div>
           </div>
 
-          <div class="input-row input-row-3">
+          <div class="input-row input-row-2">
             <div class="form-group">
               <label class="form-label" for="vprod-price">Harga Jual Dasar (Rp) *</label>
-              <input type="number" id="vprod-price" class="form-control" min="0" step="500" placeholder="0" required>
+              <input type="number" id="vprod-price" class="form-control" min="1000" step="500" placeholder="0" required>
             </div>
+            <div class="form-group">
+              <label class="form-label" for="vprod-original-price">Harga Coret / Asli (Opsional)</label>
+              <input type="number" id="vprod-original-price" class="form-control" min="0" step="500" placeholder="0" value="">
+            </div>
+          </div>
+
+          <div class="input-row input-row-2">
             <div class="form-group">
               <label class="form-label" for="vprod-cost-price">Harga Modal / HPP (Rp)</label>
               <input type="number" id="vprod-cost-price" class="form-control" min="0" step="500" placeholder="0" value="0">

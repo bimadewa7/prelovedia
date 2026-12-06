@@ -182,6 +182,7 @@ const Vendor = {
       // Action queue items
       const paymentVerifOrders = orders.filter(o => o.payment_status === 'menunggu_verifikasi');
       const pendingShipmentOrders = orders.filter(o => o.order_status === 'diproses');
+      const returnPendingOrders = orders.filter(o => o.order_status === 'mengajukan_retur');
       const lowStocks = stocks.filter(s => Boolean(s.low_stock_alert) && (parseInt(s.stock_quantity, 10) || 0) <= 1);
 
       // Update badges in sidebar & mobile bottom bar
@@ -195,11 +196,28 @@ const Vendor = {
       const netRevenue = totalRevenue - totalCommission;
 
       let actionQueueHtml = '';
-      const hasAction = (paymentVerifOrders.length > 0 || pendingShipmentOrders.length > 0 || lowStocks.length > 0);
+      const hasAction = (paymentVerifOrders.length > 0 || pendingShipmentOrders.length > 0 || returnPendingOrders.length > 0 || lowStocks.length > 0);
 
       if (hasAction) {
         actionQueueHtml = `
           <div class="action-queue-grid">
+            ${returnPendingOrders.map(o => `
+              <div class="action-card alert">
+                <div class="action-card-header">
+                  <div>
+                    <div class="action-card-title">Pengajuan Retur #${App.escapeHtml(o.order_number)}</div>
+                    <div class="action-card-desc">Pembeli: <strong>${App.escapeHtml(o.buyer_name)}</strong> &bull; Total: <strong>${App.formatRupiah(o.total)}</strong>. Segera tinjau alasan dan bukti retur pembeli.</div>
+                  </div>
+                  <span class="action-card-badge alert">Butuh Respon</span>
+                </div>
+                <div class="action-card-footer">
+                  <button type="button" class="btn btn-danger btn-sm" onclick="Vendor.openOrderModal(${o.id})">
+                    Tinjau Retur &rarr;
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+
             ${paymentVerifOrders.map(o => `
               <div class="action-card">
                 <div class="action-card-header">
@@ -699,7 +717,7 @@ const Vendor = {
         <input type="text" class="form-control vprod-var-name" value="${App.escapeHtml(name)}" placeholder="Misal: Size L, Tipe 40mm, Warna Cokelat..." style="min-height:38px; font-size:13px;" required oninput="Vendor.updateVariantStock()">
       </td>
       <td data-label="Harga Jual (Rp)">
-        <input type="number" class="form-control vprod-var-pricediff" value="${initialPrice}" min="0" step="500" placeholder="${basePrice}" style="min-height:38px; font-size:13px; text-align:right;">
+        <input type="number" class="form-control vprod-var-pricediff" value="${initialPrice}" min="1000" step="500" placeholder="${basePrice}" style="min-height:38px; font-size:13px; text-align:right;">
       </td>
       <td data-label="Modal Opsional (Rp)">
         <input type="number" class="form-control vprod-var-cost" value="${initialCost}" min="0" step="500" placeholder="Ikut HPP utama" style="min-height:38px; font-size:13px; text-align:right;">
@@ -744,6 +762,7 @@ const Vendor = {
 
   async openProductForm(productId = 0) {
     this.currentProductFormImages = [];
+    this._loadedProductStock = null;
 
     const modal = document.getElementById('modal-vendor-product-form');
     const form = document.getElementById('form-vendor-product');
@@ -755,6 +774,8 @@ const Vendor = {
     titleEl.textContent = productId ? 'Ubah Rincian Produk Preloved' : 'Tambah Produk Preloved Baru';
     form.reset();
     document.getElementById('vprod-id').value = productId || '';
+    const origResetEl = document.getElementById('vprod-original-price');
+    if (origResetEl) origResetEl.value = '';
     if (tbody) tbody.innerHTML = '';
 
     const erpWarnBox = document.getElementById('vprod-empty-erp-warn');
@@ -774,9 +795,13 @@ const Vendor = {
         document.getElementById('vprod-category').value = p.category;
         document.getElementById('vprod-condition').value = p.condition_desc;
         document.getElementById('vprod-price').value = p.price;
+        const origEl = document.getElementById('vprod-original-price');
+        if (origEl) origEl.value = (p.original_price && Number(p.original_price) > Number(p.price)) ? p.original_price : '';
         const costEl = document.getElementById('vprod-cost-price');
         if (costEl) costEl.value = p.cost_price || 0;
-        document.getElementById('vprod-stock').value = p.stock_quantity;
+        const loadedQty = parseInt(p.stock_quantity, 10) || 0;
+        this._loadedProductStock = loadedQty;
+        document.getElementById('vprod-stock').value = loadedQty;
         document.getElementById('vprod-status').value = p.status;
         document.getElementById('vprod-desc').value = p.description;
         const fundEl = document.getElementById('vprod-funding-source');
@@ -911,6 +936,12 @@ const Vendor = {
     const category = document.getElementById('vprod-category').value.trim();
     const condition = document.getElementById('vprod-condition').value.trim();
     const price = parseFloat(document.getElementById('vprod-price').value);
+    if (!Number.isFinite(price) || price < 1000) {
+      App.toast('Harga jual dasar minimal Rp 1.000.', 'warning');
+      return;
+    }
+    const rawOriginalPrice = parseFloat(document.getElementById('vprod-original-price')?.value) || 0;
+    const originalPrice = rawOriginalPrice > price ? Math.trunc(rawOriginalPrice) : null;
     const costPrice = parseFloat(document.getElementById('vprod-cost-price')?.value) || 0;
     const fundingSource = document.getElementById('vprod-funding-source')?.value || 'kas';
     const autoJournal = document.getElementById('vprod-auto-journal') ? !!document.getElementById('vprod-auto-journal').checked : true;
@@ -925,6 +956,7 @@ const Vendor = {
 
     if (hasVariants) {
       const rowEls = document.querySelectorAll('#vprod-variant-rows-tbody tr');
+      let invalidVarPrice = false;
       rowEls.forEach((tr, idx) => {
         const vName = tr.querySelector('.vprod-var-name')?.value.trim();
         const vPrice = parseFloat(tr.querySelector('.vprod-var-pricediff')?.value) || 0;
@@ -932,6 +964,9 @@ const Vendor = {
         const vCost = vCostRaw !== '' ? Math.max(0, parseFloat(vCostRaw) || 0) : null;
         const vStock = parseInt(tr.querySelector('.vprod-var-stock')?.value) || 0;
         if (vName) {
+          if (!Number.isFinite(vPrice) || vPrice < 1000) {
+            invalidVarPrice = true;
+          }
           const baseP = price;
           variantsList.push({
             id: idx + 1,
@@ -943,6 +978,11 @@ const Vendor = {
           });
         }
       });
+
+      if (invalidVarPrice) {
+        App.toast('Harga jual setiap varian minimal Rp 1.000.', 'warning');
+        return;
+      }
 
       if (variantsList.length === 0) {
         App.toast('Harap masukkan minimal 1 opsi varian jika varian diaktifkan.', 'warning');
@@ -963,10 +1003,12 @@ const Vendor = {
       category,
       condition_desc: condition,
       price,
+      original_price: originalPrice,
       cost_price: costPrice,
       funding_source: fundingSource,
       auto_journal: autoJournal,
       stock_quantity: stock,
+      loaded_stock_quantity: (id && this._loadedProductStock !== null) ? this._loadedProductStock : undefined,
       low_stock_alert: lowStockAlert,
       status,
       description: desc,
@@ -1061,6 +1103,13 @@ const Vendor = {
     };
 
     const getPaymentBadge = (o) => {
+      const cancelLower = String(o.cancel_reason || '').toLowerCase();
+      if (
+        o.payment_status === 'kedaluwarsa' ||
+        (o.order_status === 'dibatalkan' && (cancelLower.includes('kedaluwarsa') || cancelLower.includes('24 jam')))
+      ) {
+        return '<span class="badge badge-muted">Kedaluwarsa</span>';
+      }
       switch (o.payment_status) {
         case 'diterima':
           return '<span class="badge badge-success">Lunas</span>';
@@ -1434,7 +1483,7 @@ const Vendor = {
             <span>${App.formatRupiah(o.total)}</span>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--color-clay); margin-top:4px;">
-            <span>Potongan Komisi Platform${o.commission_rate_snapshot !== undefined ? ` (${o.commission_rate_snapshot}%)` : ''}</span>
+            <span>Potongan Komisi Platform${o.commission_type === 'flat' ? ' (Flat)' : (o.commission_rate_snapshot !== undefined ? ` (${o.commission_rate_snapshot}%)` : '')}</span>
             <span>- ${App.formatRupiah(o.commission_amount)}</span>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:700; color:var(--color-forest); border-top:1px solid var(--color-border); padding-top:6px; margin-top:6px;">

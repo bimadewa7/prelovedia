@@ -115,7 +115,7 @@ const Admin = {
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
         App.api('api/banners.php?action=list'),
-        App.api('api/orders.php?action=list'),
+        App.api('api/orders.php?action=list&limit=200'),
         App.api('api/escrow.php?action=get_platform_settings').catch(() => null),
         App.api('api/escrow.php?action=admin_list_orders').catch(() => null),
         App.api('api/escrow.php?action=admin_list_withdrawals').catch(() => null)
@@ -1027,18 +1027,22 @@ const Admin = {
           </div>
         </div>
 
-        ${o.order_status === 'mengajukan_retur' ? `
+        ${(o.order_status === 'mengajukan_retur' || (o.return_request && o.return_request.status === 'mediasi_admin')) ? `
           <div style="padding:12px; margin-bottom:14px; border-radius:10px; background:var(--color-danger-bg, #FEF2F2); border:1px solid var(--color-danger-border, #FECACA);">
-            <div style="font-size:12px; font-weight:700; color:var(--color-danger, #B91C1C); margin-bottom:6px;">Mediasi Pengajuan Retur Pembeli</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <div style="font-size:12px; font-weight:700; color:var(--color-danger, #B91C1C);">Mediasi Pengajuan Retur Pembeli</div>
+              ${(o.return_request && o.return_request.status === 'mediasi_admin') ? '<span class="badge badge-danger">ESKALASI MEDIASI ADMIN</span>' : ''}
+            </div>
             <div style="font-size:13px; color:var(--color-ink); margin-bottom:4px;">
               <strong>Alasan Retur:</strong> ${App.escapeHtml((o.return_request && o.return_request.reason) || o.return_reason || '-')}
             </div>
             ${(o.return_request && o.return_request.notes) ? `<div style="font-size:12px; color:var(--color-muted);"><strong>Catatan:</strong> ${App.escapeHtml(o.return_request.notes)}</div>` : ''}
+            ${(o.return_request && o.return_request.escalation_notes) ? `<div style="font-size:12px; color:var(--color-danger); margin-top:4px;"><strong>Alasan Eskalasi Pembeli:</strong> ${App.escapeHtml(o.return_request.escalation_notes)}</div>` : ''}
           </div>
         ` : ''}
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-          ${o.order_status === 'mengajukan_retur' ? `
+          ${(o.order_status === 'mengajukan_retur' || (o.return_request && o.return_request.status === 'mediasi_admin')) ? `
             <button type="button" class="btn btn-primary btn-sm" onclick="Admin.reviewReturnOrder(${o.id}, 'disetujui')">Setujui Retur</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="Admin.reviewReturnOrder(${o.id}, 'ditolak')">Tolak Retur</button>
           ` : ''}
@@ -2024,10 +2028,11 @@ const Admin = {
     e.preventDefault();
     const inputEl = e.target ? e.target.querySelector('[name="return_window_days"]') : null;
     const returnDays = parseInt((inputEl && inputEl.value) || '2', 10) || 2;
+    const currentAutoDays = parseInt((this._data && this._data.kpi && this._data.kpi.auto_complete_days) || '2', 10) || 2;
 
     try {
       const res = await App.api('api/admin.php?action=update_order_rules', 'POST', {
-        auto_complete_days: 2,
+        auto_complete_days: currentAutoDays,
         return_window_days: returnDays
       });
       App.toast(`Masa garansi retur disimpan (${returnDays} hari).`, 'success');
@@ -2452,7 +2457,9 @@ const Admin = {
       const pCnt = (tables.products || []).length;
       const oCnt = (tables.orders || []).length;
       const jCnt = (tables.journal_entries || []).length;
-      App.toast(`Backup JSON berhasil diunduh (${uCnt} akun, ${pCnt} produk, ${oCnt} pesanan, ${jCnt} jurnal).`, 'success');
+      const pjCnt = (tables.platform_journal_entries || []).length;
+      const audCnt = (tables.admin_audit_logs || []).length;
+      App.toast(`Backup JSON berhasil diunduh (${uCnt} akun, ${pCnt} produk, ${oCnt} pesanan, ${jCnt} jurnal UMKM, ${pjCnt} jurnal platform, ${audCnt} log audit).`, 'success');
     } catch (err) {
       App.toast('Gagal membuat backup database: ' + err.message, 'error');
     }

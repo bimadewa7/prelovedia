@@ -33,14 +33,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
 
-      - name: Run expire_unpaid_orders() & reconcile_email_outbox()
+      - name: Run expire_unpaid_orders(), auto_complete_delivered_orders(), & reconcile_email_outbox()
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT public.expire_unpaid_orders() AS expired_orders;"
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT public.auto_complete_delivered_orders() AS auto_completed_orders;"
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT public.reconcile_email_outbox(3) AS outbox_reconcile;"
-          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM public.user_sessions WHERE expires_at < now() - interval '7 days'; DELETE FROM public.password_resets WHERE expires_at < now() - interval '7 days';"
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "
+            DELETE FROM public.user_sessions WHERE expires_at < now() - interval '7 days';
+            DELETE FROM public.email_otps WHERE expires_at < now() - interval '7 days';
+            DELETE FROM public.auth_rate_limits WHERE updated_at < now() - interval '7 days';
+          "
+          FAILED_EMAILS=$(psql "$SUPABASE_DB_URL" -Atc "SELECT COUNT(*) FROM public.email_outbox WHERE status = 'failed';")
+          echo "Failed email_outbox backlog: ${FAILED_EMAILS}"
+          if [ "${FAILED_EMAILS:-0}" -ge 10 ]; then
+            echo "ERROR: Backlog email_outbox gagal mencapai ${FAILED_EMAILS} baris (>= 10)."
+            exit 1
+          fi
 
       - name: Notify on maintenance failure
         if: failure()
@@ -51,13 +62,15 @@ jobs:
         run: |
           if [ -n "$BACKUP_ALERT_WEBHOOK_URL" ]; then
             node -e '
+              const runUrl = `https://github.com/${process.env.REPO}/actions/runs/${process.env.RUN_ID}`;
+              const msg = `[ALERT] Maintenance cron Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})\nLog: ${runUrl}`;
               fetch(process.env.BACKUP_ALERT_WEBHOOK_URL, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  text: `[ALERT] Maintenance cron Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`,
-                  content: `[ALERT] Maintenance cron Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`
-                })
-              }).catch(() => {});
+                body: JSON.stringify({ text: msg, content: msg }),
+                signal: AbortSignal.timeout(10000)
+              })
+                .then(res => { if (!res.ok) console.error("Webhook gagal HTTP", res.status); })
+                .catch(err => console.error("Webhook error:", err.message));
             '
           fi

@@ -1068,17 +1068,41 @@
 }
 
 .section-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill, 9999px);
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-primary, #2563EB);
+  color: var(--color-ink, #111827);
   text-decoration: none;
   white-space: nowrap;
-  transition: color 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.section-action-link .section-action-arrow {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
 }
 
 .section-action-link:hover {
-  color: var(--color-primary-hover, #1D4ED8);
-  text-decoration: underline;
+  background: var(--color-primary-soft, #EFF6FF);
+  border-color: var(--color-primary-line, #BFDBFE);
+  color: var(--color-primary, #2563EB);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+  text-decoration: none;
+}
+
+.section-action-link:hover .section-action-arrow {
+  transform: translateX(3px);
+}
+
+.section-action-link:active {
+  transform: scale(0.98);
 }
 
 @media (max-width: 767px) {
@@ -5742,11 +5766,15 @@
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .section-action-link {
-  color: var(--fm-ink-brand);
+  background: rgba(17, 24, 39, 0.9);
+  border-color: rgba(148, 163, 184, 0.2);
+  color: #E2E8F0;
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .section-action-link:hover {
-  color: var(--fm-primary-hover);
+  background: rgba(37, 99, 235, 0.18);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93C5FD;
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-wishlist-btn {

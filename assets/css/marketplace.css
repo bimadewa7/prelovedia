@@ -5580,10 +5580,10 @@
     }
   }
 
-  .shop-ambient-mei-left {
+  .shop-ambient-mei-right {
     position: absolute;
-    left: clamp(66px, 5vw, 96px);
-    right: auto;
+    right: clamp(16px, 2.2vw, 42px);
+    left: auto;
     top: 50%;
     transform: translateY(-50%);
     z-index: 1;

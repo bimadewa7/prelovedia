@@ -157,6 +157,8 @@
 
 /* Main Shop Content Area (offset by left rail on desktop) */
 .shop-main-layout {
+  position: relative;
+  z-index: 1;
   flex: 1;
   width: 100%;
   max-width: 100%;
@@ -5489,4 +5491,131 @@
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .section-action-link:hover {
   color: var(--fm-primary-hover);
+}
+
+/* ============================================================
+   Desktop Ambient Sumi-e Plum Branch & Mei Calligraphy (>= 1360px)
+   ============================================================ */
+.shop-ambient-art {
+  display: none;
+}
+
+@media (min-width: 1360px) {
+  .shop-ambient-art {
+    display: block;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .shop-ambient-plum-left {
+    position: absolute;
+    left: 52px;
+    top: 52%;
+    transform: translateY(-50%);
+    width: clamp(165px, 13vw, 225px);
+    height: auto;
+    max-height: 76vh;
+  }
+
+  .shop-ambient-plum-left .plum-ink {
+    fill: #0F172A;
+    opacity: 0.10;
+  }
+
+  .shop-ambient-plum-left .plum-ink-soft {
+    fill: #1E3A8A;
+    opacity: 0.065;
+  }
+
+  .shop-ambient-plum-left .plum-blossom {
+    fill: #E11D48;
+    opacity: 0.18;
+  }
+
+  .shop-ambient-plum-left .plum-blossom-soft {
+    fill: #FB7185;
+    opacity: 0.14;
+  }
+
+  .shop-ambient-plum-left .plum-stamen {
+    stroke: #9F1239;
+    opacity: 0.22;
+  }
+
+  .shop-ambient-mei-right {
+    position: absolute;
+    right: clamp(18px, 2.2vw, 42px);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .shop-ambient-mei-char {
+    font-family: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', 'DFKai-SB', serif;
+    font-size: clamp(132px, 11vw, 186px);
+    line-height: 1;
+    font-weight: 400;
+    background: linear-gradient(180deg, rgba(30, 58, 138, 0.13) 0%, rgba(15, 23, 42, 0.08) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .shop-ambient-mei-seal {
+    width: 26px;
+    height: 26px;
+    border: 1.5px solid rgba(190, 18, 60, 0.24);
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Ma Shan Zheng', 'KaiTi', serif;
+    font-size: 13px;
+    line-height: 1;
+    color: rgba(190, 18, 60, 0.30);
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-plum-left .plum-ink {
+    fill: #CBD5E1;
+    opacity: 0.095;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-plum-left .plum-ink-soft {
+    fill: #93C5FD;
+    opacity: 0.065;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-plum-left .plum-blossom {
+    fill: #FB7185;
+    opacity: 0.18;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-plum-left .plum-blossom-soft {
+    fill: #FDA4AF;
+    opacity: 0.12;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-plum-left .plum-stamen {
+    stroke: #FDA4AF;
+    opacity: 0.20;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-mei-char {
+    background: linear-gradient(180deg, rgba(147, 197, 253, 0.13) 0%, rgba(148, 163, 184, 0.055) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-mei-seal {
+    border-color: rgba(251, 113, 133, 0.26);
+    color: rgba(251, 113, 133, 0.34);
+  }
 }

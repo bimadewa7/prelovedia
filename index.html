@@ -117,7 +117,7 @@
         <!-- Brand Mark (Wordmark on Desktop, Compact Icon on Mobile) -->
         <a href="#catalog" class="shop-brand-mark" onclick="App.navigate('catalog'); return false;" aria-label="Prelovedia" title="Prelovedia Marketplace Preloved">
           <img class="shop-brand-icon-mobile" src="assets/images/favicon.svg" alt="Prelovedia" width="32" height="32" style="flex-shrink:0;">
-          <span class="shop-brand-wordmark">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:1px; left:50%; transform:translateX(-50%); width:4.5px; height:4.5px; border-radius:50%; background:#FACC15;"></span></span>a</span>
+          <span class="shop-brand-wordmark">prelove<span style="color:#FACC15;">d</span><span style="position:relative; display:inline-block;">&#305;<span aria-hidden="true" style="position:absolute; top:2px; left:50%; transform:translateX(-50%); width:6px; height:6px; border-radius:50%; background:#FACC15;"></span></span>a</span>
         </a>
 
         <!-- Standard Global Search Bar -->
@@ -131,8 +131,11 @@
           </button>
         </form>
 
-        <!-- Right Quick Actions: Profile Capsule -->
+        <!-- Right Quick Actions: Wishlist + Profile Capsule -->
         <div class="shop-top-header-right">
+          <a href="#favorites" class="shop-top-wishlist-btn" id="header-btn-favorites" onclick="App.navigate('favorites'); return false;" title="Wishlist / Barang Favorit" aria-label="Wishlist">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+          </a>
           <div class="shop-top-user-wrap">
             <div class="shop-top-user-capsule" aria-label="Profil &amp; Akun">
               <button type="button" class="shop-rail-btn" onclick="App.toggleProfileDropdown(event);" title="Menu Akun &amp; Pengaturan" aria-label="Menu Akun">

@@ -252,7 +252,7 @@
 
   .shop-top-header .shop-brand-mark {
     position: fixed;
-    top: 20px;
+    top: 17px;
     left: 22px;
     z-index: 260;
     width: auto;
@@ -279,7 +279,8 @@
   .shop-top-header .shop-brand-mark .shop-brand-wordmark {
     display: inline-flex;
     align-items: baseline;
-    font-size: 24px;
+    font-size: 30px;
+    letter-spacing: -0.035em;
     line-height: 1;
   }
 
@@ -339,6 +340,11 @@
     gap: 6px;
   }
 
+  .shop-top-header .shop-top-header-right {
+    gap: 8px;
+  }
+
+  .shop-top-header .shop-top-wishlist-btn,
   .shop-top-header .shop-top-user-capsule {
     width: 44px;
     height: 44px;
@@ -537,7 +543,36 @@
 .shop-top-header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.shop-top-wishlist-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+  color: var(--color-ink, #111827);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.shop-top-wishlist-btn:hover {
+  background: var(--color-danger-bg, #FFF1F2);
+  border-color: var(--color-danger-line, #FECDD3);
+  color: var(--color-danger, #BE123C);
+  transform: scale(1.05);
+  text-decoration: none;
+}
+
+.shop-top-wishlist-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
 }
 
 /* Top-Right Capsule for Favorites & User Profile Avatar */
@@ -5305,6 +5340,7 @@
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-brand-mark,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-wishlist-btn,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-user-capsule,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-header-omnibox,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-left-rail,
@@ -5523,6 +5559,12 @@
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .section-action-link:hover {
   color: var(--fm-primary-hover);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-wishlist-btn:hover {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-line);
+  color: var(--color-danger);
 }
 
 /* Rice-Paper Ink Texture (all viewports, static) */

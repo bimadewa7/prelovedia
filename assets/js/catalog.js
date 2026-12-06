@@ -2054,6 +2054,18 @@ const Catalog = {
       : this.renderExploreView();
   },
 
+  openExploreCategory(catName) {
+    this.exploreCategoryFilter = catName || null;
+    this.exploreVendorFilter = null;
+    this.searchQuery = '';
+    this.syncSearchInputs('');
+    if (window.App && typeof App.navigate === 'function') {
+      App.navigate('explore');
+    } else {
+      this.renderExploreView();
+    }
+  },
+
   selectExploreCategory(catName) {
     this.exploreCategoryFilter = catName || null;
     this.exploreVendorFilter = null;

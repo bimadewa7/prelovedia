@@ -720,7 +720,7 @@
   border: 1px solid rgba(15, 23, 42, 0.08);
   overflow: hidden;
   box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.16);
-  margin-bottom: 20px;
+  margin-bottom: 32px;
   background: #0F172A;
   touch-action: pan-y;
   cursor: grab;
@@ -883,7 +883,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 

@@ -292,38 +292,14 @@
         <section id="view-catalog" class="view-container">
           <div class="container" style="padding-top: 10px;">
 
-            <!-- CURVED GIANT HERO FEATURE BANNER (Clean Photography + Directional Scrim) -->
-            <div class="curated-feature-banner">
-              <div class="curated-banner-overlay">
-                <div class="curated-banner-eyebrow">
-                  <span class="curated-banner-eyebrow-dot" aria-hidden="true"></span>
-                  <span>KURASI PILIHAN &bull; ESCROW AMAN</span>
-                </div>
-                <h2 class="curated-banner-title">Koleksi Preloved Pilihan</h2>
-                <p class="curated-banner-desc">Terawat, jujur sesuai kondisi.</p>
-                <div class="curated-banner-actions">
-                  <button type="button" class="curated-banner-btn" onclick="document.getElementById('category-carousel-section')?.scrollIntoView({behavior:'smooth'});">
-                    Belanja Sekarang
-                  </button>
-                  <div class="curated-inline-controls">
-                    <div class="curated-carousel-dots">
-                      <span class="curated-dot active"></span>
-                      <span class="curated-dot"></span>
-                      <span class="curated-dot"></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- QUICK DISCOVERY & TRUST MICRO-BAR -->
+            <!-- QUICK DISCOVERY & TRUST MICRO-BAR (Above Hero Banner) -->
             <div class="home-discovery-strip">
               <nav class="home-quick-cats" aria-label="Kategori Cepat">
-                <button type="button" class="home-quick-cat-btn is-primary" onclick="App.navigate('explore')">Jelajahi Semua</button>
-                <button type="button" class="home-quick-cat-btn" onclick="Catalog.handleBannerAction('category:Pakaian')">Pakaian</button>
-                <button type="button" class="home-quick-cat-btn" onclick="Catalog.handleBannerAction('category:Sepatu')">Sepatu</button>
-                <button type="button" class="home-quick-cat-btn" onclick="Catalog.handleBannerAction('category:Tas')">Tas</button>
-                <button type="button" class="home-quick-cat-btn" onclick="Catalog.handleBannerAction('category:Elektronik')">Elektronik</button>
+                <button type="button" class="home-quick-cat-btn is-primary" onclick="Catalog.openExploreCategory(null)">Jelajahi Semua</button>
+                <button type="button" class="home-quick-cat-btn" onclick="Catalog.openExploreCategory('Pakaian')">Pakaian</button>
+                <button type="button" class="home-quick-cat-btn" onclick="Catalog.openExploreCategory('Sepatu')">Sepatu</button>
+                <button type="button" class="home-quick-cat-btn" onclick="Catalog.openExploreCategory('Tas &amp; Aksesori')">Tas</button>
+                <button type="button" class="home-quick-cat-btn" onclick="Catalog.openExploreCategory('Elektronik &amp; Gadget')">Elektronik</button>
                 <button type="button" class="home-quick-cat-btn" onclick="App.navigate('deals')">Promo</button>
               </nav>
               <div class="home-trust-micro" aria-label="Jaminan Prelovedia">
@@ -339,6 +315,30 @@
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
                   <span>UMKM Terverifikasi</span>
                 </span>
+              </div>
+            </div>
+
+            <!-- CURVED GIANT HERO FEATURE BANNER (Clean Photography + Directional Scrim) -->
+            <div class="curated-feature-banner">
+              <div class="curated-banner-overlay">
+                <div class="curated-banner-eyebrow">
+                  <span class="curated-banner-eyebrow-dot" aria-hidden="true"></span>
+                  <span>KURASI PILIHAN &bull; ESCROW AMAN</span>
+                </div>
+                <h2 class="curated-banner-title">Koleksi Preloved Pilihan</h2>
+                <p class="curated-banner-desc">Terawat, jujur sesuai kondisi.</p>
+                <div class="curated-banner-actions">
+                  <button type="button" class="curated-banner-btn" onclick="Catalog.openExploreCategory(null);">
+                    Belanja Sekarang
+                  </button>
+                  <div class="curated-inline-controls">
+                    <div class="curated-carousel-dots">
+                      <span class="curated-dot active"></span>
+                      <span class="curated-dot"></span>
+                      <span class="curated-dot"></span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 

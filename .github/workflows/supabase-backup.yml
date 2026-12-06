@@ -261,8 +261,19 @@ jobs:
           fi
           ls -lh "$ENC_FILE" "${ENC_FILE}.sha256"
 
+      - name: Check private S3/R2 storage configuration
+        id: s3_check
+        env:
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          if [ -n "$BACKUP_S3_BUCKET" ]; then
+            echo "has_s3=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_s3=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload encrypted backup to private S3/R2 storage (if configured)
-        if: ${{ secrets.BACKUP_S3_BUCKET != '' }}
+        if: steps.s3_check.outputs.has_s3 == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
@@ -279,7 +290,7 @@ jobs:
           done
 
       - name: Upload encrypted backup artifact (fallback when private S3/R2 not configured)
-        if: ${{ secrets.BACKUP_S3_BUCKET == '' }}
+        if: steps.s3_check.outputs.has_s3 != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: prelovedia-encrypted-backup-${{ github.run_number }}

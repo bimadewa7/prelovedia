@@ -55,6 +55,13 @@
 
     // 2. Products API
     if (urlPath.includes('products.php')) {
+      if (action === 'store') {
+        const vendorId = Number(paramsObj.vendor_id || payload.vendor_id || 0);
+        return await bridge.rpc('rpc_store_profile', {
+          p_vendor_id: vendorId
+        });
+      }
+
       if (action === 'upload_cropped_image') {
         const uploadedUrl = await bridge.uploadMedia(
           'product-images',

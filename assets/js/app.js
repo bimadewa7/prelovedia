@@ -692,8 +692,12 @@ const App = {
         }
         return;
       }
-      if (['catalog', 'checkout', 'orders', 'order_detail', 'favorites', 'explore', 'deals', 'login'].includes(viewName)) {
-        window.location.href = `index.html#${viewName}`;
+      if (['catalog', 'checkout', 'orders', 'order_detail', 'favorites', 'explore', 'deals', 'store', 'login'].includes(viewName)) {
+        if (viewName === 'store' && params.vendorId) {
+          window.location.href = `index.html#store/${params.vendorId}`;
+        } else {
+          window.location.href = `index.html#${viewName}`;
+        }
         return;
       }
       return;
@@ -729,6 +733,7 @@ const App = {
     if (
       this.activeView === viewName
       && viewName !== 'order_detail'
+      && viewName !== 'store'
       && !params.forceReload
       && targetEl
       && targetEl.style.display === 'block'
@@ -741,11 +746,12 @@ const App = {
 
     const prevView = this.activeView;
     this.activeView = viewName;
-    if (!params.fromHash && window.location.hash !== `#${viewName}` && viewName !== 'order_detail') {
+    const targetHash = (viewName === 'store' && params.vendorId) ? `store/${params.vendorId}` : viewName;
+    if (!params.fromHash && window.location.hash !== `#${targetHash}` && viewName !== 'order_detail') {
       try {
-        history.pushState(null, '', `#${viewName}`);
+        history.pushState(null, '', `#${targetHash}`);
       } catch (e) {
-        window.location.hash = viewName;
+        window.location.hash = targetHash;
       }
     }
 
@@ -786,6 +792,7 @@ const App = {
       deals: 'Promo',
       favorites: 'Favorit',
       orders: 'Pesanan',
+      store: 'Toko',
       admin: 'Admin'
     };
     const dockLabelEl = document.getElementById('mobile-drawer-dock-label');
@@ -829,6 +836,8 @@ const App = {
           return window.Catalog ? Catalog.renderExploreView() : undefined;
         case 'deals':
           return window.Catalog ? Catalog.renderDealsView() : undefined;
+        case 'store':
+          return window.Catalog ? Catalog.openStorePage(params.vendorId, { fromNavigate: true }) : undefined;
         case 'checkout':
           return window.Order ? Order.initCheckout() : undefined;
         case 'orders':
@@ -852,6 +861,13 @@ const App = {
     if (hash.startsWith('order/')) {
       const orderId = hash.split('/')[1];
       this.navigate('order_detail', { orderId, fromHash: true });
+    } else if (hash.startsWith('store/')) {
+      const vendorId = parseInt(hash.split('/')[1], 10);
+      if (vendorId > 0) {
+        this.navigate('store', { vendorId, fromHash: true });
+      } else {
+        this.navigate('explore', { fromHash: true });
+      }
     } else {
       this.navigate(hash, { fromHash: true });
     }

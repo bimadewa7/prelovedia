@@ -22,6 +22,13 @@ const Catalog = {
   selectedVariant: null,
   favoriteIds: new Set(),
   _searchTimer: null,
+  activeStoreId: null,
+  activeStoreProfile: null,
+  activeStoreReviews: [],
+  storeCategoryFilter: 'Semua',
+  storeSearchQuery: '',
+  storeSortBy: 'newest',
+  storePrevView: 'catalog',
 
   async init() {
     const hasWarmChrome = Boolean(
@@ -655,7 +662,7 @@ const Catalog = {
       const coverImage = customCover || resolveImage(topTwo[0] || vendorProds[0]);
 
       return `
-        <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${idx}; background:#0F172A;" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.filterByVendor(Number(this.dataset.vendorId), this.dataset.storeName)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.filterByVendor(Number(this.dataset.vendorId),this.dataset.storeName);}">
+        <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${idx}; background:#0F172A;" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.openStorePage(Number(this.dataset.vendorId))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.openStorePage(Number(this.dataset.vendorId));}">
           <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
           <div class="trending-store-overlay">
             <div class="trending-store-info">
@@ -760,44 +767,8 @@ const Catalog = {
     }
   },
 
-  filterByVendor(vendorId, storeName) {
-    this.searchQuery = '';
-    this.activeCategory = 'Semua';
-    this.activeQuickFilter = null;
-    this.displayLimit = 12;
-
-    const countEl = document.getElementById('catalog-product-count');
-    this.searchQuery = '';
-    this.syncSearchInputs('');
-
-    // Filter products from this vendor
-    const filtered = this.products.filter(p => p.vendor_id === vendorId);
-    if (countEl) countEl.textContent = `${filtered.length} barang dari toko "${storeName}"`;
-
-    const titleEl = document.getElementById('category-carousel-art-title');
-    if (titleEl) {
-      titleEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap;"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="var(--color-primary, #2563EB)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Toko: ${App.escapeHtml(storeName)}</span></span>`;
-    }
-
-    const track = document.getElementById('category-carousel-track');
-    const section = document.getElementById('category-carousel-section');
-    if (track) {
-      if (filtered.length === 0) {
-        track.innerHTML = `
-          <div class="empty-state" style="width:100%; text-align:center; padding:32px 16px;">
-            <h3 class="empty-state-title">Belum ada barang aktif dari toko ini</h3>
-            <p class="empty-state-desc"><button class="btn btn-secondary btn-sm" onclick="Catalog.setCategory('Semua')">Tampilkan Semua Barang</button></p>
-          </div>
-        `;
-      } else {
-        track.innerHTML = filtered.map((p, idx) => `
-          <div class="category-carousel-item reveal-stagger" style="--stagger-i:${Math.min(idx, 10)};">
-            ${this.renderProductCardHtml(p)}
-          </div>
-        `).join('');
-      }
-      section?.scrollIntoView({ behavior: 'smooth' });
-    }
+  filterByVendor(vendorId) {
+    return this.openStorePage(vendorId);
   },
 
   getCategoryIconSvg(catName) {
@@ -1518,12 +1489,20 @@ const Catalog = {
         const waMsg = encodeURIComponent(`Halo ${p.store_name}, saya tertarik dengan barang preloved "${p.name}" di Prelovedia.`);
         if (cleanWa) {
           waChatBtn = `
-            <a href="https://wa.me/${cleanWa}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="color:var(--color-success, #15803D); border-color:var(--color-success, #15803D);">
-              Chat Toko via WhatsApp
+            <a href="https://wa.me/${cleanWa}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm detail-wa-btn" title="Chat Toko via WhatsApp" aria-label="Chat Toko via WhatsApp">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              <span>Chat</span>
             </a>
           `;
         }
       }
+      const vendorMatch = Array.isArray(this.vendors)
+        ? this.vendors.find(v => Number(v.id) === Number(p.vendor_id))
+        : null;
+      const storeCity = p.store_city || (vendorMatch && vendorMatch.city) || 'Indonesia';
+      const storeRatingText = (vendorMatch && Number(vendorMatch.review_count) > 0 && Number(vendorMatch.avg_rating) > 0)
+        ? `${Number(vendorMatch.avg_rating).toFixed(1)} (${vendorMatch.review_count})`
+        : 'Terverifikasi';
 
       // Review list
       let reviewsHtml = '<p style="font-size:13px; color:var(--color-muted);">Belum ada ulasan untuk barang ini.</p>';
@@ -1662,12 +1641,21 @@ const Catalog = {
             `}
 
             <div class="detail-store-card">
-              <div>
-                <div style="font-size:11px; color:var(--color-muted);">Penjual:</div>
-                <div style="font-weight:700; font-size:15px; color:var(--color-ink);">${App.escapeHtml(p.store_name)} <span style="font-size:12px; font-weight:500; color:var(--color-muted);">• ${App.escapeHtml(p.store_city || 'Kota Bandung')}</span></div>
-                <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(p.store_description || '')}</div>
-              </div>
-              <div>${waChatBtn}</div>
+              <button type="button" class="detail-store-trigger" onclick="Catalog.openStorePage(${Number(p.vendor_id)})" title="Lihat halaman toko ${App.escapeHtml(p.store_name)}">
+                <div class="detail-store-name-row">
+                  <span>${App.escapeHtml(p.store_name)}</span>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                <div class="detail-store-meta-row">
+                  <span>${App.escapeHtml(storeCity)}</span>
+                  <span aria-hidden="true">&bull;</span>
+                  <span class="detail-store-rating">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="currentColor" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                    <span>${App.escapeHtml(storeRatingText)}</span>
+                  </span>
+                </div>
+              </button>
+              ${waChatBtn ? `<div class="detail-store-actions">${waChatBtn}</div>` : ''}
             </div>
 
             <div style="margin-top:24px;">
@@ -2077,17 +2065,8 @@ const Catalog = {
     }
   },
 
-  selectExploreStore(vendorId, storeName) {
-    this.exploreVendorFilter = { id: parseInt(vendorId, 10), name: storeName };
-    this.exploreCategoryFilter = null;
-    this.searchQuery = '';
-    this.syncSearchInputs('');
-    if (typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    return window.App && App.withViewTransition
-      ? App.withViewTransition(() => this.renderExploreView())
-      : this.renderExploreView();
+  selectExploreStore(vendorId) {
+    return this.openStorePage(vendorId);
   },
 
   clearExploreStoreFilter() {
@@ -2139,7 +2118,7 @@ const Catalog = {
     const storeCity = v.city || cityMap[v.id] || 'Indonesia';
 
     return `
-      <button type="button" class="explore-store-card" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.selectExploreStore(Number(this.dataset.vendorId), this.dataset.storeName)">
+      <button type="button" class="explore-store-card" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.openStorePage(Number(this.dataset.vendorId))">
         <div style="min-width:0; flex:1;">
           <span class="explore-store-meta">${storeProds.length} barang &bull; ${ratingLabel}</span>
           <div class="explore-store-title">${App.escapeHtml(v.store_name)}</div>
@@ -2516,6 +2495,326 @@ const Catalog = {
     } catch (e) {
       container.innerHTML = `<div style="color:var(--color-danger); text-align:center;">Gagal memuat halaman deals: ${App.escapeHtml(e.message)}</div>`;
     }
+  },
+
+  async openStorePage(vendorId, options = {}) {
+    const id = parseInt(vendorId, 10);
+    if (!id || id <= 0) {
+      if (window.App) App.navigate('explore');
+      return;
+    }
+
+    if (!options.fromNavigate) {
+      if (window.App && App.activeView && App.activeView !== 'store') {
+        this.storePrevView = App.activeView;
+      }
+      if (window.App && typeof App.closeModal === 'function') {
+        App.closeModal('modal-product-detail');
+      }
+      this.storeCategoryFilter = 'Semua';
+      this.storeSearchQuery = '';
+      this.storeSortBy = 'newest';
+      App.navigate('store', { vendorId: id });
+      return;
+    }
+
+    const container = document.getElementById('store-view-container');
+    this.activeStoreId = id;
+    this.activeStoreReviews = [];
+
+    if (!Array.isArray(this.products) || this.products.length === 0 || !Array.isArray(this.vendors) || this.vendors.length === 0) {
+      if (container) {
+        container.innerHTML = `
+          <div style="padding:48px 0; text-align:center; color:var(--color-muted);">Memuat halaman toko...</div>
+        `;
+      }
+      try {
+        const listRes = await App.api('api/products.php?action=list');
+        if (listRes && Array.isArray(listRes.products)) this.products = listRes.products;
+        if (listRes && Array.isArray(listRes.vendors)) this.vendors = listRes.vendors;
+        if (listRes && Array.isArray(listRes.favorite_ids)) {
+          this.favoriteIds = new Set(listRes.favorite_ids.map(x => Number(x)).filter(Boolean));
+        }
+      } catch (e) {
+        // Lanjutkan dengan data profil RPC toko jika list gagal
+      }
+    }
+
+    const seededVendor = Array.isArray(this.vendors)
+      ? this.vendors.find(v => Number(v.id) === id)
+      : null;
+    this.activeStoreProfile = seededVendor ? { ...seededVendor } : null;
+    this.renderStoreView();
+
+    try {
+      const storeRes = await App.api(`api/products.php?action=store&vendor_id=${id}`);
+      if (this.activeStoreId !== id) return;
+      if (storeRes && storeRes.success && storeRes.vendor) {
+        this.activeStoreProfile = storeRes.vendor;
+        this.activeStoreReviews = Array.isArray(storeRes.reviews) ? storeRes.reviews : [];
+        this.renderStoreView();
+      } else if (!this.activeStoreProfile && container) {
+        container.innerHTML = `
+          <div class="store-page-topbar">
+            <button type="button" class="store-page-back-btn" onclick="Catalog.goBackFromStore()">&larr; Kembali</button>
+          </div>
+          <div class="empty-state" style="margin:24px auto;">
+            <h3 class="empty-state-title">Toko tidak ditemukan</h3>
+            <p class="empty-state-desc">${App.escapeHtml((storeRes && storeRes.error) || 'Toko sudah tidak aktif atau tidak tersedia.')}</p>
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.navigate('explore')">Jelajahi Toko Lain</button>
+          </div>
+        `;
+      }
+    } catch (err) {
+      if (!this.activeStoreProfile && container) {
+        container.innerHTML = `
+          <div class="store-page-topbar">
+            <button type="button" class="store-page-back-btn" onclick="Catalog.goBackFromStore()">&larr; Kembali</button>
+          </div>
+          <div style="color:var(--color-danger); text-align:center; padding:32px;">Gagal memuat halaman toko: ${App.escapeHtml(err.message)}</div>
+        `;
+      }
+    }
+  },
+
+  setStoreCategory(cat) {
+    this.storeCategoryFilter = cat || 'Semua';
+    this.renderStoreView();
+  },
+
+  setStoreSearch(val) {
+    this.storeSearchQuery = val || '';
+    const wrap = document.getElementById('store-products-wrap');
+    if (wrap && this.activeStoreProfile) {
+      wrap.innerHTML = this.buildStoreProductsHtml(Number(this.activeStoreProfile.id));
+      return;
+    }
+    this.renderStoreView();
+  },
+
+  buildStoreProductsHtml(vendorId) {
+    const allStoreProds = (this.products || []).filter(p => Number(p.vendor_id) === vendorId && p.is_active !== false);
+    let filteredProds = [...allStoreProds];
+    if (this.storeCategoryFilter && this.storeCategoryFilter !== 'Semua') {
+      filteredProds = filteredProds.filter(p => p.category === this.storeCategoryFilter);
+    }
+    const q = (this.storeSearchQuery || '').trim().toLowerCase();
+    if (q) {
+      filteredProds = filteredProds.filter(p =>
+        [p.name || '', p.description || '', p.condition_desc || '', p.category || '']
+          .join(' ')
+          .toLowerCase()
+          .includes(q)
+      );
+    }
+    if (this.storeSortBy === 'price_asc') {
+      filteredProds.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+    } else if (this.storeSortBy === 'price_desc') {
+      filteredProds.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+    } else {
+      filteredProds.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+    }
+
+    if (filteredProds.length > 0) {
+      return `
+        <div class="product-grid">
+          ${filteredProds.map(p => this.renderProductCardHtml(p)).join('')}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="empty-state" style="margin:24px auto;">
+        <h3 class="empty-state-title">Belum ada barang yang cocok</h3>
+        <p class="empty-state-desc">Coba ubah kata kunci pencarian atau pilih kategori lain di toko ini.</p>
+        ${(this.storeCategoryFilter !== 'Semua' || q) ? `
+          <button type="button" class="btn btn-secondary btn-sm" onclick="Catalog.storeCategoryFilter='Semua'; Catalog.storeSearchQuery=''; Catalog.renderStoreView();">Reset Filter</button>
+        ` : ''}
+      </div>
+    `;
+  },
+
+  setStoreSort(val) {
+    this.storeSortBy = val || 'newest';
+    this.renderStoreView();
+  },
+
+  copyStoreLink(vendorId) {
+    const shareUrl = `${window.location.origin}${window.location.pathname}#store/${Number(vendorId)}`;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(shareUrl)
+        .then(() => App.toast('Link toko berhasil disalin.', 'success'))
+        .catch(() => App.toast('Salin link dari address bar browser.', 'info'));
+    } else {
+      App.toast(`Link toko: ${shareUrl}`, 'info');
+    }
+  },
+
+  goBackFromStore() {
+    if (window.history && window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    App.navigate(this.storePrevView || 'catalog');
+  },
+
+  renderStoreView() {
+    const container = document.getElementById('store-view-container');
+    if (!container) return;
+
+    const v = this.activeStoreProfile;
+    if (!v) {
+      container.innerHTML = `
+        <div class="store-page-topbar">
+          <button type="button" class="store-page-back-btn" onclick="Catalog.goBackFromStore()">&larr; Kembali</button>
+        </div>
+        <div style="padding:48px 0; text-align:center; color:var(--color-muted);">Memuat profil toko...</div>
+      `;
+      return;
+    }
+
+    const vendorId = Number(v.id);
+    const allStoreProds = (this.products || []).filter(p => Number(p.vendor_id) === vendorId && p.is_active !== false);
+    const categoriesSet = new Set(allStoreProds.map(p => p.category).filter(Boolean));
+    const storeCategories = ['Semua', ...Array.from(categoriesSet)];
+    if (!storeCategories.includes(this.storeCategoryFilter)) {
+      this.storeCategoryFilter = 'Semua';
+    }
+    const productsHtml = this.buildStoreProductsHtml(vendorId);
+
+    const firstProdImg = allStoreProds[0] ? this.resolveProductImage(null, allStoreProds[0]) : 'assets/images/denim-jacket.svg';
+    const rawCover = (v.cover_image_url && String(v.cover_image_url).trim()) || firstProdImg;
+    const avatarUrl = App.sanitizeUrl(rawCover, { allowDataImage: true }) || 'assets/images/denim-jacket.svg';
+
+    const reviewCount = Number(v.review_count || 0);
+    const avgRating = Number(v.avg_rating || 0);
+    const ratingSummary = (reviewCount > 0 && avgRating > 0)
+      ? `${avgRating.toFixed(1)} (${reviewCount} ulasan)`
+      : 'Belum ada ulasan';
+    const activeCount = Number(v.product_count !== undefined ? v.product_count : allStoreProds.length);
+    const soldCount = Number(v.sold_count || 0);
+    const storeCity = v.city || 'Indonesia';
+    const storeSpecialty = v.specialty || 'Toko Kurasi';
+    const storeDesc = (v.description && String(v.description).trim())
+      ? v.description
+      : 'Toko UMKM preloved terkurasi dengan kondisi jujur dan perlindungan Escrow Prelovedia.';
+
+    let waBtnHtml = '';
+    if (v.whatsapp_number) {
+      const cleanWa = App.normalizePhone(v.whatsapp_number);
+      if (cleanWa) {
+        const waMsg = encodeURIComponent(`Halo ${v.store_name}, saya mengunjungi halaman toko Anda di Prelovedia.`);
+        waBtnHtml = `
+          <a href="https://wa.me/${cleanWa}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm detail-wa-btn" title="Chat Toko via WhatsApp" aria-label="Chat Toko via WhatsApp">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            <span>Chat</span>
+          </a>
+        `;
+      }
+    }
+
+    const reviews = Array.isArray(this.activeStoreReviews) ? this.activeStoreReviews : [];
+
+    container.innerHTML = `
+      <div class="store-page-topbar">
+        <button type="button" class="store-page-back-btn" onclick="Catalog.goBackFromStore()">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          <span>Kembali</span>
+        </button>
+      </div>
+
+      <section class="store-page-hero" aria-label="Profil Toko ${App.escapeHtml(v.store_name)}">
+        <div class="store-page-hero-top">
+          <img class="store-page-avatar" src="${App.escapeHtml(avatarUrl)}" alt="${App.escapeHtml(v.store_name)}">
+          <div class="store-page-head-info">
+            <div class="store-page-title-row">
+              <h1 class="store-page-name">${App.escapeHtml(v.store_name)}</h1>
+              <span class="store-page-verified">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Terverifikasi</span>
+              </span>
+            </div>
+            <div class="store-page-submeta">
+              <span>${App.escapeHtml(storeCity)}</span>
+              <span aria-hidden="true">&bull;</span>
+              <span>${App.escapeHtml(storeSpecialty)}</span>
+            </div>
+            <p class="store-page-desc">${App.escapeHtml(storeDesc)}</p>
+          </div>
+          <div class="store-page-actions">
+            ${waBtnHtml}
+            <button type="button" class="btn btn-secondary btn-sm store-share-btn" onclick="Catalog.copyStoreLink(${vendorId})">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+              <span>Salin Link</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="store-page-stats">
+          <div class="store-stat-chip">
+            <span class="store-stat-label">Rating Toko</span>
+            <span class="store-stat-value">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="var(--color-warning, #D97706)" stroke="var(--color-warning, #D97706)" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              <span>${App.escapeHtml(ratingSummary)}</span>
+            </span>
+          </div>
+          <div class="store-stat-chip">
+            <span class="store-stat-label">Produk Aktif</span>
+            <span class="store-stat-value">${activeCount} barang</span>
+          </div>
+          <div class="store-stat-chip">
+            <span class="store-stat-label">Terjual</span>
+            <span class="store-stat-value">${soldCount} terjual</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="store-page-controls">
+        <div class="store-page-cat-pills" role="tablist" aria-label="Kategori toko">
+          ${storeCategories.map(cat => `
+            <button type="button" class="store-cat-pill ${this.storeCategoryFilter === cat ? 'active' : ''}" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.setStoreCategory(this.dataset.cat)">
+              ${App.escapeHtml(cat)}
+            </button>
+          `).join('')}
+        </div>
+        <div class="store-page-filter-inputs">
+          <input type="search" class="store-search-input" value="${App.escapeHtml(this.storeSearchQuery || '')}" placeholder="Cari barang di toko ini..." oninput="Catalog.setStoreSearch(this.value)" aria-label="Cari barang di toko ini">
+          <select class="store-sort-select" onchange="Catalog.setStoreSort(this.value)" aria-label="Urutkan barang toko">
+            <option value="newest" ${this.storeSortBy === 'newest' ? 'selected' : ''}>Terbaru</option>
+            <option value="price_asc" ${this.storeSortBy === 'price_asc' ? 'selected' : ''}>Harga Terendah</option>
+            <option value="price_desc" ${this.storeSortBy === 'price_desc' ? 'selected' : ''}>Harga Tertinggi</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="store-products-wrap">
+        ${productsHtml}
+      </div>
+
+      <section class="store-page-reviews">
+        <h2 class="section-headline" style="font-size:20px; margin-bottom:14px;">Ulasan Pembeli Toko (${reviews.length})</h2>
+        ${reviews.length > 0 ? `
+          <div class="store-reviews-grid">
+            ${reviews.map(r => `
+              <article class="store-review-card">
+                <div class="store-review-head">
+                  <strong style="font-size:13px;">${App.escapeHtml(r.buyer_name || 'Pembeli Terverifikasi')}</strong>
+                  <span class="store-review-stars">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="currentColor" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                    <span>${Number(r.rating || 5)}/5</span>
+                  </span>
+                </div>
+                <button type="button" class="store-review-product-link" onclick="Catalog.openDetail(${Number(r.product_id)})">${App.escapeHtml(r.product_name || 'Produk Preloved')}</button>
+                <p class="store-review-comment">${App.escapeHtml(r.comment || '')}</p>
+                <div class="store-review-date">${App.formatDate(r.created_at)}</div>
+              </article>
+            `).join('')}
+          </div>
+        ` : `
+          <p style="font-size:13px; color:var(--color-muted);">Belum ada ulasan pembeli untuk toko ini.</p>
+        `}
+      </section>
+    `;
   }
 };
 

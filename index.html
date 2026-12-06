@@ -250,20 +250,6 @@
                 <button type="button" class="home-quick-cat-btn" onclick="Catalog.openExploreCategory('Elektronik &amp; Gadget')">Elektronik</button>
                 <button type="button" class="home-quick-cat-btn" onclick="App.navigate('deals')">Promo</button>
               </nav>
-              <div class="home-trust-micro" aria-label="Jaminan Prelovedia">
-                <span class="home-trust-item">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                  <span>Escrow Aman</span>
-                </span>
-                <span class="home-trust-item">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  <span>Kurasi Kondisi</span>
-                </span>
-                <span class="home-trust-item">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.6-5h14.8L21 9"></path><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"></path></svg>
-                  <span>UMKM Terverifikasi</span>
-                </span>
-              </div>
             </div>
 
             <!-- CURVED GIANT HERO FEATURE BANNER (Clean Photography + Directional Scrim) -->
@@ -292,11 +278,8 @@
 
             <!-- SECTION: Trending Stores -->
             <div class="trending-stores-section">
-              <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
-                <div>
-                  <h3 class="section-headline" style="margin-bottom:2px;">Toko Populer</h3>
-                  <div class="section-subcopy">Pilihan toko UMKM terkurasi dengan perlindungan Escrow</div>
-                </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
+                <h3 class="section-headline" style="margin-bottom:0;">Toko Populer</h3>
                 <a href="#explore" class="section-action-link" onclick="App.navigate('explore'); return false;">
                   <span>Lihat semua toko</span>
                   <svg class="section-action-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
@@ -313,29 +296,7 @@
             <!-- CATALOG SECTION CONTROLS & PRODUCT SHOWCASE BAND (Primary Soft #EFF6FF Band) -->
             <div class="catalog-showcase-band">
               <div class="showcase-band-topbar">
-                <div>
-                  <h3 class="section-headline" style="margin-bottom:2px;">Produk Unggulan</h3>
-                  <span id="catalog-product-count" style="font-size:13px; color:var(--color-muted); letter-spacing:-0.01em;">Memuat barang...</span>
-                </div>
-                <div class="sort-control-wrap">
-                  <label for="catalog-sort" class="sort-label">Urutkan:</label>
-                  <select id="catalog-sort" class="form-control catalog-sort-select" onchange="Catalog.setSort(this.value)" aria-label="Urutkan Produk">
-                    <option value="newest">Terbaru</option>
-                    <option value="sold_desc">Terlaris</option>
-                    <option value="rating_desc">Ulasan Tertinggi</option>
-                    <option value="price_asc">Harga Terendah</option>
-                    <option value="price_desc">Harga Tertinggi</option>
-                    <option value="name_asc">Nama A - Z</option>
-                  </select>
-                  <div class="showcase-carousel-arrows" role="group" aria-label="Geser produk unggulan">
-                    <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateProductCarousel(-1)" aria-label="Geser produk sebelumnya" title="Sebelumnya">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                    </button>
-                    <button type="button" class="cat-carousel-nav-btn" onclick="Catalog.rotateProductCarousel(1)" aria-label="Geser produk berikutnya" title="Berikutnya">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-                  </div>
-                </div>
+                <h3 class="section-headline" style="margin-bottom:0;">Produk Unggulan</h3>
               </div>
 
               <!-- Dynamic Category Pills Holder for Script Sync -->

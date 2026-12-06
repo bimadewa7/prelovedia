@@ -241,6 +241,18 @@
   .floating-bottom-omnibox-wrap {
     display: none !important;
   }
+
+  .shop-top-header .shop-top-wishlist-btn {
+    display: none;
+  }
+
+  .shop-top-header .shop-top-user-capsule {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    gap: 0;
+    border-radius: 50%;
+  }
 }
 
 @media (min-width: 900px) {
@@ -345,17 +357,16 @@
   }
 
   .shop-top-header .shop-top-user-capsule {
-    width: auto;
+    width: 44px;
     height: 44px;
-    padding: 2px 3px;
-    gap: 2px;
-    border-radius: 999px;
+    padding: 2px;
+    gap: 0;
+    border-radius: 50%;
   }
 
-  .shop-top-header .shop-top-wishlist-btn,
   .shop-top-header .shop-top-user-capsule .shop-rail-btn {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
   }
 
   .shop-top-header .shop-top-user-capsule .shop-rail-avatar {

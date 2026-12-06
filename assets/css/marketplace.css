@@ -258,6 +258,21 @@
     top: 16px;
     left: 19px;
     z-index: 260;
+    width: auto;
+    height: 46px;
+    padding: 0 16px;
+    border-radius: 999px;
+  }
+
+  .shop-top-header .shop-brand-mark .shop-brand-icon-mobile {
+    display: none;
+  }
+
+  .shop-top-header .shop-brand-mark .shop-brand-wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    font-size: 20px;
+    line-height: 1;
   }
 
   .shop-top-header .shop-header-omnibox {
@@ -359,6 +374,14 @@
   text-decoration: none;
 }
 
+.shop-brand-mark .shop-brand-icon-mobile {
+  display: block;
+}
+
+.shop-brand-mark .shop-brand-wordmark {
+  display: none;
+}
+
 .shop-brand-wordmark {
   font-family: var(--font-display);
   font-size: 20px;
@@ -366,6 +389,10 @@
   letter-spacing: -0.03em;
   color: var(--color-ink-brand, #1E3A8A);
   line-height: 1;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-brand-wordmark {
+  color: #93C5FD;
 }
 
 .shop-logo-glyph {
@@ -5511,9 +5538,10 @@
     overflow: hidden;
   }
 
-  .shop-ambient-mei-right {
+  .shop-ambient-mei-left {
     position: absolute;
-    right: clamp(14px, 2vw, 38px);
+    left: clamp(66px, 5vw, 96px);
+    right: auto;
     top: 50%;
     transform: translateY(-50%);
     display: flex;

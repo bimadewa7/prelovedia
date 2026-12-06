@@ -23,16 +23,16 @@
 .shop-left-rail {
   position: fixed;
   left: 16px;
-  width: 52px;
+  width: 62px;
   background: var(--color-surface, #FFFFFF);
-  border-radius: var(--radius-cards, 16px);
+  border-radius: 20px;
   box-shadow: 0 4px 20px -2px rgba(17, 24, 39, 0.08), 0 2px 6px -1px rgba(17, 24, 39, 0.04);
   border: 1px solid var(--color-line, #F3F4F6);
   z-index: 250;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 10px 4px;
+  padding: 12px 6px;
 }
 
 .shop-left-rail-top {
@@ -58,14 +58,14 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
 }
 
 .shop-rail-btn {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: transparent;
   border: none;
@@ -79,8 +79,8 @@
 }
 
 .shop-rail-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 23px;
+  height: 23px;
   stroke: var(--color-ink, #111827);
   stroke-width: 2;
   transition: stroke 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -170,7 +170,7 @@
 
 @media (min-width: 900px) {
   .shop-main-layout {
-    margin-left: 88px;
+    margin-left: 96px;
   }
 }
 
@@ -252,13 +252,24 @@
 
   .shop-top-header .shop-brand-mark {
     position: fixed;
-    top: 16px;
-    left: 19px;
+    top: 20px;
+    left: 22px;
     z-index: 260;
     width: auto;
-    height: 46px;
-    padding: 0 16px;
-    border-radius: 999px;
+    height: auto;
+    padding: 4px 2px;
+    border-radius: 0;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .shop-top-header .shop-brand-mark:hover {
+    transform: none;
+    box-shadow: none !important;
+    opacity: 0.85;
   }
 
   .shop-top-header .shop-brand-mark .shop-brand-icon-mobile {
@@ -268,7 +279,7 @@
   .shop-top-header .shop-brand-mark .shop-brand-wordmark {
     display: inline-flex;
     align-items: baseline;
-    font-size: 20px;
+    font-size: 24px;
     line-height: 1;
   }
 

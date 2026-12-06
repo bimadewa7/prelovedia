@@ -1508,17 +1508,6 @@ const Vendor = {
     }
   },
 
-  async simulateAutoComplete(orderId) {
-    try {
-      const res = await App.api('api/orders.php?action=simulate_auto_complete', 'POST', { id: orderId });
-      App.toast(res.message, 'success');
-      this.openOrderModal(orderId);
-      this.loadOrders();
-    } catch (err) {
-      App.toast(err.message, 'error');
-    }
-  },
-
   async reviewReturn(orderId, decision, notes = '') {
     if (decision === 'disetujui') {
       const ok = await App.confirm('Setujui pengajuan retur dari pembeli? Stok barang akan otomatis dikembalikan ke inventaris toko.', 'Setujui Retur', 'Setujui Retur', 'Batal');

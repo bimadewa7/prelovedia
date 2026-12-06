@@ -164,7 +164,14 @@
   }
 
   const PRIVATE_MEDIA_BUCKETS = new Set(['payment-proofs', 'vendor-qris']);
-  const PRIVATE_MEDIA_URL_RE = /\/storage\/v1\/object\/(?:authenticated|public)\/(?:payment-proofs|vendor-qris)\/[^?#]+/i;
+  const PRIVATE_MEDIA_URL_RE = /\/storage\/v1\/object\/(?:authenticated|public|sign)\/(?:payment-proofs|vendor-qris)\/[^?#]+/i;
+
+  function normalizePrivateMediaUrl(url) {
+    if (typeof url !== 'string' || !url) return url;
+    const m = url.match(/^(https?:\/\/[^/]+)\/storage\/v1\/object\/(?:sign|public|authenticated)\/(payment-proofs|vendor-qris)\/([^?#]+)/i);
+    if (!m) return url;
+    return `${m[1]}/storage/v1/object/authenticated/${m[2]}/${m[3]}`;
+  }
 
   function blobToDataUrl(blob) {
     return new Promise((resolve, reject) => {
@@ -320,6 +327,7 @@
     clearToken,
     rpc,
     uploadMedia,
+    normalizePrivateMediaUrl,
     hydratePrivateMedia
   };
 })(window);

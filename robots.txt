@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /admin-erp.html
+Disallow: /vendor.html
+Disallow: /erp.html

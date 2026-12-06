@@ -32,6 +32,16 @@ function decodeBase64(b64: string): Uint8Array {
   return bytes;
 }
 
+function parseBucketPath(raw: unknown): { bucket: string; path: string } | null {
+  if (typeof raw !== 'string') return null;
+  const match = raw.match(/\/storage\/v1\/object\/(?:authenticated|public|sign)\/(payment-proofs|vendor-qris)\/([^?#]+)/i);
+  if (!match) return null;
+  const bucket = match[1];
+  const objPath = decodeURIComponent(match[2]);
+  if (!ALLOWED_BUCKETS.has(bucket) || !objPath || objPath.includes('..')) return null;
+  return { bucket, path: objPath };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -126,19 +136,85 @@ Deno.serve(async (req) => {
     };
 
     for (const raw of urls) {
-      if (typeof raw !== 'string') continue;
-      const match = raw.match(/\/storage\/v1\/object\/(?:authenticated|public)\/(payment-proofs|vendor-qris)\/([^?#]+)/i);
-      if (!match) continue;
-      const bucket = match[1];
-      const objPath = decodeURIComponent(match[2]);
-      if (ALLOWED_BUCKETS.has(bucket) && objPath && !objPath.includes('..')) {
-        grouped[bucket].push({ orig: raw, path: objPath });
+      const parsed = parseBucketPath(raw);
+      if (parsed && typeof raw === 'string') {
+        grouped[parsed.bucket].push({ orig: raw, path: parsed.path });
+      }
+    }
+
+    const isAdmin = user.role === 'admin';
+    const allowed: Record<string, Set<string>> = {
+      'payment-proofs': new Set<string>(),
+      'vendor-qris': new Set<string>(),
+    };
+
+    if (!isAdmin && (grouped['payment-proofs'].length > 0 || grouped['vendor-qris'].length > 0)) {
+      const addAllowedUrl = (rawUrl: unknown) => {
+        const parsed = parseBucketPath(rawUrl);
+        if (parsed) allowed[parsed.bucket].add(parsed.path);
+      };
+
+      const uid = Number(user.id);
+      const vid = user.vendor_id ? Number(user.vendor_id) : null;
+
+      let ordersQuery = admin.from('orders').select('id, vendor_id');
+      ordersQuery = vid
+        ? ordersQuery.or(`buyer_user_id.eq.${uid},vendor_id.eq.${vid}`)
+        : ordersQuery.eq('buyer_user_id', uid);
+
+      const { data: ordRows } = await ordersQuery;
+      const orderIds = Array.isArray(ordRows) ? ordRows.map((o: { id: number }) => o.id) : [];
+      const orderVendorIds = Array.isArray(ordRows)
+        ? Array.from(new Set(ordRows.map((o: { vendor_id: number }) => o.vendor_id).filter(Boolean)))
+        : [];
+
+      if (orderIds.length > 0) {
+        const { data: subs } = await admin
+          .from('payment_submissions')
+          .select('proof_path')
+          .in('order_id', orderIds);
+        if (Array.isArray(subs)) {
+          for (const s of subs) addAllowedUrl(s.proof_path);
+        }
+      }
+
+      const pmVendorIds = vid ? Array.from(new Set([vid, ...orderVendorIds])) : orderVendorIds;
+      if (pmVendorIds.length > 0) {
+        const { data: pms } = await admin
+          .from('vendor_payment_methods')
+          .select('qr_image_path')
+          .in('vendor_id', pmVendorIds);
+        if (Array.isArray(pms)) {
+          for (const pm of pms) addAllowedUrl(pm.qr_image_path);
+        }
+      }
+
+      if (vid) {
+        const { data: vRow } = await admin
+          .from('vendors')
+          .select('payout_qris_url')
+          .eq('id', vid)
+          .maybeSingle();
+        if (vRow) addAllowedUrl(vRow.payout_qris_url);
+
+        const { data: wds } = await admin
+          .from('vendor_withdrawals')
+          .select('qris_image_url, transfer_proof_url')
+          .eq('vendor_id', vid);
+        if (Array.isArray(wds)) {
+          for (const wd of wds) {
+            addAllowedUrl(wd.qris_image_url);
+            addAllowedUrl(wd.transfer_proof_url);
+          }
+        }
       }
     }
 
     const signedMap: Record<string, string> = {};
     for (const bucket of Object.keys(grouped)) {
-      const items = grouped[bucket];
+      const items = isAdmin
+        ? grouped[bucket]
+        : grouped[bucket].filter((x) => allowed[bucket].has(x.path));
       if (items.length === 0) continue;
       const uniquePaths = Array.from(new Set(items.map((x) => x.path)));
       const { data: signedList, error: signErr } = await admin.storage

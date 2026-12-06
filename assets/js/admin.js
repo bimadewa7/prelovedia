@@ -246,7 +246,7 @@ const Admin = {
             <div class="kpi-value" style="font-size:20px; color:var(--color-forest);">${App.formatRupiah(kpi.total_gmv || 0)}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Komisi (${kpi.commission_rate ?? 5}%)</div>
+            <div class="kpi-label">Komisi Platform (Tiered / ${kpi.commission_rate ?? 5}%)</div>
             <div class="kpi-value" style="font-size:20px; color:var(--color-clay);">${App.formatRupiah(kpi.total_commission || 0)}</div>
           </div>
         </div>
@@ -263,25 +263,53 @@ const Admin = {
             ${shippedOrders.length === 0 ? `
               <div style="padding:20px; text-align:center; font-size:13px; color:var(--color-muted);">Tidak ada pesanan yang sedang dikirim saat ini.</div>
             ` : `
-              <table class="table" style="margin:0;">
-                <thead>
-                  <tr><th>No. Pesanan</th><th>Pembeli &amp; Toko</th><th>Ekspedisi &amp; Resi</th><th>Waktu Kirim</th><th class="number-cell">Total</th><th style="text-align:right;">Aksi</th></tr>
-                </thead>
-                <tbody>
-                  ${shippedOrders.map(o => `
-                    <tr>
-                      <td><strong>#${App.escapeHtml(o.order_number)}</strong></td>
-                      <td><div>${App.escapeHtml(o.buyer_name || '-')}</div><div style="font-size:11px; color:var(--color-muted);">Toko: ${App.escapeHtml(o.store_name || '-')}</div></td>
-                      <td><div><strong>${App.escapeHtml(o.courier_name || '-')}</strong></div><div style="font-size:11px; color:var(--color-muted);">Resi: ${App.escapeHtml(o.tracking_number || '-')}</div></td>
-                      <td style="font-size:12px;">${App.formatDateTime(o.shipped_at || o.created_at)}</td>
-                      <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
-                      <td style="text-align:right;">
-                        <button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan (Delivered)</button>
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+              <div class="desktop-table-view">
+                <table class="table" style="margin:0;">
+                  <thead>
+                    <tr><th>No. Pesanan</th><th>Pembeli &amp; Toko</th><th>Ekspedisi &amp; Resi</th><th>Waktu Kirim</th><th class="number-cell">Total</th><th style="text-align:right;">Aksi</th></tr>
+                  </thead>
+                  <tbody>
+                    ${shippedOrders.map(o => `
+                      <tr>
+                        <td><strong>#${App.escapeHtml(o.order_number)}</strong></td>
+                        <td><div>${App.escapeHtml(o.buyer_name || '-')}</div><div style="font-size:11px; color:var(--color-muted);">Toko: ${App.escapeHtml(o.store_name || '-')}</div></td>
+                        <td><div><strong>${App.escapeHtml(o.courier_name || '-')}</strong></div><div style="font-size:11px; color:var(--color-muted);">Resi: ${App.escapeHtml(o.tracking_number || '-')}</div></td>
+                        <td style="font-size:12px;">${App.formatDateTime(o.shipped_at || o.created_at)}</td>
+                        <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
+                        <td style="text-align:right;">
+                          <button type="button" class="btn btn-primary btn-sm" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.completeDeliveredOrder(${o.id}, this.dataset.orderNumber)">Selesaikan (Delivered)</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="mobile-cards-view" style="padding:12px;">
+                ${shippedOrders.map(o => `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div>
+                        <div class="mobile-data-card-title">#${App.escapeHtml(o.order_number)}</div>
+                        <div class="mobile-data-card-subtitle">${App.escapeHtml(o.buyer_name || '-')} • ${App.escapeHtml(o.store_name || '-')}</div>
+                      </div>
+                      <strong>${App.formatRupiah(o.total)}</strong>
+                    </div>
+                    <div class="mobile-data-card-grid">
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Ekspedisi</span>
+                        <span class="mobile-data-card-value">${App.escapeHtml(o.courier_name || '-')} (${App.escapeHtml(o.tracking_number || '-')})</span>
+                      </div>
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Waktu Kirim</span>
+                        <span class="mobile-data-card-value">${App.formatDateTime(o.shipped_at || o.created_at)}</span>
+                      </div>
+                    </div>
+                    <div class="mobile-data-card-actions">
+                      <button type="button" class="btn btn-primary btn-sm" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.completeDeliveredOrder(${o.id}, this.dataset.orderNumber)">Selesaikan (Delivered)</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
             `}
           </div>
         </div>
@@ -375,8 +403,8 @@ const Admin = {
           <div class="card-body">
             <form onsubmit="Admin.updateOrderRules(event)" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
               <div style="flex:1; min-width:200px;">
-                <label class="form-label" for="adm-return-days">Masa Garansi Retur (Hari)</label>
-                <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
+                <label class="form-label" for="adm-return-days-escrow">Masa Garansi Retur (Hari)</label>
+                <input type="number" id="adm-return-days-escrow" name="return_window_days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
               </div>
               <button type="submit" class="btn btn-primary">Simpan Aturan</button>
             </form>
@@ -509,73 +537,145 @@ const Admin = {
             </form>
           </div>
           <div class="card-body" style="padding:0; overflow-x:auto;">
-            <table class="table" style="margin:0;">
-              <thead>
-                <tr><th>Nama Toko &amp; Pemilik</th><th>Banner Toko Populer</th><th>Kurasi Manual</th><th class="number-cell">Barang / Order</th><th>Status</th><th style="text-align:right;">Aksi</th></tr>
-              </thead>
-              <tbody>
-                ${vendors.map(v => `
-                  <tr>
-                    <td><strong>${App.escapeHtml(v.store_name)}</strong><div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(v.owner_name)}</div></td>
-                    <td>
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <div style="width:64px; height:40px; border-radius:6px; overflow:hidden; border:1px solid var(--color-border); background:var(--color-paper); display:flex; align-items:center; justify-content:center;">
-                          ${v.cover_image_url ? `<img src="${App.escapeHtml(v.cover_image_url)}" alt="" style="width:100%; height:100%; object-fit:cover;">` : `<span style="font-size:10px; color:var(--color-muted);">Otomatis</span>`}
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr><th>Nama Toko &amp; Pemilik</th><th>Banner Toko Populer</th><th>Kurasi Manual</th><th class="number-cell">Barang / Order</th><th>Status</th><th style="text-align:right;">Aksi</th></tr>
+                </thead>
+                <tbody>
+                  ${vendors.map(v => `
+                    <tr>
+                      <td><strong>${App.escapeHtml(v.store_name)}</strong><div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(v.owner_name)}</div></td>
+                      <td>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                          <div style="width:64px; height:40px; border-radius:6px; overflow:hidden; border:1px solid var(--color-border); background:var(--color-paper); display:flex; align-items:center; justify-content:center;">
+                            ${v.cover_image_url ? `<img src="${App.escapeHtml(v.cover_image_url)}" alt="" style="width:100%; height:100%; object-fit:cover;">` : `<span style="font-size:10px; color:var(--color-muted);">Otomatis</span>`}
+                          </div>
+                          <div style="display:flex; flex-direction:column; gap:4px;">
+                            <input type="file" id="adm-vcover-file-${v.id}" accept="image/*" style="display:none;" onchange="Admin.uploadVendorBanner(${v.id}, this)">
+                            <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:4px 8px;" onclick="document.getElementById('adm-vcover-file-${v.id}').click()">Upload Foto</button>
+                            ${v.cover_image_url ? `<button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px; color:var(--color-danger);" onclick="Admin.clearVendorBanner(${v.id})">Reset</button>` : ''}
+                          </div>
                         </div>
-                        <div style="display:flex; flex-direction:column; gap:4px;">
-                          <input type="file" id="adm-vcover-file-${v.id}" accept="image/*" style="display:none;" onchange="Admin.uploadVendorBanner(${v.id}, this)">
-                          <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:4px 8px;" onclick="document.getElementById('adm-vcover-file-${v.id}').click()">Upload Foto</button>
-                          ${v.cover_image_url ? `<button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:3px 8px; color:var(--color-danger);" onclick="Admin.clearVendorBanner(${v.id})">Reset</button>` : ''}
+                      </td>
+                      <td>
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                          <input type="checkbox" ${v.is_featured ? 'checked' : ''} onchange="Admin.toggleVendorFeatured(${v.id}, this.checked)">
+                          <span>Tampilkan</span>
+                        </label>
+                        <div style="display:flex; align-items:center; gap:4px; margin-top:4px;">
+                          <span style="font-size:11px; color:var(--color-muted);">Urutan:</span>
+                          <input type="number" min="0" max="99" value="${v.featured_order || 0}" style="width:52px; font-size:11px; padding:2px 6px; border:1px solid var(--color-border); border-radius:4px;" onchange="Admin.updateVendorOrder(${v.id}, this.value)">
                         </div>
-                      </div>
-                    </td>
-                    <td>
-                      <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
-                        <input type="checkbox" ${v.is_featured ? 'checked' : ''} onchange="Admin.toggleVendorFeatured(${v.id}, this.checked)">
-                        <span>Tampilkan</span>
-                      </label>
-                      <div style="display:flex; align-items:center; gap:4px; margin-top:4px;">
-                        <span style="font-size:11px; color:var(--color-muted);">Urutan:</span>
-                        <input type="number" min="0" max="99" value="${v.featured_order || 0}" style="width:52px; font-size:11px; padding:2px 6px; border:1px solid var(--color-border); border-radius:4px;" onchange="Admin.updateVendorOrder(${v.id}, this.value)">
-                      </div>
-                    </td>
-                    <td class="number-cell">${v.total_products} produk<br><span style="font-size:11px; color:var(--color-muted);">${v.total_orders} order</span></td>
-                    <td><span class="badge ${v.status === 'aktif' ? 'badge-success' : 'badge-danger'}">${v.status}</span></td>
-                    <td style="text-align:right;">
-                      ${v.status === 'ditangguhkan'
-                        ? `<button class="btn btn-primary btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'aktif')">Aktifkan</button>`
-                        : `<button class="btn btn-danger btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'ditangguhkan')">Tangguhkan</button>`}
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+                      </td>
+                      <td class="number-cell">${v.total_products} produk<br><span style="font-size:11px; color:var(--color-muted);">${v.total_orders} order</span></td>
+                      <td><span class="badge ${v.status === 'aktif' ? 'badge-success' : 'badge-danger'}">${v.status}</span></td>
+                      <td style="text-align:right;">
+                        ${v.status === 'ditangguhkan'
+                          ? `<button class="btn btn-primary btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'aktif')">Aktifkan</button>`
+                          : `<button class="btn btn-danger btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'ditangguhkan')">Tangguhkan</button>`}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${vendors.map(v => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div>
+                      <div class="mobile-data-card-title">${App.escapeHtml(v.store_name)}</div>
+                      <div class="mobile-data-card-subtitle">${App.escapeHtml(v.owner_name)}</div>
+                    </div>
+                    <span class="badge ${v.status === 'aktif' ? 'badge-success' : 'badge-danger'}">${v.status}</span>
+                  </div>
+                  <div class="mobile-data-card-grid">
+                    <div class="mobile-data-card-field">
+                      <span class="mobile-data-card-label">Produk / Order</span>
+                      <span class="mobile-data-card-value">${v.total_products} produk • ${v.total_orders} order</span>
+                    </div>
+                    <div class="mobile-data-card-field">
+                      <span class="mobile-data-card-label">Kurasi Manual</span>
+                      <span class="mobile-data-card-value">
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                          <input type="checkbox" ${v.is_featured ? 'checked' : ''} onchange="Admin.toggleVendorFeatured(${v.id}, this.checked)">
+                          <span>Tampilkan (#${v.featured_order || 0})</span>
+                        </label>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="mobile-data-card-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('adm-vcover-file-${v.id}').click()">Upload Banner</button>
+                    ${v.cover_image_url ? `<button type="button" class="btn btn-secondary btn-sm" style="color:var(--color-danger);" onclick="Admin.clearVendorBanner(${v.id})">Reset Banner</button>` : ''}
+                    ${v.status === 'ditangguhkan'
+                      ? `<button class="btn btn-primary btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'aktif')">Aktifkan</button>`
+                      : `<button class="btn btn-danger btn-sm" onclick="Admin.setVendorStatus(${v.id}, 'ditangguhkan')">Tangguhkan</button>`}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
 
         <div class="card">
           <div class="card-header"><h3 class="card-title">Manajemen Akun Pengguna</h3></div>
           <div class="card-body" style="padding:0; overflow-x:auto;">
-            <table class="table" style="margin:0;">
-              <thead><tr><th>Nama &amp; Email</th><th>Peran</th><th>Toko / Kota</th><th class="number-cell">Transaksi</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
-              <tbody>
-                ${users.map(u => `
-                  <tr>
-                    <td><strong>${App.escapeHtml(u.name)}</strong><div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(u.email)}</div></td>
-                    <td><span class="badge ${u.role === 'vendor' ? 'badge-warning' : 'badge-forest'}">${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</span></td>
-                    <td>${App.escapeHtml(u.store_name || u.city || '-')}</td>
-                    <td class="number-cell">${u.total_orders || 0}</td>
-                    <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span></td>
-                    <td style="text-align:right; white-space:nowrap;">
-                      <button class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)">Reset Sandi</button>
-                      ${u.status === 'active'
-                        ? `<button class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
-                        : `<button class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead><tr><th>Nama &amp; Email</th><th>Peran</th><th>Toko / Kota</th><th class="number-cell">Transaksi</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
+                <tbody>
+                  ${users.map(u => `
+                    <tr>
+                      <td><strong>${App.escapeHtml(u.name)}</strong><div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(u.email)}</div></td>
+                      <td><span class="badge ${u.role === 'vendor' ? 'badge-warning' : 'badge-forest'}">${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</span></td>
+                      <td>${App.escapeHtml(u.store_name || u.city || '-')}</td>
+                      <td class="number-cell">${u.total_orders || 0}</td>
+                      <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span></td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        <button class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)">Reset Sandi</button>
+                        ${u.status === 'active'
+                          ? `<button class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
+                          : `<button class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${users.map(u => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div>
+                      <div class="mobile-data-card-title">${App.escapeHtml(u.name)}</div>
+                      <div class="mobile-data-card-subtitle">${App.escapeHtml(u.email)}</div>
+                    </div>
+                    <span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span>
+                  </div>
+                  <div class="mobile-data-card-grid">
+                    <div class="mobile-data-card-field">
+                      <span class="mobile-data-card-label">Peran</span>
+                      <span class="mobile-data-card-value">${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</span>
+                    </div>
+                    <div class="mobile-data-card-field">
+                      <span class="mobile-data-card-label">Toko / Kota</span>
+                      <span class="mobile-data-card-value">${App.escapeHtml(u.store_name || u.city || '-')}</span>
+                    </div>
+                    <div class="mobile-data-card-field">
+                      <span class="mobile-data-card-label">Transaksi</span>
+                      <span class="mobile-data-card-value">${u.total_orders || 0}</span>
+                    </div>
+                  </div>
+                  <div class="mobile-data-card-actions">
+                    <button class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)">Reset Sandi</button>
+                    ${u.status === 'active'
+                      ? `<button class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
+                      : `<button class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
       `;
@@ -607,8 +707,8 @@ const Admin = {
       return true;
     });
 
-    const filteredGmv = filtered.filter(o => o.order_status !== 'dibatalkan').reduce((s, o) => s + (parseFloat(o.total) || 0), 0);
-    const filteredComm = filtered.filter(o => o.order_status !== 'dibatalkan' && o.payment_status === 'diterima').reduce((s, o) => s + (parseFloat(o.commission_amount) || 0), 0);
+    const filteredGmv = filtered.filter(o => o.payment_status === 'diterima' && o.order_status !== 'dibatalkan' && o.order_status !== 'retur').reduce((s, o) => s + (parseFloat(o.total) || 0), 0);
+    const filteredComm = filtered.filter(o => o.order_status === 'selesai').reduce((s, o) => s + (parseFloat(o.commission_amount) || 0), 0);
 
     const activeEl = document.activeElement;
     const restoreSearch = activeEl && activeEl.id === 'admin-order-search';
@@ -686,56 +786,108 @@ const Admin = {
           ${filtered.length === 0 ? `
             <div style="padding:32px; text-align:center; color:var(--color-muted); font-size:13px;">Tidak ada transaksi yang cocok dengan filter ini.</div>
           ` : `
-            <table class="table" style="margin:0;">
-              <thead>
-                <tr>
-                  <th>No. Order &amp; Tanggal</th>
-                  <th>Pembeli</th>
-                  <th>Toko Penjual</th>
-                  <th>Status &amp; Escrow</th>
-                  <th class="number-cell">Total</th>
-                  <th class="number-cell">Komisi &amp; Hak Vendor</th>
-                  <th style="text-align:right;">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${filtered.map(o => {
-                  const needsApprove = o.payment_status === 'menunggu_verifikasi';
-                  const needsRefund = o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur');
-                  const escStatus = o.escrow_status || 'unpaid';
-                  const escLabel = needsRefund ? 'Menunggu Refund' : (escStatus === 'held' ? 'Ditahan Escrow' : (escStatus === 'released' ? 'Cair ke Vendor' : (escStatus === 'refunded' ? 'Sudah Direfund' : 'Belum Bayar')));
-                  const escBadge = needsRefund ? 'badge-danger' : (escStatus === 'held' ? 'badge-info' : (escStatus === 'released' ? 'badge-success' : 'badge-muted'));
-                  const vendorNet = o.vendor_net_amount !== undefined ? o.vendor_net_amount : Math.max(0, (parseFloat(o.total) || 0) - (parseFloat(o.commission_amount) || 0));
-                  return `
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
                   <tr>
-                    <td>
-                      <strong>#${App.escapeHtml(o.order_number)}</strong>
-                      <div style="font-size:11px; color:var(--color-muted);">${App.formatDateTime(o.created_at)}</div>
-                    </td>
-                    <td>${App.escapeHtml(o.buyer_name || '-')}</td>
-                    <td>${App.escapeHtml(o.store_name || '-')}</td>
-                    <td>
-                      <div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">
-                        <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
-                        <span class="badge ${escBadge}" style="font-size:10px;">${escLabel}</span>
+                    <th>No. Order &amp; Tanggal</th>
+                    <th>Pembeli</th>
+                    <th>Toko Penjual</th>
+                    <th>Status &amp; Escrow</th>
+                    <th class="number-cell">Total</th>
+                    <th class="number-cell">Komisi &amp; Hak Vendor</th>
+                    <th style="text-align:right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map(o => {
+                    const needsApprove = o.payment_status === 'menunggu_verifikasi';
+                    const needsRefund = o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur');
+                    const escStatus = o.escrow_status || 'unpaid';
+                    const escLabel = needsRefund ? 'Menunggu Refund' : (escStatus === 'held' ? 'Ditahan Escrow' : (escStatus === 'released' ? 'Cair ke Vendor' : (escStatus === 'refunded' ? 'Sudah Direfund' : 'Belum Bayar')));
+                    const escBadge = needsRefund ? 'badge-danger' : (escStatus === 'held' ? 'badge-info' : (escStatus === 'released' ? 'badge-success' : 'badge-muted'));
+                    const vendorNet = o.vendor_net_amount !== undefined ? o.vendor_net_amount : Math.max(0, (parseFloat(o.total) || 0) - (parseFloat(o.commission_amount) || 0));
+                    return `
+                    <tr>
+                      <td>
+                        <strong>#${App.escapeHtml(o.order_number)}</strong>
+                        <div style="font-size:11px; color:var(--color-muted);">${App.formatDateTime(o.created_at)}</div>
+                      </td>
+                      <td>${App.escapeHtml(o.buyer_name || '-')}</td>
+                      <td>${App.escapeHtml(o.store_name || '-')}</td>
+                      <td>
+                        <div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">
+                          <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
+                          <span class="badge ${escBadge}" style="font-size:10px;">${escLabel}</span>
+                        </div>
+                      </td>
+                      <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
+                      <td class="number-cell">
+                        <div>${App.formatRupiah(o.commission_amount || 0)}</div>
+                        <div style="font-size:11px; color:var(--color-muted);">Hak: ${App.formatRupiah(vendorNet)}</div>
+                      </td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        ${needsApprove ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.openOrderModal(${o.id})">Approve Bayar</button>` : ''}
+                        ${o.order_status === 'mengajukan_retur' ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.openOrderModal(${o.id})">Tinjau Retur</button>` : ''}
+                        ${needsRefund ? `<button type="button" class="btn btn-danger btn-sm" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.confirmOrderRefund(${o.id}, this.dataset.orderNumber)">Konfirmasi Refund</button>` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.openOrderModal(${o.id})">Detail</button>
+                        ${o.order_status === 'dikirim' ? `<button type="button" class="btn btn-primary btn-sm" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.completeDeliveredOrder(${o.id}, this.dataset.orderNumber)">Selesaikan</button>` : ''}
+                      </td>
+                    </tr>
+                  `; }).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${filtered.map(o => {
+                const needsApprove = o.payment_status === 'menunggu_verifikasi';
+                const needsRefund = o.escrow_status === 'held' && (o.order_status === 'dibatalkan' || o.order_status === 'retur');
+                const escStatus = o.escrow_status || 'unpaid';
+                const escLabel = needsRefund ? 'Menunggu Refund' : (escStatus === 'held' ? 'Ditahan Escrow' : (escStatus === 'released' ? 'Cair ke Vendor' : (escStatus === 'refunded' ? 'Sudah Direfund' : 'Belum Bayar')));
+                const escBadge = needsRefund ? 'badge-danger' : (escStatus === 'held' ? 'badge-info' : (escStatus === 'released' ? 'badge-success' : 'badge-muted'));
+                const vendorNet = o.vendor_net_amount !== undefined ? o.vendor_net_amount : Math.max(0, (parseFloat(o.total) || 0) - (parseFloat(o.commission_amount) || 0));
+                return `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div>
+                        <div class="mobile-data-card-title">#${App.escapeHtml(o.order_number)}</div>
+                        <div class="mobile-data-card-subtitle">${App.formatDateTime(o.created_at)}</div>
                       </div>
-                    </td>
-                    <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
-                    <td class="number-cell">
-                      <div>${App.formatRupiah(o.commission_amount || 0)}</div>
-                      <div style="font-size:11px; color:var(--color-muted);">Hak: ${App.formatRupiah(vendorNet)}</div>
-                    </td>
-                    <td style="text-align:right; white-space:nowrap;">
+                      <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace(/_/g, ' '))}</span>
+                    </div>
+                    <div class="mobile-data-card-grid">
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Pembeli</span>
+                        <span class="mobile-data-card-value">${App.escapeHtml(o.buyer_name || '-')}</span>
+                      </div>
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Toko Penjual</span>
+                        <span class="mobile-data-card-value">${App.escapeHtml(o.store_name || '-')}</span>
+                      </div>
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Total</span>
+                        <span class="mobile-data-card-value">${App.formatRupiah(o.total)}</span>
+                      </div>
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Escrow</span>
+                        <span class="mobile-data-card-value"><span class="badge ${escBadge}" style="font-size:10px;">${escLabel}</span></span>
+                      </div>
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Komisi / Hak Vendor</span>
+                        <span class="mobile-data-card-value">${App.formatRupiah(o.commission_amount || 0)} / ${App.formatRupiah(vendorNet)}</span>
+                      </div>
+                    </div>
+                    <div class="mobile-data-card-actions">
                       ${needsApprove ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.openOrderModal(${o.id})">Approve Bayar</button>` : ''}
                       ${o.order_status === 'mengajukan_retur' ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.openOrderModal(${o.id})">Tinjau Retur</button>` : ''}
-                      ${needsRefund ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.confirmOrderRefund(${o.id}, '${App.escapeHtml(o.order_number)}')">Konfirmasi Refund</button>` : ''}
+                      ${needsRefund ? `<button type="button" class="btn btn-danger btn-sm" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.confirmOrderRefund(${o.id}, this.dataset.orderNumber)">Konfirmasi Refund</button>` : ''}
                       <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.openOrderModal(${o.id})">Detail</button>
-                      ${o.order_status === 'dikirim' ? `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan</button>` : ''}
-                    </td>
-                  </tr>
-                `; }).join('')}
-              </tbody>
-            </table>
+                      ${o.order_status === 'dikirim' ? `<button type="button" class="btn btn-primary btn-sm" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.completeDeliveredOrder(${o.id}, this.dataset.orderNumber)">Selesaikan</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
           `}
         </div>
       </div>
@@ -902,71 +1054,116 @@ const Admin = {
           ${withdrawals.length === 0 ? `
             <div style="padding:32px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada pengajuan withdraw dari vendor.</div>
           ` : `
-            <table class="table" style="margin:0;">
-              <thead>
-                <tr>
-                  <th>Tanggal Ajuan</th>
-                  <th>Toko &amp; Pemilik</th>
-                  <th>Rekening Tujuan</th>
-                  <th class="number-cell">Nominal</th>
-                  <th>Status</th>
-                  <th style="text-align:right;">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${withdrawals.map(w => {
-                  const badge = w.status === 'paid' ? 'badge-success' : (w.status === 'rejected' ? 'badge-danger' : 'badge-warning');
-                  const label = w.status === 'paid' ? 'Sudah Ditransfer' : (w.status === 'rejected' ? 'Ditolak' : 'Pending');
-                  const mLabel = (w.payout_method_type || 'bank').toUpperCase();
-                  let waDigits = String(w.vendor_whatsapp || '').replace(/[^0-9]/g, '');
-                  if (waDigits.startsWith('0')) waDigits = '62' + waDigits.slice(1);
-                  const waText = encodeURIComponent(`Halo ${w.store_name}, terkait pengajuan withdraw Anda sebesar ${App.formatRupiah(w.amount)} di Prelovedia.`);
-                  const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${waText}` : '';
-                  return `
-                    <tr>
-                      <td style="font-size:12px;">${App.formatDateTime(w.requested_at)}</td>
-                      <td>
-                        <strong>${App.escapeHtml(w.store_name)}</strong>
-                        <div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.owner_name || '-')}</div>
-                      </td>
-                      <td style="font-size:12px;">
-                        <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
-                        ${w.payout_method_type === 'qris' ? `
-                          <strong>QRIS a/n ${App.escapeHtml(w.account_holder)}</strong>
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr>
+                    <th>Tanggal Ajuan</th>
+                    <th>Toko &amp; Pemilik</th>
+                    <th>Rekening Tujuan</th>
+                    <th class="number-cell">Nominal</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${withdrawals.map(w => {
+                    const badge = w.status === 'paid' ? 'badge-success' : (w.status === 'rejected' ? 'badge-danger' : 'badge-warning');
+                    const label = w.status === 'paid' ? 'Sudah Ditransfer' : (w.status === 'rejected' ? 'Ditolak' : 'Pending');
+                    const mLabel = (w.payout_method_type || 'bank').toUpperCase();
+                    let waDigits = String(w.vendor_whatsapp || '').replace(/[^0-9]/g, '');
+                    if (waDigits.startsWith('0')) waDigits = '62' + waDigits.slice(1);
+                    const waText = encodeURIComponent(`Halo ${w.store_name}, terkait pengajuan withdraw Anda sebesar ${App.formatRupiah(w.amount)} di Prelovedia.`);
+                    const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${waText}` : '';
+                    return `
+                      <tr>
+                        <td style="font-size:12px;">${App.formatDateTime(w.requested_at)}</td>
+                        <td>
+                          <strong>${App.escapeHtml(w.store_name)}</strong>
+                          <div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.owner_name || '-')}</div>
+                        </td>
+                        <td style="font-size:12px;">
+                          <span class="badge badge-secondary" style="font-size:10px; margin-bottom:2px;">${App.escapeHtml(mLabel)}</span><br>
+                          ${w.payout_method_type === 'qris' ? `
+                            <strong>QRIS a/n ${App.escapeHtml(w.account_holder)}</strong>
+                            ${(() => {
+                              const safeQrisHref = App.sanitizeUrl(w.qris_image_url);
+                              return safeQrisHref ? `
+                              <div style="margin-top:4px;">
+                                <a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat / Scan QRIS &rarr;</a>
+                              </div>` : '';
+                            })()}
+                          ` : `
+                            <strong>${App.escapeHtml(w.bank_name)}</strong><br>
+                            <span>${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</span>
+                          `}
+                        </td>
+                        <td class="number-cell"><strong>${App.formatRupiah(w.amount)}</strong></td>
+                        <td>
+                          <span class="badge ${badge}">${label}</span>
+                          ${w.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:2px;">Ref: ${App.escapeHtml(w.transfer_ref)}</div>` : ''}
                           ${(() => {
-                            const safeQrisHref = App.sanitizeUrl(w.qris_image_url);
-                            return safeQrisHref ? `
-                            <div style="margin-top:4px;">
-                              <a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat / Scan QRIS &rarr;</a>
-                            </div>` : '';
+                            const safeProofHref = App.sanitizeUrl(w.transfer_proof_url);
+                            return safeProofHref ? `<div><a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer &rarr;</a></div>` : '';
                           })()}
-                        ` : `
-                          <strong>${App.escapeHtml(w.bank_name)}</strong><br>
-                          <span>${App.escapeHtml(w.account_number)} (a/n ${App.escapeHtml(w.account_holder)})</span>
-                        `}
-                      </td>
-                      <td class="number-cell"><strong>${App.formatRupiah(w.amount)}</strong></td>
-                      <td>
-                        <span class="badge ${badge}">${label}</span>
-                        ${w.transfer_ref ? `<div style="font-size:11px; color:var(--color-success); margin-top:2px;">Ref: ${App.escapeHtml(w.transfer_ref)}</div>` : ''}
-                        ${(() => {
-                          const safeProofHref = App.sanitizeUrl(w.transfer_proof_url);
-                          return safeProofHref ? `<div><a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; font-weight:600;">Lihat Bukti Transfer &rarr;</a></div>` : '';
-                        })()}
-                        ${w.admin_note ? `<div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.admin_note)}</div>` : ''}
-                      </td>
-                      <td style="text-align:right; white-space:nowrap;">
-                        ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA</a>` : ''}
-                        ${w.status === 'pending' ? `
-                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
-                          <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
-                        ` : ''}
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+                          ${w.admin_note ? `<div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.admin_note)}</div>` : ''}
+                        </td>
+                        <td style="text-align:right; white-space:nowrap;">
+                          ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA</a>` : ''}
+                          ${w.status === 'pending' ? `
+                            <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
+                          ` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${withdrawals.map(w => {
+                const badge = w.status === 'paid' ? 'badge-success' : (w.status === 'rejected' ? 'badge-danger' : 'badge-warning');
+                const label = w.status === 'paid' ? 'Sudah Ditransfer' : (w.status === 'rejected' ? 'Ditolak' : 'Pending');
+                const mLabel = (w.payout_method_type || 'bank').toUpperCase();
+                let waDigits = String(w.vendor_whatsapp || '').replace(/[^0-9]/g, '');
+                if (waDigits.startsWith('0')) waDigits = '62' + waDigits.slice(1);
+                const waText = encodeURIComponent(`Halo ${w.store_name}, terkait pengajuan withdraw Anda sebesar ${App.formatRupiah(w.amount)} di Prelovedia.`);
+                const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${waText}` : '';
+                const safeQrisHref = App.sanitizeUrl(w.qris_image_url);
+                const safeProofHref = App.sanitizeUrl(w.transfer_proof_url);
+                return `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div>
+                        <div class="mobile-data-card-title">${App.escapeHtml(w.store_name)}</div>
+                        <div class="mobile-data-card-subtitle">${App.formatDateTime(w.requested_at)} • ${App.escapeHtml(w.owner_name || '-')}</div>
+                      </div>
+                      <span class="badge ${badge}">${label}</span>
+                    </div>
+                    <div class="mobile-data-card-grid">
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Nominal</span>
+                        <span class="mobile-data-card-value">${App.formatRupiah(w.amount)}</span>
+                      </div>
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Tujuan (${App.escapeHtml(mLabel)})</span>
+                        <span class="mobile-data-card-value">${w.payout_method_type === 'qris' ? `QRIS a/n ${App.escapeHtml(w.account_holder)}` : `${App.escapeHtml(w.bank_name)} • ${App.escapeHtml(w.account_number)}`}</span>
+                      </div>
+                    </div>
+                    <div class="mobile-data-card-actions">
+                      ${safeQrisHref ? `<a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">QRIS</a>` : ''}
+                      ${safeProofHref ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Bukti</a>` : ''}
+                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:#16A34A; color:#15803D;">Chat WA</a>` : ''}
+                      ${w.status === 'pending' ? `
+                        <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
           `}
         </div>
       </div>
@@ -1353,9 +1550,9 @@ const Admin = {
               <div class="card-body">
                 <form onsubmit="Admin.updateOrderRules(event)">
                   <div style="margin-bottom:12px;">
-                    <label class="form-label" for="adm-return-days" style="font-size:12px;">Masa Garansi Retur (Hari)</label>
-                    <input type="number" id="adm-return-days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
-                    <span style="font-size:11px; color:var(--color-muted);">Batas waktu pembeli mengajukan retur setelah pesanan selesai</span>
+                    <label class="form-label" for="adm-return-days-legacy" style="font-size:12px;">Masa Garansi Retur (Hari)</label>
+                    <input type="number" id="adm-return-days-legacy" name="return_window_days" class="form-control" value="${kpi.return_window_days || 2}" min="1" max="14" required>
+                    <span style="font-size:11px; color:var(--color-muted);">Batas waktu pembeli mengajukan retur sejak barang dikirim (status Dikirim)</span>
                   </div>
                   <button type="submit" class="btn btn-primary btn-sm">Simpan Masa Retur &rarr;</button>
                 </form>
@@ -1405,7 +1602,7 @@ const Admin = {
                         <td style="font-size:12px;">${App.formatDateTime(o.shipped_at || o.created_at)}</td>
                         <td class="number-cell"><strong>${App.formatRupiah(o.total)}</strong></td>
                         <td style="text-align:right;">
-                          <button type="button" class="btn btn-primary btn-sm" onclick="Admin.completeDeliveredOrder(${o.id}, '${App.escapeHtml(o.order_number)}')">Selesaikan (Resi Delivered)</button>
+                          <button type="button" class="btn btn-primary btn-sm" data-order-number="${App.escapeHtml(o.order_number)}" onclick="Admin.completeDeliveredOrder(${o.id}, this.dataset.orderNumber)">Selesaikan (Resi Delivered)</button>
                         </td>
                       </tr>
                     `).join('')}
@@ -1491,52 +1688,81 @@ const Admin = {
               <button type="button" class="btn btn-primary btn-sm" onclick="Admin.showBannerForm()">+ Tambah Banner Baru</button>
             </div>
             <div class="card-body" style="padding:0; overflow-x:auto;">
-              <table class="table" style="margin:0;">
-                <thead>
-                  <tr>
-                    <th style="width:100px;">Gambar</th>
-                    <th>Judul &amp; Deskripsi Promo</th>
-                    <th>Penempatan</th>
-                    <th>Tombol CTA</th>
-                    <th>Target Aksi</th>
-                    <th>Status</th>
-                    <th style="text-align:right;">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${banners.map(b => `
+              <div class="desktop-table-view">
+                <table class="table" style="margin:0;">
+                  <thead>
                     <tr>
-                      <td>
-                        <img src="${App.escapeHtml(b.image_url)}" alt="Banner" style="width:80px; height:45px; object-fit:cover; border-radius:6px; border:1px solid #E5E7EB;">
-                      </td>
-                      <td>
-                        <strong>${App.escapeHtml(b.title)}</strong>
-                        <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(b.subtitle)}</div>
-                      </td>
-                      <td>
-                        <span class="badge ${b.placement === 'deals' ? 'badge-forest' : 'badge-secondary'}">
-                          ${b.placement === 'deals' ? 'Halaman Deals' : 'Beranda (Home)'}
-                        </span>
-                      </td>
-                      <td><span class="badge badge-secondary">${App.escapeHtml(b.cta_text || 'Explore')}</span></td>
-                      <td><code>${App.escapeHtml(b.target_action || 'category:Pakaian')}</code></td>
-                      <td>
-                        <span class="badge ${b.is_active ? 'badge-success' : 'badge-muted'}">
-                          ${b.is_active ? 'Tayang' : 'Nonaktif'}
-                        </span>
-                      </td>
-                      <td style="text-align:right;">
-                        <button class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})" style="padding:4px 8px; font-size:11px;">
-                          ${b.is_active ? 'Sembunyikan' : 'Aktifkan'}
-                        </button>
-                        <button class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})" style="padding:4px 8px; font-size:11px; margin-left:4px;">
-                          Hapus
-                        </button>
-                      </td>
+                      <th style="width:100px;">Gambar</th>
+                      <th>Judul &amp; Deskripsi Promo</th>
+                      <th>Penempatan</th>
+                      <th>Tombol CTA</th>
+                      <th>Target Aksi</th>
+                      <th>Status</th>
+                      <th style="text-align:right;">Aksi</th>
                     </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    ${banners.map(b => `
+                      <tr>
+                        <td>
+                          <img src="${App.escapeHtml(b.image_url)}" alt="Banner" style="width:80px; height:45px; object-fit:cover; border-radius:6px; border:1px solid var(--color-border);">
+                        </td>
+                        <td>
+                          <strong>${App.escapeHtml(b.title)}</strong>
+                          <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(b.subtitle)}</div>
+                        </td>
+                        <td>
+                          <span class="badge ${b.placement === 'deals' ? 'badge-forest' : 'badge-secondary'}">
+                            ${b.placement === 'deals' ? 'Halaman Deals' : 'Beranda (Home)'}
+                          </span>
+                        </td>
+                        <td><span class="badge badge-secondary">${App.escapeHtml(b.cta_text || 'Explore')}</span></td>
+                        <td><code>${App.escapeHtml(b.target_action || 'category:Pakaian')}</code></td>
+                        <td>
+                          <span class="badge ${b.is_active ? 'badge-success' : 'badge-muted'}">
+                            ${b.is_active ? 'Tayang' : 'Nonaktif'}
+                          </span>
+                        </td>
+                        <td style="text-align:right;">
+                          <button class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})" style="padding:4px 8px; font-size:11px;">
+                            ${b.is_active ? 'Sembunyikan' : 'Aktifkan'}
+                          </button>
+                          <button class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})" style="padding:4px 8px; font-size:11px; margin-left:4px;">
+                            Hapus
+                          </button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="mobile-cards-view" style="padding:12px;">
+                ${banners.map(b => `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div>
+                        <div class="mobile-data-card-title">${App.escapeHtml(b.title)}</div>
+                        <div class="mobile-data-card-subtitle">${App.escapeHtml(b.subtitle)}</div>
+                      </div>
+                      <span class="badge ${b.is_active ? 'badge-success' : 'badge-muted'}">${b.is_active ? 'Tayang' : 'Nonaktif'}</span>
+                    </div>
+                    <div class="mobile-data-card-grid">
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Penempatan</span>
+                        <span class="mobile-data-card-value">${b.placement === 'deals' ? 'Halaman Deals' : 'Beranda (Home)'}</span>
+                      </div>
+                      <div class="mobile-data-card-field">
+                        <span class="mobile-data-card-label">Target Aksi</span>
+                        <span class="mobile-data-card-value"><code>${App.escapeHtml(b.target_action || 'category:Pakaian')}</code></span>
+                      </div>
+                    </div>
+                    <div class="mobile-data-card-actions">
+                      <button class="btn btn-secondary btn-sm" onclick="Admin.toggleBanner(${b.id})">${b.is_active ? 'Sembunyikan' : 'Aktifkan'}</button>
+                      <button class="btn btn-danger btn-sm" onclick="Admin.deleteBanner(${b.id})">Hapus</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
 
               <!-- Collapsible Add/Edit Banner Form -->
               <div id="admin-banner-form-wrap" style="display:none; padding:20px; background:var(--color-muted-surface); border-top:1px solid var(--color-border);">
@@ -1765,7 +1991,8 @@ const Admin = {
 
   async updateOrderRules(e) {
     e.preventDefault();
-    const returnDays = parseInt(document.getElementById('adm-return-days').value) || 2;
+    const inputEl = e.target ? e.target.querySelector('[name="return_window_days"]') : null;
+    const returnDays = parseInt((inputEl && inputEl.value) || '2', 10) || 2;
 
     try {
       const res = await App.api('api/admin.php?action=update_order_rules', 'POST', {

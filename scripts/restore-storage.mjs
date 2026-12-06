@@ -66,17 +66,29 @@ if (fs.existsSync(bucketsCfgPath)) {
     if (Array.isArray(cfgList)) {
       for (const b of cfgList) {
         if (!b || !b.id) continue;
-        await fetchWithRetry(`${sbUrl}/storage/v1/bucket`, {
+        const bucketPayload = {
+          id: b.id,
+          name: b.name || b.id,
+          public: Boolean(b.public),
+          file_size_limit: b.file_size_limit || null,
+          allowed_mime_types: b.allowed_mime_types || null
+        };
+        const createRes = await fetchWithRetry(`${sbUrl}/storage/v1/bucket`, {
           method: 'POST',
           headers: { ...authHeaders, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: b.id,
-            name: b.name || b.id,
-            public: Boolean(b.public),
-            file_size_limit: b.file_size_limit || null,
-            allowed_mime_types: b.allowed_mime_types || null
-          })
-        }).catch(() => {});
+          body: JSON.stringify(bucketPayload)
+        }).catch(() => null);
+        if (createRes && createRes.status === 409) {
+          await fetchWithRetry(`${sbUrl}/storage/v1/bucket/${encodeURIComponent(b.id)}`, {
+            method: 'PUT',
+            headers: { ...authHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              public: bucketPayload.public,
+              file_size_limit: bucketPayload.file_size_limit,
+              allowed_mime_types: bucketPayload.allowed_mime_types
+            })
+          }).catch(() => {});
+        }
       }
     }
   } catch (e) {

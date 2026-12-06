@@ -1,0 +1,62 @@
+name: Supabase Scheduled Maintenance (Expire Orders & Outbox Reconciler)
+
+on:
+  schedule:
+    # Runs every 6 hours
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Validate SUPABASE_DB_URL
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "ERROR: Secret SUPABASE_DB_URL belum diisi."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Run expire_unpaid_orders() & reconcile_email_outbox()
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT public.expire_unpaid_orders() AS expired_orders;"
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "SELECT public.reconcile_email_outbox(3) AS outbox_reconcile;"
+
+      - name: Notify on maintenance failure
+        if: failure()
+        env:
+          BACKUP_ALERT_WEBHOOK_URL: ${{ secrets.BACKUP_ALERT_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -n "$BACKUP_ALERT_WEBHOOK_URL" ]; then
+            node -e '
+              fetch(process.env.BACKUP_ALERT_WEBHOOK_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  text: `[ALERT] Maintenance cron Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`,
+                  content: `[ALERT] Maintenance cron Prelovedia GAGAL pada ${process.env.REPO} (Run #${process.env.RUN_ID})`
+                })
+              }).catch(() => {});
+            '
+          fi

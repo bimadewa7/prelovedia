@@ -97,7 +97,7 @@ jobs:
             SELECT 'REVOKE ALL ON FUNCTION ' || p.oid::regprocedure || ' FROM PUBLIC, anon, authenticated;'
             FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace
-              AND p.prosecdef = true
+              AND (p.prosecdef = true OR p.proname IN ('hash_session_token', 'normalize_phone_id'))
               AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
             UNION ALL
             SELECT 'GRANT EXECUTE ON FUNCTION ' || p.oid::regprocedure || ' TO anon, authenticated, service_role;'
@@ -108,7 +108,24 @@ jobs:
             UNION ALL
             SELECT 'REVOKE ALL ON TABLE public.private_system_secrets FROM PUBLIC, anon, authenticated;';
           " > "backup_work/db/post_restore_security_grants.sql"
-          wc -l backup_work/db/prelovedia.sql backup_work/db/post_restore_security_grants.sql
+          psql "$SUPABASE_DB_URL" -Atc "
+            SELECT 'DROP POLICY IF EXISTS ' || quote_ident(policyname) || ' ON storage.objects; CREATE POLICY '
+              || quote_ident(policyname) || ' ON storage.objects FOR ' || cmd
+              || ' TO ' || array_to_string(roles, ', ')
+              || COALESCE(' USING (' || qual || ')', '')
+              || COALESCE(' WITH CHECK (' || with_check || ')', '') || ';'
+            FROM pg_policies
+            WHERE schemaname = 'storage' AND tablename = 'objects'
+            ORDER BY policyname;
+          " > "backup_work/db/storage_policies.sql"
+          psql "$SUPABASE_DB_URL" -Atc "
+            SELECT 'INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('
+              || quote_literal(version) || ', ' || quote_literal(COALESCE(name, ''))
+              || ') ON CONFLICT (version) DO NOTHING;'
+            FROM supabase_migrations.schema_migrations
+            ORDER BY version;
+          " > "backup_work/db/migrations_ledger.sql"
+          wc -l backup_work/db/prelovedia.sql backup_work/db/post_restore_security_grants.sql backup_work/db/storage_policies.sql backup_work/db/migrations_ledger.sql
 
       - name: Download Supabase Storage objects
         env:

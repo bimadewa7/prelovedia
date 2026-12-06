@@ -157,7 +157,9 @@
         if (typeof rawProof === 'string' && rawProof.startsWith('data:')) {
           const uploadedProof = await bridge.uploadMedia('payment-proofs', rawProof, 'proofs');
           payload.proof_path = uploadedProof || rawProof;
-        } else if (!rawProof) {
+        } else if (typeof rawProof === 'string' && rawProof) {
+          payload.proof_path = bridge.normalizePrivateMediaUrl(rawProof);
+        } else {
           payload.proof_path = '';
         }
       }
@@ -185,6 +187,8 @@
         if (typeof rawQr === 'string' && rawQr.startsWith('data:')) {
           const uploadedQr = await bridge.uploadMedia('vendor-qris', rawQr, 'qris');
           payload.qr_image_path = uploadedQr || rawQr;
+        } else if (typeof rawQr === 'string' && rawQr) {
+          payload.qr_image_path = bridge.normalizePrivateMediaUrl(rawQr);
         }
       }
       if (action === 'update_profile' && typeof payload.cover_image_url === 'string' && payload.cover_image_url.startsWith('data:')) {
@@ -230,13 +234,21 @@
 
     // 8. Escrow / Rekening Bersama
     if (urlPath.includes('escrow.php')) {
-      if (action === 'vendor_save_payout_account' && typeof payload.qris_image_url === 'string' && payload.qris_image_url.startsWith('data:')) {
-        const uploadedQris = await bridge.uploadMedia('payment-proofs', payload.qris_image_url, 'vendor-qris');
-        payload.qris_image_url = uploadedQris || payload.qris_image_url;
+      if (action === 'vendor_save_payout_account' && typeof payload.qris_image_url === 'string') {
+        if (payload.qris_image_url.startsWith('data:')) {
+          const uploadedQris = await bridge.uploadMedia('vendor-qris', payload.qris_image_url, 'payout-qris');
+          payload.qris_image_url = uploadedQris || payload.qris_image_url;
+        } else if (payload.qris_image_url) {
+          payload.qris_image_url = bridge.normalizePrivateMediaUrl(payload.qris_image_url);
+        }
       }
-      if (action === 'admin_process_withdraw' && typeof payload.transfer_proof_url === 'string' && payload.transfer_proof_url.startsWith('data:')) {
-        const uploadedWdProof = await bridge.uploadMedia('payment-proofs', payload.transfer_proof_url, 'withdraw-proof');
-        payload.transfer_proof_url = uploadedWdProof || payload.transfer_proof_url;
+      if (action === 'admin_process_withdraw' && typeof payload.transfer_proof_url === 'string') {
+        if (payload.transfer_proof_url.startsWith('data:')) {
+          const uploadedWdProof = await bridge.uploadMedia('payment-proofs', payload.transfer_proof_url, 'withdraw-proof');
+          payload.transfer_proof_url = uploadedWdProof || payload.transfer_proof_url;
+        } else if (payload.transfer_proof_url) {
+          payload.transfer_proof_url = bridge.normalizePrivateMediaUrl(payload.transfer_proof_url);
+        }
       }
       const res = await bridge.rpc('rpc_escrow_action', {
         p_action: action,

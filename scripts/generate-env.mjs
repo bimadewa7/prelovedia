@@ -65,7 +65,8 @@ const publicHtmlFiles = [
   'erp.html',
   'admin.html',
   'admin-erp.html',
-  'legal.html'
+  'legal.html',
+  '404.html'
 ];
 
 const buildVersion = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36);
@@ -88,6 +89,11 @@ if (fs.existsSync(assetsSrc)) {
     recursive: true,
     filter: (src) => path.basename(src) !== 'db.js'
   });
+}
+
+const robotsSrc = path.join(rootDir, 'robots.txt');
+if (fs.existsSync(robotsSrc)) {
+  fs.copyFileSync(robotsSrc, path.join(distDir, 'robots.txt'));
 }
 
 console.log(`[generate-env] Berhasil menyiapkan output produksi di ${distDir}.`);

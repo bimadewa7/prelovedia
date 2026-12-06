@@ -101,7 +101,7 @@ const Catalog = {
           id: 1,
           title: 'Koleksi Preloved Pilihan',
           subtitle: 'Terawat, jujur sesuai kondisi.',
-          image_url: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=1200&h=600&q=80',
+          image_url: 'assets/images/canon-camera.svg',
           cta_text: 'Belanja Sekarang',
           target_action: 'category:Pakaian',
           is_active: 1
@@ -670,17 +670,17 @@ const Catalog = {
 
     storeCards.push(`
       <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${vendorsList.length}; background:#0F172A;" onclick="Catalog.toggleQuickFilter('like_new', null);" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.toggleQuickFilter('like_new',null);}">
-        <img class="trending-store-bg" src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&h=600&q=80" alt="Kurasi Pilihan" loading="lazy">
+        <img class="trending-store-bg" src="assets/images/leather-bag.svg" alt="Kurasi Pilihan" loading="lazy">
         <div class="trending-store-overlay">
           <div class="trending-store-info">
             <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">Kondisi Seperti Baru</div>
             <div class="trending-store-previews">
               <div class="mini-preview-card">
-                <img class="mini-preview-img" src="https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&h=600&q=80" alt="Kemeja Linen">
+                <img class="mini-preview-img" src="assets/images/linen-shirt.svg" alt="Kemeja Linen">
                 <span class="mini-preview-pill">Rp 95.000</span>
               </div>
               <div class="mini-preview-card">
-                <img class="mini-preview-img" src="https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=600&h=600&q=80" alt="Piringan Hitam">
+                <img class="mini-preview-img" src="assets/images/vinyl-chrisye.svg" alt="Piringan Hitam">
                 <span class="mini-preview-pill">Rp 350.000</span>
               </div>
             </div>
@@ -1559,10 +1559,10 @@ const Catalog = {
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:13px; flex-wrap:wrap;">
               ${(p.discount_percent && p.discount_percent > 0 && p.original_price > activePrice) ? `
                 <span style="color:var(--color-muted); text-decoration:line-through;">${App.formatRupiah(p.original_price)}</span>
-                <span style="background:#FFE4E6; color:#BE123C; font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px;">-${p.discount_percent}%</span>
+                <span style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px;">-${p.discount_percent}%</span>
               ` : ''}
               <span style="color:var(--color-muted, #4B5563);">Terjual ${parseInt(p.sold_count, 10) || 0}</span>
-              <span style="background:#ECFDF5; color:#047857; font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
+              <span style="background:var(--color-success-bg, #ECFDF5); color:var(--color-success, #047857); font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                 <span>Bebas Ongkir</span>
               </span>
@@ -2237,7 +2237,7 @@ const Catalog = {
         <!-- 3 Editorial Spotlight Banners -->
         <div class="explore-editorial-grid">
           <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Pakaian');">
-            <img class="explore-editorial-bg" src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=600&h=400&q=80" alt="Gaya Kasual Vintage Pilihan">
+            <img class="explore-editorial-bg" src="assets/images/denim-jacket.svg" alt="Gaya Kasual Vintage Pilihan">
             <div class="explore-editorial-overlay">
               <span class="explore-tag-pill">Pilihan Kurator</span>
               <div class="explore-editorial-bottom">
@@ -2251,7 +2251,7 @@ const Catalog = {
           </div>
 
           <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Elektronik & Gadget');">
-            <img class="explore-editorial-bg" src="https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=600&h=400&q=80" alt="Kamera dan Audio Analog Klasik">
+            <img class="explore-editorial-bg" src="assets/images/canon-camera.svg" alt="Kamera dan Audio Analog Klasik">
             <div class="explore-editorial-overlay">
               <span class="explore-tag-pill">Pilihan Kurator</span>
               <div class="explore-editorial-bottom">
@@ -2265,7 +2265,7 @@ const Catalog = {
           </div>
 
           <div class="explore-editorial-card" onclick="Catalog.selectExploreCategory('Tas & Aksesori');">
-            <img class="explore-editorial-bg" src="https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=600&h=400&q=80" alt="Kulit Patina dan Jam Mekanik">
+            <img class="explore-editorial-bg" src="assets/images/vintage-watch.svg" alt="Kulit Patina dan Jam Mekanik">
             <div class="explore-editorial-overlay">
               <span class="explore-tag-pill">Sorotan Koleksi</span>
               <div class="explore-editorial-bottom">
@@ -2396,7 +2396,7 @@ const Catalog = {
       let currentBan = {
         title: 'Diskon Pilihan s/d 25%',
         subtitle: 'Harga spesial stok terbatas.',
-        image_url: 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=1200&h=600&q=80',
+        image_url: 'assets/images/vintage-watch.svg',
         cta_text: 'Lihat Promo',
         target_action: 'deals'
       };

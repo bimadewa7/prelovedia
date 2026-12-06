@@ -478,8 +478,8 @@
             <label class="form-label" for="pm-qr-file">Upload Gambar QRIS / Barcode (Opsional)</label>
             <input type="hidden" id="pm-qr-data" value="">
             <input type="file" id="pm-qr-file" accept="image/*" style="display:none;" onchange="Vendor.handlePaymentQrUpload(this)">
-            <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px dashed #BFDBFE; border-radius:12px; background:#EFF6FF;">
-              <div id="pm-qr-preview-wrap" style="width:52px; height:52px; border-radius:8px; background:#FFFFFF; border:1px solid #E5E7EB; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+            <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px dashed var(--color-primary-line, #BFDBFE); border-radius:12px; background:var(--color-primary-soft, #EFF6FF);">
+              <div id="pm-qr-preview-wrap" style="width:52px; height:52px; border-radius:8px; background:var(--color-surface, #FFFFFF); border:1px solid var(--color-border, #E5E7EB); display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
                 <img id="pm-qr-preview" src="" alt="Preview QRIS" style="display:none; width:100%; height:100%; object-fit:cover;">
                 <svg id="pm-qr-placeholder" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
               </div>

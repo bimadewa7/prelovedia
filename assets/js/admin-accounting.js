@@ -239,41 +239,65 @@ const AdminAccounting = {
           ${filtered.length === 0 ? `
             <div style="padding:32px; text-align:center; color:var(--color-muted); font-size:13px;">Belum ada entri jurnal pada periode ini.</div>
           ` : `
-            <table class="table" style="margin:0;">
-              <thead>
-                <tr>
-                  <th>Tanggal &amp; Bukti</th>
-                  <th>Keterangan</th>
-                  <th>Rincian Akun (Debit / Kredit)</th>
-                  <th class="number-cell">Nominal</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${filtered.map(j => `
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
                   <tr>
-                    <td>
-                      <strong>${App.escapeHtml(j.entry_number)}</strong>
-                      <div style="font-size:11px; color:var(--color-muted);">${App.formatDate(j.entry_date)}</div>
-                    </td>
-                    <td>
-                      <div>${App.escapeHtml(j.description)}</div>
-                      ${j.order_reference_number ? `<span class="badge badge-secondary" style="font-size:10px;">Ref: ${App.escapeHtml(j.order_reference_number)}</span>` : ''}
-                    </td>
-                    <td>
-                      ${(j.lines || []).map(l => `
-                        <div style="font-size:12px; display:flex; justify-content:space-between; gap:12px;">
-                          <span>${App.escapeHtml(l.code)} - ${App.escapeHtml(l.account_name)}</span>
-                          <span style="font-family:monospace; color:${l.debit > 0 ? 'var(--color-ink)' : 'var(--color-muted)'};">
-                            ${l.debit > 0 ? 'D ' + App.formatRupiah(l.debit) : 'K ' + App.formatRupiah(l.credit)}
-                          </span>
-                        </div>
-                      `).join('')}
-                    </td>
-                    <td class="number-cell"><strong>${App.formatRupiah(j.total_amount)}</strong></td>
+                    <th>Tanggal &amp; Bukti</th>
+                    <th>Keterangan</th>
+                    <th>Rincian Akun (Debit / Kredit)</th>
+                    <th class="number-cell">Nominal</th>
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  ${filtered.map(j => `
+                    <tr>
+                      <td>
+                        <strong>${App.escapeHtml(j.entry_number)}</strong>
+                        <div style="font-size:11px; color:var(--color-muted);">${App.formatDate(j.entry_date)}</div>
+                      </td>
+                      <td>
+                        <div>${App.escapeHtml(j.description)}</div>
+                        ${j.order_reference_number ? `<span class="badge badge-secondary" style="font-size:10px;">Ref: ${App.escapeHtml(j.order_reference_number)}</span>` : ''}
+                      </td>
+                      <td>
+                        ${(j.lines || []).map(l => `
+                          <div style="font-size:12px; display:flex; justify-content:space-between; gap:12px;">
+                            <span>${App.escapeHtml(l.code)} - ${App.escapeHtml(l.account_name)}</span>
+                            <span style="font-family:monospace; color:${l.debit > 0 ? 'var(--color-ink)' : 'var(--color-muted)'};">
+                              ${l.debit > 0 ? 'D ' + App.formatRupiah(l.debit) : 'K ' + App.formatRupiah(l.credit)}
+                            </span>
+                          </div>
+                        `).join('')}
+                      </td>
+                      <td class="number-cell"><strong>${App.formatRupiah(j.total_amount)}</strong></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${filtered.map(j => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div>
+                      <div class="mobile-data-card-title">${App.escapeHtml(j.entry_number)}</div>
+                      <div class="mobile-data-card-meta">${App.formatDate(j.entry_date)}${j.order_reference_number ? ` &bull; Ref: ${App.escapeHtml(j.order_reference_number)}` : ''}</div>
+                    </div>
+                    <strong style="font-size:13px;">${App.formatRupiah(j.total_amount)}</strong>
+                  </div>
+                  <div style="font-size:12.5px; margin-bottom:8px;">${App.escapeHtml(j.description)}</div>
+                  <div style="display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--color-muted); border-top:1px solid var(--color-border); padding-top:6px;">
+                    ${(j.lines || []).map(l => `
+                      <div style="display:flex; justify-content:space-between; gap:8px;">
+                        <span>${App.escapeHtml(l.code)} ${App.escapeHtml(l.account_name)}</span>
+                        <span style="font-family:monospace; color:${l.debit > 0 ? 'var(--color-ink)' : 'var(--color-muted)'};">${l.debit > 0 ? 'D ' + App.formatRupiah(l.debit) : 'K ' + App.formatRupiah(l.credit)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           `}
         </div>
       </div>
@@ -324,32 +348,48 @@ const AdminAccounting = {
 
         <div class="card">
           <div class="card-body" style="padding:0; overflow-x:auto;">
-            <table class="table" style="margin:0;">
-              <thead>
-                <tr>
-                  <th>Kode</th>
-                  <th>Nama Akun</th>
-                  <th>Klasifikasi</th>
-                  <th class="number-cell">Mutasi</th>
-                  <th>Status</th>
-                  <th style="text-align:right;">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${this.accounts.map(a => `
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
                   <tr>
-                    <td><strong>${App.escapeHtml(a.code)}</strong></td>
-                    <td>${App.escapeHtml(a.name)}</td>
-                    <td><span class="badge badge-secondary">${typeLabels[a.account_type] || a.account_type}</span></td>
-                    <td class="number-cell">${a.transaction_count || 0}</td>
-                    <td><span class="badge ${a.is_active ? 'badge-success' : 'badge-danger'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
-                    <td style="text-align:right;">
-                      <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.toggleAccountStatus(${a.id})">${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                    </td>
+                    <th>Kode</th>
+                    <th>Nama Akun</th>
+                    <th>Klasifikasi</th>
+                    <th class="number-cell">Mutasi</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Aksi</th>
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  ${this.accounts.map(a => `
+                    <tr>
+                      <td><strong>${App.escapeHtml(a.code)}</strong></td>
+                      <td>${App.escapeHtml(a.name)}</td>
+                      <td><span class="badge badge-secondary">${typeLabels[a.account_type] || a.account_type}</span></td>
+                      <td class="number-cell">${a.transaction_count || 0}</td>
+                      <td><span class="badge ${a.is_active ? 'badge-success' : 'badge-danger'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+                      <td style="text-align:right;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.toggleAccountStatus(${a.id})">${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${this.accounts.map(a => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div>
+                      <div class="mobile-data-card-title">${App.escapeHtml(a.code)} &bull; ${App.escapeHtml(a.name)}</div>
+                      <div class="mobile-data-card-meta">${typeLabels[a.account_type] || a.account_type} &bull; ${a.transaction_count || 0} mutasi</div>
+                    </div>
+                    <span class="badge ${a.is_active ? 'badge-success' : 'badge-danger'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm btn-block" onclick="AdminAccounting.toggleAccountStatus(${a.id})">${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
       `;
@@ -543,27 +583,53 @@ const AdminAccounting = {
           <div style="margin-bottom:16px;">${this.renderPeriodFilterBar()}</div>
           <div class="card">
             <div class="card-body" style="padding:0; overflow-x:auto;">
-              <table class="table" style="margin:0;">
-                <thead>
-                  <tr><th>Tanggal</th><th>No. Bukti</th><th>Keterangan</th><th class="number-cell">Debit</th><th class="number-cell">Kredit</th><th class="number-cell">Saldo</th></tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td colspan="5"><em>Saldo Awal Periode</em></td>
-                    <td class="number-cell"><strong>${App.formatRupiah(res.opening_balance || 0)}</strong></td>
-                  </tr>
-                  ${entries.map(en => `
+              <div class="desktop-table-view">
+                <table class="table" style="margin:0;">
+                  <thead>
+                    <tr><th>Tanggal</th><th>No. Bukti</th><th>Keterangan</th><th class="number-cell">Debit</th><th class="number-cell">Kredit</th><th class="number-cell">Saldo</th></tr>
+                  </thead>
+                  <tbody>
                     <tr>
-                      <td>${App.formatDate(en.entry_date)}</td>
-                      <td><strong>${App.escapeHtml(en.entry_number)}</strong></td>
-                      <td>${App.escapeHtml(en.description)}</td>
-                      <td class="number-cell">${en.debit > 0 ? App.formatRupiah(en.debit) : '-'}</td>
-                      <td class="number-cell">${en.credit > 0 ? App.formatRupiah(en.credit) : '-'}</td>
-                      <td class="number-cell"><strong>${App.formatRupiah(en.running_balance)}</strong></td>
+                      <td colspan="5"><em>Saldo Awal Periode</em></td>
+                      <td class="number-cell"><strong>${App.formatRupiah(res.opening_balance || 0)}</strong></td>
                     </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+                    ${entries.map(en => `
+                      <tr>
+                        <td>${App.formatDate(en.entry_date)}</td>
+                        <td><strong>${App.escapeHtml(en.entry_number)}</strong></td>
+                        <td>${App.escapeHtml(en.description)}</td>
+                        <td class="number-cell">${en.debit > 0 ? App.formatRupiah(en.debit) : '-'}</td>
+                        <td class="number-cell">${en.credit > 0 ? App.formatRupiah(en.credit) : '-'}</td>
+                        <td class="number-cell"><strong>${App.formatRupiah(en.running_balance)}</strong></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="mobile-cards-view" style="padding:12px;">
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <span class="mobile-data-card-title">Saldo Awal Periode</span>
+                    <strong>${App.formatRupiah(res.opening_balance || 0)}</strong>
+                  </div>
+                </div>
+                ${entries.map(en => `
+                  <div class="mobile-data-card">
+                    <div class="mobile-data-card-header">
+                      <div>
+                        <div class="mobile-data-card-title">${App.escapeHtml(en.entry_number)}</div>
+                        <div class="mobile-data-card-meta">${App.formatDate(en.entry_date)}</div>
+                      </div>
+                      <strong>${App.formatRupiah(en.running_balance)}</strong>
+                    </div>
+                    <div style="font-size:12px; color:var(--color-muted); margin-bottom:4px;">${App.escapeHtml(en.description)}</div>
+                    <div style="font-size:11.5px; display:flex; justify-content:space-between;">
+                      <span>Debit: ${en.debit > 0 ? App.formatRupiah(en.debit) : '-'}</span>
+                      <span>Kredit: ${en.credit > 0 ? App.formatRupiah(en.credit) : '-'}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
             </div>
           </div>
         `;
@@ -580,23 +646,39 @@ const AdminAccounting = {
         <div style="margin-bottom:16px;">${this.renderPeriodFilterBar()}</div>
         <div class="card">
           <div class="card-body" style="padding:0; overflow-x:auto;">
-            <table class="table" style="margin:0;">
-              <thead>
-                <tr><th>Kode</th><th>Nama Akun</th><th class="number-cell">Total Debit</th><th class="number-cell">Total Kredit</th><th class="number-cell">Saldo Akhir</th><th style="text-align:right;">Rincian</th></tr>
-              </thead>
-              <tbody>
-                ${accs.map(a => `
-                  <tr>
-                    <td><strong>${App.escapeHtml(a.code)}</strong></td>
-                    <td>${App.escapeHtml(a.name)}</td>
-                    <td class="number-cell">${App.formatRupiah(a.total_debit)}</td>
-                    <td class="number-cell">${App.formatRupiah(a.total_credit)}</td>
-                    <td class="number-cell"><strong>${App.formatRupiah(a.ending_balance)}</strong></td>
-                    <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.ledgerDetailAccountId=${a.id}; AdminAccounting.loadLedger();">Lihat Mutasi</button></td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr><th>Kode</th><th>Nama Akun</th><th class="number-cell">Total Debit</th><th class="number-cell">Total Kredit</th><th class="number-cell">Saldo Akhir</th><th style="text-align:right;">Rincian</th></tr>
+                </thead>
+                <tbody>
+                  ${accs.map(a => `
+                    <tr>
+                      <td><strong>${App.escapeHtml(a.code)}</strong></td>
+                      <td>${App.escapeHtml(a.name)}</td>
+                      <td class="number-cell">${App.formatRupiah(a.total_debit)}</td>
+                      <td class="number-cell">${App.formatRupiah(a.total_credit)}</td>
+                      <td class="number-cell"><strong>${App.formatRupiah(a.ending_balance)}</strong></td>
+                      <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.ledgerDetailAccountId=${a.id}; AdminAccounting.loadLedger();">Lihat Mutasi</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${accs.map(a => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div>
+                      <div class="mobile-data-card-title">${App.escapeHtml(a.code)} &bull; ${App.escapeHtml(a.name)}</div>
+                      <div class="mobile-data-card-meta">D: ${App.formatRupiah(a.total_debit)} | K: ${App.formatRupiah(a.total_credit)}</div>
+                    </div>
+                    <strong>${App.formatRupiah(a.ending_balance)}</strong>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm btn-block" onclick="AdminAccounting.ledgerDetailAccountId=${a.id}; AdminAccounting.loadLedger();">Lihat Mutasi</button>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
       `;
@@ -625,26 +707,48 @@ const AdminAccounting = {
         <div style="margin-bottom:16px;">${this.renderPeriodFilterBar()}</div>
         <div class="card">
           <div class="card-body" style="padding:0; overflow-x:auto;">
-            <table class="table" style="margin:0;">
-              <thead>
-                <tr><th>Kode</th><th>Nama Akun</th><th class="number-cell">Saldo Debit</th><th class="number-cell">Saldo Kredit</th></tr>
-              </thead>
-              <tbody>
-                ${rows.map(r => `
-                  <tr>
-                    <td><strong>${App.escapeHtml(r.code)}</strong></td>
-                    <td>${App.escapeHtml(r.name)}</td>
-                    <td class="number-cell">${r.balance_debit > 0 ? App.formatRupiah(r.balance_debit) : '-'}</td>
-                    <td class="number-cell">${r.balance_credit > 0 ? App.formatRupiah(r.balance_credit) : '-'}</td>
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr><th>Kode</th><th>Nama Akun</th><th class="number-cell">Saldo Debit</th><th class="number-cell">Saldo Kredit</th></tr>
+                </thead>
+                <tbody>
+                  ${rows.map(r => `
+                    <tr>
+                      <td><strong>${App.escapeHtml(r.code)}</strong></td>
+                      <td>${App.escapeHtml(r.name)}</td>
+                      <td class="number-cell">${r.balance_debit > 0 ? App.formatRupiah(r.balance_debit) : '-'}</td>
+                      <td class="number-cell">${r.balance_credit > 0 ? App.formatRupiah(r.balance_credit) : '-'}</td>
+                    </tr>
+                  `).join('')}
+                  <tr style="background:var(--color-paper); font-weight:800;">
+                    <td colspan="2">TOTAL NERACA SALDO</td>
+                    <td class="number-cell">${App.formatRupiah(res.total_debit || 0)}</td>
+                    <td class="number-cell">${App.formatRupiah(res.total_credit || 0)}</td>
                   </tr>
-                `).join('')}
-                <tr style="background:var(--color-paper); font-weight:800;">
-                  <td colspan="2">TOTAL NERACA SALDO</td>
-                  <td class="number-cell">${App.formatRupiah(res.total_debit || 0)}</td>
-                  <td class="number-cell">${App.formatRupiah(res.total_credit || 0)}</td>
-                </tr>
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${rows.map(r => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div class="mobile-data-card-title">${App.escapeHtml(r.code)} &bull; ${App.escapeHtml(r.name)}</div>
+                  </div>
+                  <div style="font-size:12px; display:flex; justify-content:space-between;">
+                    <span>Debit: <strong>${r.balance_debit > 0 ? App.formatRupiah(r.balance_debit) : '-'}</strong></span>
+                    <span>Kredit: <strong>${r.balance_credit > 0 ? App.formatRupiah(r.balance_credit) : '-'}</strong></span>
+                  </div>
+                </div>
+              `).join('')}
+              <div class="mobile-data-card" style="background:var(--color-paper);">
+                <div class="mobile-data-card-title" style="margin-bottom:4px;">TOTAL NERACA SALDO</div>
+                <div style="font-size:12.5px; display:flex; justify-content:space-between;">
+                  <span>D: <strong>${App.formatRupiah(res.total_debit || 0)}</strong></span>
+                  <span>K: <strong>${App.formatRupiah(res.total_credit || 0)}</strong></span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       `;

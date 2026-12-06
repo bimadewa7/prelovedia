@@ -5536,39 +5536,30 @@
     --nm-opacity: 1;
     position: absolute;
     left: 0;
-    top: 0;
-    height: 100vh;
-    width: clamp(290px, 24vw, 420px);
+    bottom: 0;
+    top: auto;
+    width: clamp(500px, 48vw, 760px);
+    height: clamp(500px, 78vh, 760px);
     z-index: 0;
     opacity: var(--nm-opacity);
     animation: nirmanaReveal 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
   }
 
-  .shop-ambient-nirmana-right {
-    --nm-opacity: 0.78;
+  .shop-ambient-nirmana-br {
+    --nm-opacity: 0.92;
     position: absolute;
     right: 0;
-    top: 0;
-    height: 100vh;
-    width: clamp(200px, 17vw, 300px);
+    bottom: 0;
+    top: auto;
+    width: clamp(250px, 24vw, 380px);
+    height: clamp(185px, 26vh, 280px);
     z-index: 0;
     opacity: var(--nm-opacity);
     animation: nirmanaReveal 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
   }
 
-  .shop-ambient-art .nm-dot-primary {
-    fill: #1E3A8A;
-    opacity: 0.17;
-  }
-
-  .shop-ambient-art .nm-dot-soft {
-    fill: #475569;
-    opacity: 0.11;
-  }
-
-  .shop-ambient-art .nm-dot-accent {
-    fill: #D97706;
-    opacity: 0.24;
+  .shop-ambient-art .nm-dot {
+    fill: rgba(30, 58, 138, 0.22);
   }
 
   @keyframes nirmanaReveal {
@@ -5586,7 +5577,7 @@
     position: absolute;
     right: clamp(16px, 2.2vw, 42px);
     left: auto;
-    top: 50%;
+    top: 43%;
     transform: translateY(-50%);
     z-index: 1;
     display: flex;
@@ -5606,19 +5597,8 @@
     color: transparent;
   }
 
-  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-art .nm-dot-primary {
-    fill: #93C5FD;
-    opacity: 0.16;
-  }
-
-  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-art .nm-dot-soft {
-    fill: #94A3B8;
-    opacity: 0.10;
-  }
-
-  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-art .nm-dot-accent {
-    fill: #FACC15;
-    opacity: 0.24;
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-art .nm-dot {
+    fill: rgba(147, 197, 253, 0.20);
   }
 
   :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-mei-char {
@@ -5630,7 +5610,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .shop-ambient-nirmana-left,
-    .shop-ambient-nirmana-right {
+    .shop-ambient-nirmana-br {
       animation: none !important;
       opacity: var(--nm-opacity);
       transform: none !important;

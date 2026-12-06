@@ -168,10 +168,6 @@ const Catalog = {
           <div class="curated-banner-slide ${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
             <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="lazy">
             <div class="curated-banner-overlay">
-              <div class="curated-banner-eyebrow">
-                <span class="curated-banner-eyebrow-dot" aria-hidden="true"></span>
-                <span>KURASI PILIHAN &bull; ESCROW AMAN</span>
-              </div>
               <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
               ${subtitleHtml}
               <div class="curated-banner-actions">
@@ -664,7 +660,6 @@ const Catalog = {
           <div class="trending-store-overlay">
             <div class="trending-store-info">
               <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">${App.escapeHtml(v.store_name)}</div>
-              <div class="trending-store-meta">${App.escapeHtml(v.city || 'Indonesia')} &bull; ${vendorProds.length} barang</div>
               <div class="trending-store-previews">
                 ${topTwo.map(tp => `
                   <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
@@ -697,7 +692,6 @@ const Catalog = {
         <div class="trending-store-overlay">
           <div class="trending-store-info">
             <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">Kondisi Seperti Baru</div>
-            <div class="trending-store-meta">Kurasi kondisi terbaik</div>
             <div class="trending-store-previews">
               ${likeNewTopTwo.length > 0 ? likeNewTopTwo.map(tp => `
                 <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">

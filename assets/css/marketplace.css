@@ -5575,7 +5575,7 @@
 
   .shop-ambient-mei-right {
     position: absolute;
-    right: clamp(16px, 2.2vw, 42px);
+    right: clamp(4px, 0.8vw, 20px);
     left: auto;
     top: 43%;
     transform: translateY(-50%);
@@ -5583,14 +5583,14 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
   }
 
   .shop-ambient-mei-char {
-    font-family: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', 'DFKai-SB', serif;
-    font-size: clamp(165px, 13.5vw, 230px);
-    line-height: 0.96;
-    font-weight: 400;
+    font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', 'STSong', serif;
+    font-size: clamp(98px, 7.6vw, 162px);
+    line-height: 1.02;
+    font-weight: 700;
     background: linear-gradient(180deg, rgba(30, 58, 138, 0.24) 0%, rgba(15, 23, 42, 0.16) 100%);
     -webkit-background-clip: text;
     background-clip: text;

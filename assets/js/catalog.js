@@ -333,11 +333,11 @@ const Catalog = {
       bannerEl.setAttribute('aria-roledescription', 'carousel');
       bannerEl.setAttribute('aria-label', 'Banner koleksi unggulan');
 
-      const buildInlineControls = () => {
+      const buildControlsHtml = () => {
         if (rawBanners.length <= 1) return '';
         const isManualPaused = Boolean(this._heroUserPaused);
         return `
-          <div class="curated-inline-controls">
+          <div class="curated-banner-controls" id="curated-banner-controls">
             <div class="curated-carousel-dots" role="tablist" aria-label="Pilih banner">
               ${rawBanners.map((b, idx) => `
                 <button type="button" class="curated-dot ${idx === activeIdx ? 'active' : ''}" data-dot-idx="${idx}" onclick="Catalog.goToHeroBanner(${idx}); Catalog.restartHeroAutoplay();" title="${App.escapeHtml(b.title)}" aria-label="Tampilkan banner ${idx + 1}: ${App.escapeHtml(b.title)}" aria-current="${idx === activeIdx ? 'true' : 'false'}"></button>
@@ -353,7 +353,7 @@ const Catalog = {
         `;
       };
 
-      const inlineControlsHtml = buildInlineControls();
+      const controlsHtml = buildControlsHtml();
       const hasClones = rawBanners.length > 1;
       this._heroHasClones = hasClones;
       const loopList = hasClones
@@ -369,21 +369,21 @@ const Catalog = {
 
       const slidesHtml = loopList.map((item, domIdx) => {
         const b = item.banner;
-        const isActive = domIdx === activeDomIdx;
+        const isActive = item.realIdx === activeIdx;
+        const isMainDom = domIdx === activeDomIdx;
         const subtitleHtml = (b.subtitle && String(b.subtitle).trim())
           ? `<p class="curated-banner-desc">${App.escapeHtml(b.subtitle)}</p>`
           : '';
         return `
-          <div class="curated-banner-slide ${item.isClone ? 'is-clone ' : ''}${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
-            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="eager" fetchpriority="${isActive ? 'high' : 'auto'}" decoding="async">
+          <div class="curated-banner-slide ${item.isClone ? 'is-clone ' : ''}${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isMainDom}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
+            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="eager" fetchpriority="${isMainDom ? 'high' : 'auto'}" decoding="async">
             <div class="curated-banner-overlay">
               <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
               ${subtitleHtml}
               <div class="curated-banner-actions">
-                <button type="button" class="curated-banner-btn" tabindex="${isActive ? '0' : '-1'}" data-action="${App.escapeHtml(b.target_action || '')}" onclick="event.stopPropagation(); Catalog.handleBannerAction(this.dataset.action)">
+                <button type="button" class="curated-banner-btn" tabindex="${isMainDom ? '0' : '-1'}" data-action="${App.escapeHtml(b.target_action || '')}" onclick="event.stopPropagation(); Catalog.handleBannerAction(this.dataset.action)">
                   ${App.escapeHtml(b.cta_text || 'Belanja Sekarang')}
                 </button>
-                ${inlineControlsHtml}
               </div>
             </div>
           </div>
@@ -394,25 +394,67 @@ const Catalog = {
         <div class="curated-carousel-track" id="curated-carousel-track">
           ${slidesHtml}
         </div>
+        ${controlsHtml}
       `;
 
       const trackEl = document.getElementById('curated-carousel-track');
       if (trackEl) {
         let scrollSyncRaf = null;
+        let scrollIdleTimer = null;
+        let isTeleporting = false;
+
+        const checkCloneTeleport = () => {
+          if (isTeleporting || !this.isHeroMobileNative() || !this._heroHasClones) return;
+          const total = this.heroBanners ? this.heroBanners.length : 0;
+          if (total <= 1) return;
+          const curDom = this._heroDomIndex;
+          let targetDom = null;
+          if (curDom === 0) targetDom = total;
+          else if (curDom === total + 1) targetDom = 1;
+          if (targetDom === null) return;
+
+          const targetSlide = trackEl.querySelector(`.curated-banner-slide[data-dom-idx="${targetDom}"]`);
+          if (!targetSlide) return;
+          const targetLeft = Math.max(0, targetSlide.offsetLeft - (trackEl.clientWidth - targetSlide.offsetWidth) / 2);
+
+          isTeleporting = true;
+          this._heroDomIndex = targetDom;
+          trackEl.style.scrollSnapType = 'none';
+          trackEl.scrollLeft = targetLeft;
+          const releaseSnap = () => {
+            trackEl.style.scrollSnapType = '';
+            isTeleporting = false;
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => requestAnimationFrame(releaseSnap));
+          } else {
+            releaseSnap();
+          }
+        };
+
         trackEl.addEventListener('touchstart', () => {
           if (this.isHeroMobileNative()) {
             this.lockHeroAutoplayTemporarily(7000);
           }
         }, { passive: true });
+
+        trackEl.addEventListener('scrollend', () => {
+          clearTimeout(scrollIdleTimer);
+          checkCloneTeleport();
+        }, { passive: true });
+
         trackEl.addEventListener('scroll', () => {
-          if (!this.isHeroMobileNative() || scrollSyncRaf) return;
+          if (isTeleporting || !this.isHeroMobileNative()) return;
+          clearTimeout(scrollIdleTimer);
+          scrollIdleTimer = setTimeout(checkCloneTeleport, 150);
+          if (scrollSyncRaf) return;
           scrollSyncRaf = requestAnimationFrame(() => {
             scrollSyncRaf = null;
             const centerX = (trackEl.scrollLeft || 0) + (trackEl.clientWidth || 0) / 2;
-            const realSlides = Array.from(trackEl.querySelectorAll('.curated-banner-slide:not(.is-clone)'));
+            const allSlides = Array.from(trackEl.querySelectorAll('.curated-banner-slide'));
             let bestSlide = null;
             let bestDist = Infinity;
-            realSlides.forEach(s => {
+            allSlides.forEach(s => {
               const sCenter = s.offsetLeft + s.offsetWidth / 2;
               const dist = Math.abs(sCenter - centerX);
               if (dist < bestDist) {
@@ -421,16 +463,21 @@ const Catalog = {
               }
             });
             if (bestSlide) {
+              const domIdx = parseInt(bestSlide.getAttribute('data-dom-idx'), 10);
               const realIdx = parseInt(bestSlide.getAttribute('data-real-idx'), 10);
+              if (Number.isFinite(domIdx)) {
+                this._heroDomIndex = domIdx;
+              }
               if (Number.isFinite(realIdx) && realIdx !== this.heroBannerIndex) {
                 this.heroBannerIndex = realIdx;
-                this._heroDomIndex = this._heroHasClones ? (realIdx + 1) : realIdx;
-                realSlides.forEach(s => {
-                  const active = parseInt(s.getAttribute('data-real-idx'), 10) === realIdx;
+                allSlides.forEach(s => {
+                  const sReal = parseInt(s.getAttribute('data-real-idx'), 10);
+                  const sDom = parseInt(s.getAttribute('data-dom-idx'), 10);
+                  const active = sReal === realIdx;
                   s.classList.toggle('is-active', active);
                   s.setAttribute('aria-hidden', String(!active));
                   const cta = s.querySelector('.curated-banner-btn');
-                  if (cta) cta.setAttribute('tabindex', active ? '0' : '-1');
+                  if (cta) cta.setAttribute('tabindex', sDom === domIdx ? '0' : '-1');
                 });
                 this.syncHeroDots(realIdx);
               }
@@ -473,7 +520,7 @@ const Catalog = {
         });
 
         this.bindSwipeGesture(bannerEl, {
-          ignoreSelector: '.curated-inline-controls, .curated-banner-btn',
+          ignoreSelector: '.curated-banner-controls, .curated-banner-btn',
           onStart: () => {
             if (this.isHeroMobileNative()) return;
             this.clearHeroWrapPending();
@@ -644,21 +691,35 @@ const Catalog = {
 
     if (this.isHeroMobileNative()) {
       track.style.transform = '';
-      const realIdx = this.heroBannerIndex || 0;
-      const targetSlide = track.querySelector(`.curated-banner-slide[data-real-idx="${realIdx}"]:not(.is-clone)`);
+      const total = this.heroBanners ? this.heroBanners.length : 0;
+      const realTarget = this._heroHasClones
+        ? (domIdx === 0 ? total - 1 : (domIdx === total + 1 ? 0 : domIdx - 1))
+        : domIdx;
+      const targetSlide = track.querySelector(`.curated-banner-slide[data-dom-idx="${domIdx}"]`);
       if (targetSlide) {
         const targetLeft = Math.max(0, targetSlide.offsetLeft - (track.clientWidth - targetSlide.offsetWidth) / 2);
         if (Math.abs((track.scrollLeft || 0) - targetLeft) > 2) {
-          track.scrollTo({ left: targetLeft, behavior: instant ? 'auto' : 'smooth' });
+          if (instant) {
+            track.style.scrollSnapType = 'none';
+            track.scrollLeft = targetLeft;
+            if (typeof requestAnimationFrame === 'function') {
+              requestAnimationFrame(() => requestAnimationFrame(() => { track.style.scrollSnapType = ''; }));
+            } else {
+              track.style.scrollSnapType = '';
+            }
+          } else {
+            track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+          }
         }
       }
       if (dragOffset === 0) {
-        track.querySelectorAll('.curated-banner-slide:not(.is-clone)').forEach((slide) => {
-          const isActive = parseInt(slide.getAttribute('data-real-idx'), 10) === realIdx;
+        track.querySelectorAll('.curated-banner-slide').forEach((slide, idx) => {
+          const slideReal = parseInt(slide.getAttribute('data-real-idx'), 10);
+          const isActive = idx === domIdx || slideReal === realTarget;
           slide.classList.toggle('is-active', isActive);
           slide.setAttribute('aria-hidden', String(!isActive));
           const cta = slide.querySelector('.curated-banner-btn');
-          if (cta) cta.setAttribute('tabindex', isActive ? '0' : '-1');
+          if (cta) cta.setAttribute('tabindex', idx === domIdx ? '0' : '-1');
         });
       }
       return;
@@ -695,15 +756,6 @@ const Catalog = {
 
   onHeroSlideClick(domIdx, event) {
     if (event && event.target && event.target.closest && event.target.closest('button, a')) return;
-    if (this.isHeroMobileNative()) {
-      const slide = event && event.currentTarget ? event.currentTarget : null;
-      const realIdx = slide ? parseInt(slide.getAttribute('data-real-idx'), 10) : NaN;
-      if (Number.isFinite(realIdx) && realIdx !== this.heroBannerIndex) {
-        this.goToHeroBanner(realIdx);
-        this.restartHeroAutoplay();
-      }
-      return;
-    }
     if (domIdx === this._heroDomIndex) return;
     if (domIdx < this._heroDomIndex) {
       this.prevHeroBanner();
@@ -748,8 +800,22 @@ const Catalog = {
     const total = this.heroBanners ? this.heroBanners.length : 0;
     if (total <= 1) return;
 
-    if (!this._heroHasClones || this.isHeroMobileNative()) {
+    if (!this._heroHasClones) {
       this.goToHeroBanner(this.heroBannerIndex + delta);
+      return;
+    }
+
+    if (this.isHeroMobileNative()) {
+      if (this._heroDomIndex === 0 || this._heroDomIndex === total + 1) {
+        this._heroDomIndex = this.heroBannerIndex + 1;
+        this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
+      }
+      const nextDom = this._heroDomIndex + delta;
+      const nextReal = ((this.heroBannerIndex + delta) % total + total) % total;
+      this._heroDomIndex = nextDom;
+      this.heroBannerIndex = nextReal;
+      this.applyHeroTrackPosition(nextDom, { instant: false });
+      this.syncHeroDots(nextReal);
       return;
     }
 

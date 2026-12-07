@@ -31,7 +31,8 @@ const Admin = {
         show_featured_products: true,
         trending_title: 'Toko Populer',
         featured_title: 'Produk Unggulan',
-        catalog_title: 'Semua Pilihan Kurasi'
+        catalog_title: 'Semua Pilihan Kurasi',
+        quick_buttons: null
       },
       explore: {
         page_title: 'Jelajahi',
@@ -53,8 +54,13 @@ const Admin = {
   },
 
   buildTargetActionOptions(selectedVal = '', options = {}) {
-    const { includeNone = false, includeAllCat = false, bareCategoryValues = false } = options;
-    const cats = ['Pakaian', 'Tas & Aksesori', 'Elektronik & Gadget', 'Sepatu', 'Hobi & Koleksi'];
+    const { includeNone = false, includeAllCat = false, bareCategoryValues = false, includeQuickTargets = false } = options;
+    const rawCats = (this._data && Array.isArray(this._data.categories) && this._data.categories.length > 0)
+      ? this._data.categories
+          .filter(c => c && c.name && c.is_active !== false)
+          .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0))
+          .map(c => c.name)
+      : ['Pakaian', 'Tas & Aksesori', 'Elektronik & Gadget', 'Sepatu', 'Hobi & Koleksi'];
     const vendors = (this._data && Array.isArray(this._data.vendors))
       ? this._data.vendors.filter(v => v.status === 'aktif')
       : [];
@@ -63,28 +69,103 @@ const Admin = {
     if (includeNone) {
       opts.push({ value: '', label: 'Tanpa Tautan (Info Saja)' });
     }
+    if (includeQuickTargets) {
+      opts.push({ value: 'explore', label: 'Jelajahi Semua Produk' });
+      opts.push({ value: 'deals', label: 'Halaman Promo (Deals)' });
+      opts.push({ value: 'filter:like_new', label: 'Filter: Kondisi Seperti Baru' });
+    }
     if (includeAllCat) {
       opts.push({ value: 'Semua', label: 'Semua Kategori (Jelajahi)' });
     }
-    cats.forEach(c => {
+    rawCats.forEach(c => {
       const val = bareCategoryValues ? c : `category:${c}`;
       opts.push({ value: val, label: `Kategori: ${c}` });
     });
-    opts.push({ value: 'deals', label: 'Halaman Promo (Deals)' });
-    if (!bareCategoryValues) {
-      opts.push({ value: 'explore', label: 'Halaman Jelajahi' });
-      opts.push({ value: 'catalog', label: 'Beranda Katalog' });
+    if (!includeQuickTargets) {
+      opts.push({ value: 'deals', label: 'Halaman Promo (Deals)' });
+      if (!bareCategoryValues) {
+        opts.push({ value: 'explore', label: 'Halaman Jelajahi' });
+        opts.push({ value: 'catalog', label: 'Beranda Katalog' });
+      }
     }
     vendors.forEach(v => {
-      opts.push({ value: `store:${v.id}`, label: `Halaman Toko: ${v.store_name}` });
+      opts.push({ value: `store:${v.id}`, label: `${includeQuickTargets ? 'Toko' : 'Halaman Toko'}: ${v.store_name}` });
     });
+    if (includeQuickTargets) {
+      opts.push({ value: 'search:', label: 'Pencarian Kata Kunci...' });
+      opts.push({ value: 'favorites', label: 'Halaman Favorit' });
+      opts.push({ value: 'catalog', label: 'Katalog Beranda' });
+    }
 
-    const cur = String(selectedVal || '');
+    const rawCur = String(selectedVal || '');
+    const cur = (includeQuickTargets && rawCur.startsWith('search:')) ? 'search:' : rawCur;
     if (cur && !opts.some(o => o.value === cur)) {
       opts.push({ value: cur, label: `Kustom: ${cur}` });
     }
 
     return opts.map(o => `<option value="${App.escapeHtml(o.value)}" ${o.value === cur ? 'selected' : ''}>${App.escapeHtml(o.label)}</option>`).join('');
+  },
+
+  getDefaultQuickButtonsFromCategories() {
+    const rawCats = (this._data && Array.isArray(this._data.categories) && this._data.categories.length > 0)
+      ? this._data.categories
+          .filter(c => c && c.name && c.is_active !== false && c.show_quick_bar !== false)
+          .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0))
+      : [
+          { name: 'Pakaian', short_label: 'Pakaian' },
+          { name: 'Sepatu', short_label: 'Sepatu' },
+          { name: 'Tas & Aksesori', short_label: 'Tas' },
+          { name: 'Elektronik & Gadget', short_label: 'Elektronik' }
+        ];
+    return [
+      { label: 'Jelajahi Semua', action: 'explore', is_primary: true },
+      ...rawCats.map(c => ({
+        label: c.short_label || c.label || c.name,
+        action: `category:${c.name}`,
+        is_primary: false
+      })),
+      { label: 'Promo', action: 'deals', is_primary: false }
+    ];
+  },
+
+  getEffectiveHomeQuickButtons() {
+    const saved = this._data?.sitePages?.home?.quick_buttons;
+    if (Array.isArray(saved)) {
+      return saved;
+    }
+    return this.getDefaultQuickButtonsFromCategories();
+  },
+
+  renderQuickButtonRowHtml(btn = {}) {
+    const label = String(btn.label || '');
+    const actionVal = String(btn.action || 'explore');
+    const isSearch = actionVal.startsWith('search:');
+    const searchKw = isSearch ? actionVal.slice(7) : '';
+    const isPrimary = Boolean(btn.is_primary);
+    return `
+      <div class="cms-qb-row" data-qb-row style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; background:var(--color-canvas-subtle, #F8FAFC); border:1px solid var(--color-border, #E2E8F0); border-radius:10px;">
+        <div style="display:inline-flex; gap:4px; flex-shrink:0;">
+          <button type="button" class="btn btn-secondary btn-sm" style="min-width:34px; min-height:36px; padding:4px 8px;" onclick="Admin.moveQuickButtonRow(this, -1)" title="Geser naik" aria-label="Geser naik">&uarr;</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="min-width:34px; min-height:36px; padding:4px 8px;" onclick="Admin.moveQuickButtonRow(this, 1)" title="Geser turun" aria-label="Geser turun">&darr;</button>
+        </div>
+        <div style="flex:1 1 160px; min-width:140px;">
+          <input type="text" class="form-control cms-qb-label" maxlength="40" value="${App.escapeHtml(label)}" placeholder="Teks tombol, mis: Tas Kulit" required style="font-size:13px;">
+        </div>
+        <div style="flex:1.2 1 200px; min-width:165px;">
+          <select class="form-control cms-qb-action" onchange="Admin.onQuickButtonActionChange(this)" style="font-size:13px;">
+            ${this.buildTargetActionOptions(isSearch ? 'search:' : actionVal, { includeQuickTargets: true })}
+          </select>
+        </div>
+        <div class="cms-qb-search-wrap" style="flex:1 1 160px; min-width:140px; display:${isSearch ? 'block' : 'none'};">
+          <input type="text" class="form-control cms-qb-search-kw" maxlength="60" value="${App.escapeHtml(searchKw)}" placeholder="Kata kunci, mis: vintage" style="font-size:13px;">
+        </div>
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--color-ink); cursor:pointer; padding:4px 6px; margin:0; white-space:nowrap;">
+          <input type="checkbox" class="cms-qb-primary" ${isPrimary ? 'checked' : ''}>
+          <span>Sorotan Biru</span>
+        </label>
+        <button type="button" class="btn btn-danger btn-sm" style="min-width:36px; min-height:36px; padding:4px 10px;" onclick="Admin.removeQuickButtonRow(this)" title="Hapus tombol" aria-label="Hapus tombol">&times;</button>
+      </div>
+    `;
   },
 
   switchWebsiteSubTab(subTab) {
@@ -697,6 +778,30 @@ const Admin = {
                   <label class="form-label" for="pg-home-catalog-title">Judul Rak Semua Pilihan</label>
                   <input type="text" id="pg-home-catalog-title" class="form-control" maxlength="80" value="${App.escapeHtml(homePg.catalog_title || 'Semua Pilihan Kurasi')}" required>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div>
+                <h3 class="card-title" style="margin:0;">Tombol Cepat Atas Banner (Homepage)</h3>
+                <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Tambah, hapus, urutkan, atau pilih tujuan tiap tombol kapsul di atas hero banner homepage (maks. 16 tombol).</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.syncQuickButtonsFromCategories()">Sinkron dari Kategori</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Admin.addQuickButtonRow()">+ Tambah Tombol</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="cms-quick-buttons-list" style="display:flex; flex-direction:column; gap:10px;">
+                ${(() => {
+                  const qbs = this.getEffectiveHomeQuickButtons();
+                  if (!qbs.length) {
+                    return '<div class="cms-qb-empty" style="font-size:12.5px; color:var(--color-muted); padding:10px 4px;">Belum ada tombol cepat. Klik + Tambah Tombol atau simpan untuk menyembunyikan baris tombol.</div>';
+                  }
+                  return qbs.map(b => this.renderQuickButtonRowHtml(b)).join('');
+                })()}
               </div>
             </div>
           </div>
@@ -3249,7 +3354,8 @@ const Admin = {
         show_featured_products: Boolean(document.getElementById('pg-home-featured')?.checked),
         trending_title: (document.getElementById('pg-home-trending-title')?.value || 'Toko Populer').trim(),
         featured_title: (document.getElementById('pg-home-featured-title')?.value || 'Produk Unggulan').trim(),
-        catalog_title: (document.getElementById('pg-home-catalog-title')?.value || 'Semua Pilihan Kurasi').trim()
+        catalog_title: (document.getElementById('pg-home-catalog-title')?.value || 'Semua Pilihan Kurasi').trim(),
+        quick_buttons: this.collectQuickButtonsFromDom()
       },
       explore: {
         page_title: (document.getElementById('pg-exp-title')?.value || 'Jelajahi').trim(),
@@ -3307,6 +3413,76 @@ const Admin = {
     } catch (err) {
       App.toast(err.message, 'error');
     }
+  },
+
+  onQuickButtonActionChange(selectEl) {
+    const row = selectEl?.closest('[data-qb-row]');
+    if (!row) return;
+    const wrap = row.querySelector('.cms-qb-search-wrap');
+    if (wrap) {
+      wrap.style.display = selectEl.value === 'search:' ? 'block' : 'none';
+    }
+  },
+
+  addQuickButtonRow() {
+    const listEl = document.getElementById('cms-quick-buttons-list');
+    if (!listEl) return;
+    const rows = listEl.querySelectorAll('[data-qb-row]');
+    if (rows.length >= 16) {
+      App.toast('Maksimal 16 tombol cepat pada beranda.', 'warning');
+      return;
+    }
+    const emptyEl = listEl.querySelector('.cms-qb-empty');
+    if (emptyEl) emptyEl.remove();
+    listEl.insertAdjacentHTML('beforeend', this.renderQuickButtonRowHtml({ label: '', action: 'explore', is_primary: false }));
+    const inserted = listEl.querySelector('[data-qb-row]:last-child .cms-qb-label');
+    if (inserted) inserted.focus();
+  },
+
+  removeQuickButtonRow(btnEl) {
+    const row = btnEl?.closest('[data-qb-row]');
+    const listEl = document.getElementById('cms-quick-buttons-list');
+    if (row) row.remove();
+    if (listEl && listEl.querySelectorAll('[data-qb-row]').length === 0) {
+      listEl.innerHTML = '<div class="cms-qb-empty" style="font-size:12.5px; color:var(--color-muted); padding:10px 4px;">Belum ada tombol cepat. Klik + Tambah Tombol atau simpan untuk menyembunyikan baris tombol.</div>';
+    }
+  },
+
+  moveQuickButtonRow(btnEl, dir) {
+    const row = btnEl?.closest('[data-qb-row]');
+    if (!row || !row.parentNode) return;
+    if (dir < 0 && row.previousElementSibling) {
+      row.parentNode.insertBefore(row, row.previousElementSibling);
+    } else if (dir > 0 && row.nextElementSibling) {
+      row.parentNode.insertBefore(row.nextElementSibling, row);
+    }
+  },
+
+  syncQuickButtonsFromCategories() {
+    const listEl = document.getElementById('cms-quick-buttons-list');
+    if (!listEl) return;
+    const defaults = this.getDefaultQuickButtonsFromCategories();
+    listEl.innerHTML = defaults.map(b => this.renderQuickButtonRowHtml(b)).join('');
+    App.toast('Daftar tombol disinkronkan dari kategori aktif. Klik Simpan Pengaturan Halaman untuk menerapkan.', 'info');
+  },
+
+  collectQuickButtonsFromDom() {
+    const listEl = document.getElementById('cms-quick-buttons-list');
+    if (!listEl) return this._data?.sitePages?.home?.quick_buttons ?? null;
+    const rows = Array.from(listEl.querySelectorAll('[data-qb-row]'));
+    const out = [];
+    rows.forEach(row => {
+      const label = (row.querySelector('.cms-qb-label')?.value || '').trim();
+      if (!label) return;
+      let action = (row.querySelector('.cms-qb-action')?.value || 'explore').trim();
+      if (action === 'search:') {
+        const kw = (row.querySelector('.cms-qb-search-kw')?.value || '').trim();
+        action = kw ? `search:${kw}` : 'explore';
+      }
+      const isPrimary = Boolean(row.querySelector('.cms-qb-primary')?.checked);
+      out.push({ label, action: action || 'explore', is_primary: isPrimary });
+    });
+    return out;
   },
 
   collectCategoriesFromDom() {

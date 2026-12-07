@@ -69,10 +69,32 @@ const Catalog = {
   },
 
   renderHomeQuickCats() {
+    const wrap = document.getElementById('home-section-quick-cats');
     const nav = document.querySelector('#home-section-quick-cats .home-quick-cats');
     if (!nav) return;
-    const quickCats = this.getActiveCmsCategories().filter(c => c.show_quick_bar !== false);
+
+    const homeCfg = (this.sitePages && this.sitePages.home) || {};
+    const customButtons = Array.isArray(homeCfg.quick_buttons) ? homeCfg.quick_buttons : null;
     const activeCat = this.activeCategory || 'Semua';
+
+    if (customButtons !== null) {
+      if (customButtons.length === 0) {
+        nav.innerHTML = '';
+        if (wrap) wrap.style.display = 'none';
+        return;
+      }
+      if (wrap) wrap.style.display = homeCfg.show_quick_cats === false ? 'none' : '';
+      nav.innerHTML = customButtons.map(b => {
+        const act = String(b.action || 'explore');
+        const isCatActive = act.startsWith('category:') && activeCat === act.slice(9).trim();
+        const isPrimary = Boolean(b.is_primary) || isCatActive || (act === 'explore' && activeCat === 'Semua' && customButtons.every(x => !x.is_primary));
+        return `<button type="button" class="home-quick-cat-btn ${isPrimary ? 'is-primary' : ''}" data-action="${App.escapeHtml(act)}" onclick="Catalog.handleQuickButtonAction(this.dataset.action)">${App.escapeHtml(b.label || 'Tombol')}</button>`;
+      }).join('');
+      return;
+    }
+
+    if (wrap) wrap.style.display = homeCfg.show_quick_cats === false ? 'none' : '';
+    const quickCats = this.getActiveCmsCategories().filter(c => c.show_quick_bar !== false);
     nav.innerHTML = [
       `<button type="button" class="home-quick-cat-btn ${activeCat === 'Semua' ? 'is-primary' : ''}" onclick="Catalog.openExploreCategory(null)">Jelajahi Semua</button>`,
       ...quickCats.map(c => `
@@ -80,6 +102,20 @@ const Catalog = {
       `),
       `<button type="button" class="home-quick-cat-btn" onclick="App.navigate('deals')">Promo</button>`
     ].join('');
+  },
+
+  handleQuickButtonAction(targetAction) {
+    const raw = String(targetAction || '').trim();
+    if (!raw || raw === 'explore') {
+      this.openExploreCategory(null);
+      return;
+    }
+    if (raw.startsWith('category:')) {
+      const cat = raw.slice(9).trim();
+      this.openExploreCategory(cat && cat !== 'Semua' ? cat : null);
+      return;
+    }
+    this.handleBannerAction(raw);
   },
 
   getDefaultSitePages() {
@@ -96,7 +132,8 @@ const Catalog = {
         show_featured_products: true,
         trending_title: 'Toko Populer',
         featured_title: 'Produk Unggulan',
-        catalog_title: 'Semua Pilihan Kurasi'
+        catalog_title: 'Semua Pilihan Kurasi',
+        quick_buttons: null
       },
       explore: {
         page_title: 'Jelajahi',
@@ -168,7 +205,8 @@ const Catalog = {
       const el = document.getElementById(id);
       if (el) el.style.display = show === false ? 'none' : '';
     };
-    toggleEl('home-section-quick-cats', home.show_quick_cats);
+    const hasEmptyQuickBtns = Array.isArray(home.quick_buttons) && home.quick_buttons.length === 0;
+    toggleEl('home-section-quick-cats', home.show_quick_cats !== false && !hasEmptyQuickBtns);
     toggleEl('home-section-hero', home.show_hero);
     toggleEl('home-section-trending', home.show_trending_stores);
     toggleEl('home-section-featured', home.show_featured_products);
@@ -752,6 +790,27 @@ const Catalog = {
     }
     if (raw === 'catalog') {
       App.navigate('catalog');
+      return;
+    }
+    if (raw === 'favorites') {
+      App.navigate('favorites');
+      return;
+    }
+    if (raw === 'orders') {
+      App.navigate('orders');
+      return;
+    }
+    if (raw === 'filter:like_new') {
+      this.toggleQuickFilter('like_new', null);
+      return;
+    }
+    if (raw.startsWith('search:')) {
+      const kw = raw.slice(7).trim();
+      if (kw) {
+        this.quickSearch(kw);
+        return;
+      }
+      App.navigate('explore');
       return;
     }
     if (raw.startsWith('store:')) {

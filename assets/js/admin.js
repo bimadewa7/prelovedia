@@ -637,7 +637,7 @@ const Admin = {
                       <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ban-img-file')?.click()">Upload Foto Banner</button>
                       <span id="ban-img-file-name" style="font-size:12px; color:var(--color-muted);">Belum ada foto dipilih</span>
                     </div>
-                    <input type="text" id="ban-img-url" class="form-control" placeholder="Atau tempel URL foto (https://... atau assets/images/...)" oninput="Admin.setBannerImageUrl(this.value)" style="font-size:12.5px;">
+                    <input type="text" id="ban-img-url" class="form-control" placeholder="Atau tempel URL foto (https://... atau assets/images/...)" oninput="Admin.setBannerImageUrl(this.value)">
                   </div>
                 </div>
               </div>
@@ -683,19 +683,19 @@ const Admin = {
                     </div>
                     <div class="form-group" style="margin:0;">
                       <label class="form-label" for="exp-ban-url-${idx}" style="font-size:11.5px;">URL Foto Langsung</label>
-                      <input type="text" id="exp-ban-url-${idx}" class="form-control" value="${App.escapeHtml((card.image_url && !card.image_url.startsWith('data:')) ? card.image_url : '')}" placeholder="https://... atau assets/images/..." oninput="Admin.setExploreBannerUrl(${idx}, this.value)" style="font-size:12px;">
+                      <input type="text" id="exp-ban-url-${idx}" class="form-control" value="${App.escapeHtml((card.image_url && !card.image_url.startsWith('data:')) ? card.image_url : '')}" placeholder="https://... atau assets/images/..." oninput="Admin.setExploreBannerUrl(${idx}, this.value)">
                     </div>
                     <div class="form-group" style="margin:0;">
                       <label class="form-label" for="exp-ban-title-${idx}" style="font-size:11.5px;">Judul Kartu *</label>
-                      <input type="text" id="exp-ban-title-${idx}" class="form-control" value="${App.escapeHtml(card.title || '')}" maxlength="90" required style="font-size:12.5px;">
+                      <input type="text" id="exp-ban-title-${idx}" class="form-control" value="${App.escapeHtml(card.title || '')}" maxlength="90" required>
                     </div>
                     <div class="form-group" style="margin:0;">
                       <label class="form-label" for="exp-ban-sub-${idx}" style="font-size:11.5px;">Subjudul</label>
-                      <input type="text" id="exp-ban-sub-${idx}" class="form-control" value="${App.escapeHtml(card.subtitle || '')}" maxlength="140" style="font-size:12.5px;">
+                      <input type="text" id="exp-ban-sub-${idx}" class="form-control" value="${App.escapeHtml(card.subtitle || '')}" maxlength="140">
                     </div>
                     <div class="form-group" style="margin:0;">
                       <label class="form-label" for="exp-ban-cat-${idx}" style="font-size:11.5px;">Target Tujuan</label>
-                      <select id="exp-ban-cat-${idx}" class="form-control" style="font-size:12.5px;">
+                      <select id="exp-ban-cat-${idx}" class="form-control">
                         ${this.buildTargetActionOptions(card.target_category || 'Pakaian', { includeAllCat: true, bareCategoryValues: true })}
                       </select>
                     </div>
@@ -1185,11 +1185,11 @@ const Admin = {
           <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <h3 class="card-title">Manajemen Toko (Vendor) &amp; Toko Populer</h3>
             <form onsubmit="Admin.saveTrendingConfig(event)" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <select id="adm-trending-mode" aria-label="Mode kurasi toko populer" class="form-control" style="font-size:12px; width:auto; padding:6px 10px;">
+              <select id="adm-trending-mode" aria-label="Mode kurasi toko populer" class="form-control" style="width:auto; padding:6px 10px;">
                 <option value="random" ${(kpi.trending_stores_mode || 'random') === 'random' ? 'selected' : ''}>Toko Populer: Acak Otomatis (Random)</option>
                 <option value="manual" ${kpi.trending_stores_mode === 'manual' ? 'selected' : ''}>Toko Populer: Pilihan Manual Admin</option>
               </select>
-              <input type="number" id="adm-trending-limit" aria-label="Jumlah toko populer ditampilkan" class="form-control" min="1" max="12" value="${kpi.trending_stores_limit || 4}" style="width:68px; font-size:12px; padding:6px 8px;">
+              <input type="number" id="adm-trending-limit" aria-label="Jumlah toko populer ditampilkan" class="form-control" min="1" max="12" value="${kpi.trending_stores_limit || 4}" style="width:68px; padding:6px 8px;">
               <button type="submit" class="btn btn-primary btn-sm">Simpan Mode</button>
             </form>
           </div>

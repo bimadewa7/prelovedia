@@ -999,6 +999,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   overflow-x: auto;
   max-width: 100%;
   padding-bottom: 2px;
@@ -1105,8 +1106,20 @@
   transform: scale(0.98);
 }
 
+@media (min-width: 768px) {
+  .home-quick-cats {
+    gap: 10px;
+    overflow-x: visible;
+  }
+
+  .home-quick-cat-btn {
+    flex: 1 1 0;
+  }
+}
+
 @media (max-width: 767px) {
   .home-quick-cat-btn {
+    flex: 0 0 auto;
     min-height: 40px;
     padding: 0 13px;
   }

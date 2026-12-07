@@ -640,10 +640,15 @@ const App = {
   },
 
   withViewTransition(mutateFn) {
+    const isMobileOrTouch = typeof window !== 'undefined' && (
+      window.innerWidth <= 899
+      || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
+    );
     if (
       typeof document !== 'undefined'
       && typeof document.startViewTransition === 'function'
       && !this.prefersReducedMotion()
+      && !isMobileOrTouch
     ) {
       try {
         const vt = document.startViewTransition(() => {
@@ -948,6 +953,9 @@ const App = {
     if (!this._activeModals.includes(modalId)) {
       this._activeModals.push(modalId);
     }
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('modal-open', this._activeModals.length > 0);
+    }
 
     // Set aria-hidden on main content to prevent screen readers from leaking focus
     const mainContent = document.getElementById('main-content') || document.querySelector('main');
@@ -1006,6 +1014,9 @@ const App = {
     modal.setAttribute('aria-hidden', 'true');
 
     this._activeModals = this._activeModals.filter(id => id !== modalId);
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('modal-open', this._activeModals.length > 0);
+    }
 
     if (this._activeModals.length === 0) {
       const mainContent = document.getElementById('main-content') || document.querySelector('main');
@@ -1878,7 +1889,7 @@ const App = {
       <!-- Quick Workspaces Access Hub -->
       <div style="margin-bottom:20px;">
         <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:8px;">Akses Ruang Kerja</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="profile-form-grid-2" style="gap:10px;">
           ${isVendor ? `
             <a href="vendor.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;">
               <span>CMS Penjual &rarr;</span>
@@ -1920,35 +1931,35 @@ const App = {
             <div class="profile-form-card-title">Data Diri &amp; Alamat</div>
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label" for="edit-profile-name" style="font-size:12px;">Nama Lengkap *</label>
-              <input type="text" id="edit-profile-name" class="form-control" value="${this.escapeHtml(u.name)}" required style="font-size:13px; padding:9px 12px;">
+              <input type="text" id="edit-profile-name" class="form-control" value="${this.escapeHtml(u.name)}" required style="padding:9px 12px;">
             </div>
             <div class="profile-form-grid-2" style="margin-bottom:12px;">
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="edit-profile-province" style="font-size:12px;">Provinsi</label>
-                <input type="text" id="edit-profile-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" style="font-size:13px; padding:9px 12px;">
+                <input type="text" id="edit-profile-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" style="padding:9px 12px;">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="edit-profile-city" style="font-size:12px;">Kota / Kabupaten ${isVendor ? '*' : ''}</label>
-                <input type="text" id="edit-profile-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" ${isVendor ? 'required' : ''} style="font-size:13px; padding:9px 12px;">
+                <input type="text" id="edit-profile-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" ${isVendor ? 'required' : ''} style="padding:9px 12px;">
               </div>
             </div>
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label" for="edit-profile-phone" style="font-size:12px;">No. Handphone</label>
-              <input type="tel" id="edit-profile-phone" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" style="font-size:13px; padding:9px 12px;">
+              <input type="tel" id="edit-profile-phone" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" style="padding:9px 12px;">
             </div>
             <div class="form-group" style="margin-bottom:${isVendor ? '12px' : '0'};">
               <label class="form-label" for="edit-profile-address" style="font-size:12px;">Alamat Pengiriman</label>
-              <textarea id="edit-profile-address" class="form-control" rows="2" placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kode Pos..." style="font-size:13px; padding:9px 12px;">${this.escapeHtml(u.shipping_address || '')}</textarea>
+              <textarea id="edit-profile-address" class="form-control" rows="2" placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kode Pos..." style="padding:9px 12px;">${this.escapeHtml(u.shipping_address || '')}</textarea>
             </div>
             ${isVendor ? `
               <div class="profile-form-grid-2" style="margin-top:12px;">
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" for="edit-profile-store" style="font-size:12px;">Nama Toko</label>
-                  <input type="text" id="edit-profile-store" class="form-control" value="${this.escapeHtml(u.store_name || '')}" style="font-size:13px; padding:9px 12px;">
+                  <input type="text" id="edit-profile-store" class="form-control" value="${this.escapeHtml(u.store_name || '')}" style="padding:9px 12px;">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" for="edit-profile-wa" style="font-size:12px;">No. WhatsApp Toko</label>
-                  <input type="text" id="edit-profile-wa" class="form-control" value="${this.escapeHtml(u.whatsapp_number || '')}" placeholder="628..." style="font-size:13px; padding:9px 12px;">
+                  <input type="text" id="edit-profile-wa" class="form-control" value="${this.escapeHtml(u.whatsapp_number || '')}" placeholder="628..." style="padding:9px 12px;">
                 </div>
               </div>
             ` : ''}
@@ -1970,24 +1981,24 @@ const App = {
             <div class="profile-security-body">
               <div class="form-group" style="margin-bottom:12px;">
                 <label class="form-label" for="edit-profile-email" style="font-size:12px;">Email *</label>
-                <input type="email" id="edit-profile-email" class="form-control" value="${this.escapeHtml(u.email || '')}" required placeholder="nama@gmail.com" style="font-size:13px; padding:9px 12px;">
+                <input type="email" id="edit-profile-email" class="form-control" value="${this.escapeHtml(u.email || '')}" required placeholder="nama@gmail.com" style="padding:9px 12px;">
               </div>
               <div class="profile-form-grid-2" style="margin-bottom:12px;">
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" for="edit-profile-current-pwd" style="font-size:12px;">Kata Sandi Saat Ini</label>
-                  <input type="password" id="edit-profile-current-pwd" class="form-control" placeholder="Wajib jika ganti email/sandi" autocomplete="current-password" style="font-size:13px; padding:9px 12px;">
+                  <input type="password" id="edit-profile-current-pwd" class="form-control" placeholder="Wajib jika ganti email/sandi" autocomplete="current-password" style="padding:9px 12px;">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Kata Sandi Baru</label>
-                  <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Min. 8 karakter" minlength="8" autocomplete="new-password" style="font-size:13px; padding:9px 12px;">
+                  <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Min. 8 karakter" minlength="8" autocomplete="new-password" style="padding:9px 12px;">
                 </div>
               </div>
               <div class="profile-otp-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                   <label class="form-label" for="edit-profile-otp" style="font-size:12px; margin:0;">Kode OTP Email (Wajib jika ganti Email / Sandi)</label>
-                  <button type="button" id="btn-send-profile-otp" class="btn btn-secondary btn-sm" style="min-height:32px; font-size:12px; padding:4px 10px;" onclick="App.requestProfileOtp()">Kirim Kode OTP</button>
+                  <button type="button" id="btn-send-profile-otp" class="btn btn-secondary btn-sm" style="min-height:36px; font-size:12px; padding:4px 10px;" onclick="App.requestProfileOtp()">Kirim Kode OTP</button>
                 </div>
-                <input type="text" id="edit-profile-otp" class="form-control" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode OTP" style="font-size:13px; padding:8px 12px; letter-spacing:2px;">
+                <input type="text" id="edit-profile-otp" class="form-control" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode OTP" style="padding:8px 12px; letter-spacing:2px;">
                 <div id="profile-otp-status" style="font-size:11.5px; color:var(--color-muted, #4B5563); margin-top:6px; line-height:1.4;">
                   Jika mengubah email, OTP dikirim ke email baru. Jika hanya ganti kata sandi, OTP dikirim ke email saat ini.
                 </div>
@@ -2016,7 +2027,7 @@ const App = {
             </div>
           </div>
           <form onsubmit="App.regenerateRecoveryCode(event)" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input type="password" id="regen-recovery-pwd" class="form-control" placeholder="Konfirmasi kata sandi saat ini" required style="flex:1; min-width:170px; font-size:13px; padding:8px 12px;">
+            <input type="password" id="regen-recovery-pwd" class="form-control" placeholder="Konfirmasi kata sandi saat ini" required style="flex:1; min-width:170px; padding:8px 12px;">
             <button type="submit" class="btn btn-secondary btn-sm" style="min-height:40px;">Buat / Perbarui Kode</button>
           </form>
         </div>
@@ -2034,25 +2045,25 @@ const App = {
             </p>
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="upgrade-store-name" style="font-size:12px;">Nama Toko *</label>
-              <input type="text" id="upgrade-store-name" class="form-control" placeholder="Contoh: Lemari Kurasi Sinta" minlength="3" required style="font-size:13px; padding:8px 12px;">
+              <input type="text" id="upgrade-store-name" class="form-control" placeholder="Contoh: Lemari Kurasi Sinta" minlength="3" required style="padding:8px 12px;">
             </div>
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="upgrade-store-wa" style="font-size:12px;">Nomor WhatsApp Toko *</label>
-              <input type="tel" id="upgrade-store-wa" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" required style="font-size:13px; padding:8px 12px;">
+              <input type="tel" id="upgrade-store-wa" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" required style="padding:8px 12px;">
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div class="profile-form-grid-2" style="gap:8px; margin-bottom:10px;">
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="upgrade-store-province" style="font-size:12px;">Provinsi *</label>
-                <input type="text" id="upgrade-store-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" required style="font-size:13px; padding:8px 12px;">
+                <input type="text" id="upgrade-store-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" required style="padding:8px 12px;">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="upgrade-store-city" style="font-size:12px;">Kota / Kabupaten *</label>
-                <input type="text" id="upgrade-store-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" required style="font-size:13px; padding:8px 12px;">
+                <input type="text" id="upgrade-store-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" required style="padding:8px 12px;">
               </div>
             </div>
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label" for="upgrade-store-specialty" style="font-size:12px;">Spesialisasi / Kategori Toko (Opsional)</label>
-              <input type="text" id="upgrade-store-specialty" class="form-control" placeholder="Contoh: Fashion Vintage &amp; Tas" style="font-size:13px; padding:8px 12px;">
+              <input type="text" id="upgrade-store-specialty" class="form-control" placeholder="Contoh: Fashion Vintage &amp; Tas" style="padding:8px 12px;">
             </div>
             <button type="submit" id="btn-submit-upgrade-vendor" class="btn btn-primary btn-block btn-sm">Buka Toko Sekarang &rarr;</button>
           </form>
@@ -2075,7 +2086,7 @@ const App = {
             </p>
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="delete-account-pwd" style="font-size:12px; color:var(--color-danger, #7F1D1D);">Konfirmasi Kata Sandi *</label>
-              <input type="password" id="delete-account-pwd" class="form-control" placeholder="Masukkan kata sandi Anda" required style="font-size:13px; padding:8px 12px;">
+              <input type="password" id="delete-account-pwd" class="form-control" placeholder="Masukkan kata sandi Anda" required style="padding:8px 12px;">
             </div>
             <button type="submit" class="btn btn-danger btn-block btn-sm">Nonaktifkan &amp; Hapus Akun Saya</button>
           </form>

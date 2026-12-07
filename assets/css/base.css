@@ -14,6 +14,10 @@ button, input, select, textarea {
   color: inherit;
 }
 
+a, button, input, select, textarea, [role="button"], label {
+  touch-action: manipulation;
+}
+
 html {
   font-size: 16px;
   scroll-behavior: smooth;
@@ -139,7 +143,7 @@ textarea:focus-visible {
 /* ============================================================
    Cross-Document & SPA View Transitions (Smooth Navigation)
    ============================================================ */
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 900px) {
   @view-transition {
     navigation: auto;
   }
@@ -198,6 +202,10 @@ input::-ms-clear {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+body.modal-open {
+  overflow: hidden;
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) input,

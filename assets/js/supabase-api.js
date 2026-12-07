@@ -110,6 +110,20 @@
 
     // 3. Banners API
     if (urlPath.includes('banners.php')) {
+      if (action === 'list_categories') {
+        return await bridge.rpc('rpc_cms_categories', {
+          p_action: 'list',
+          p_token: token,
+          p_payload: {}
+        });
+      }
+      if (action === 'save_categories') {
+        return await bridge.rpc('rpc_cms_categories', {
+          p_action: 'save',
+          p_token: token,
+          p_payload: payload
+        });
+      }
       if (action === 'get_pages') {
         return await bridge.rpc('rpc_cms_site_pages', {
           p_action: 'get',

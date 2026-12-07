@@ -13,8 +13,69 @@ const Vendor = {
   _productSearchTimer: null,
   productFilterCategory: 'all',
   productFilterStatus: 'all',
+  categoriesList: [],
   ordersCache: [],
   orderFilterStatus: 'all',
+
+  getDefaultCategories() {
+    return [
+      { name: 'Pakaian', label: 'Pakaian Vintage', short_label: 'Pakaian', is_active: true },
+      { name: 'Tas & Aksesori', label: 'Tas & Aksesori', short_label: 'Tas', is_active: true },
+      { name: 'Sepatu', label: 'Sepatu & Boots', short_label: 'Sepatu', is_active: true },
+      { name: 'Elektronik & Gadget', label: 'Audio & Kamera', short_label: 'Elektronik', is_active: true },
+      { name: 'Hobi & Koleksi', label: 'Hobi & Koleksi', short_label: 'Hobi', is_active: true },
+      { name: 'Umum', label: 'Umum', short_label: 'Umum', is_active: true }
+    ];
+  },
+
+  async loadCmsCategories(force = false) {
+    if (!force && Array.isArray(this.categoriesList) && this.categoriesList.length > 0) {
+      return this.categoriesList;
+    }
+    try {
+      const res = await App.api('api/banners.php?action=list_categories');
+      if (res && res.success && Array.isArray(res.categories) && res.categories.length > 0) {
+        this.categoriesList = res.categories;
+      } else {
+        this.categoriesList = this.getDefaultCategories();
+      }
+    } catch (e) {
+      if (!this.categoriesList || this.categoriesList.length === 0) {
+        this.categoriesList = this.getDefaultCategories();
+      }
+    }
+    return this.categoriesList;
+  },
+
+  populateCategorySelects(selectedProdCat = '') {
+    const activeCats = (Array.isArray(this.categoriesList) && this.categoriesList.length > 0
+      ? this.categoriesList
+      : this.getDefaultCategories()
+    ).filter(c => c && c.is_active !== false);
+
+    const formSel = document.getElementById('vprod-category');
+    if (formSel) {
+      const targetVal = selectedProdCat || formSel.value || (activeCats[0] ? activeCats[0].name : 'Umum');
+      const opts = [...activeCats];
+      if (selectedProdCat && !opts.some(c => c.name === selectedProdCat)) {
+        opts.push({ name: selectedProdCat, label: `${selectedProdCat} (Kategori Lama)` });
+      }
+      formSel.innerHTML = opts.map(c =>
+        `<option value="${App.escapeHtml(c.name)}">${App.escapeHtml(c.name)}</option>`
+      ).join('');
+      formSel.value = targetVal;
+    }
+
+    const filterSel = document.getElementById('vendor-prod-filter-cat');
+    if (filterSel) {
+      const prevFilter = this.productFilterCategory || 'all';
+      filterSel.innerHTML = `
+        <option value="all">Semua Kategori</option>
+        ${activeCats.map(c => `<option value="${App.escapeHtml(c.name)}">${App.escapeHtml(c.short_label || c.name)}</option>`).join('')}
+      `;
+      filterSel.value = prevFilter;
+    }
+  },
 
   async init() {
     const gateEl = document.getElementById('vendor-auth-gate');
@@ -45,6 +106,7 @@ const Vendor = {
       this._keydownBound = true;
     }
 
+    this.loadCmsCategories();
     this.switchTab(this.activeTab);
   },
 
@@ -451,7 +513,8 @@ const Vendor = {
     try {
       const [res, erpStatus] = await Promise.all([
         App.api('api/products.php?action=vendor_list'),
-        App.api('api/notifications.php?action=workspace_badges').catch(() => null)
+        App.api('api/notifications.php?action=workspace_badges').catch(() => null),
+        this.loadCmsCategories()
       ]);
       if (erpStatus && erpStatus.success) this.erpStatus = erpStatus;
       this.productsCache = res.products || [];
@@ -494,12 +557,10 @@ const Vendor = {
             
             <select id="vendor-prod-filter-cat" class="form-control" style="max-width:180px; min-height:38px; font-size:var(--text-sm);" onchange="Vendor.productFilterCategory = this.value; Vendor.renderProductsGridOnly();">
               <option value="all" ${this.productFilterCategory === 'all' ? 'selected' : ''}>Semua Kategori</option>
-              <option value="Pakaian" ${this.productFilterCategory === 'Pakaian' ? 'selected' : ''}>Pakaian</option>
-              <option value="Tas & Aksesori" ${this.productFilterCategory === 'Tas & Aksesori' ? 'selected' : ''}>Tas & Aksesori</option>
-              <option value="Sepatu" ${this.productFilterCategory === 'Sepatu' ? 'selected' : ''}>Sepatu</option>
-              <option value="Elektronik & Gadget" ${this.productFilterCategory === 'Elektronik & Gadget' ? 'selected' : ''}>Elektronik</option>
-              <option value="Hobi & Koleksi" ${this.productFilterCategory === 'Hobi & Koleksi' ? 'selected' : ''}>Hobi & Koleksi</option>
-              <option value="Umum" ${this.productFilterCategory === 'Umum' ? 'selected' : ''}>Umum</option>
+              ${(this.categoriesList && this.categoriesList.length ? this.categoriesList : this.getDefaultCategories())
+                .filter(c => c && c.is_active !== false)
+                .map(c => `<option value="${App.escapeHtml(c.name)}" ${this.productFilterCategory === c.name ? 'selected' : ''}>${App.escapeHtml(c.short_label || c.name)}</option>`)
+                .join('')}
             </select>
 
             <select id="vendor-prod-filter-status" class="form-control" style="max-width:150px; min-height:38px; font-size:var(--text-sm);" onchange="Vendor.productFilterStatus = this.value; Vendor.renderProductsGridOnly();">
@@ -784,6 +845,8 @@ const Vendor = {
 
     const erpWarnBox = document.getElementById('vprod-empty-erp-warn');
     if (erpWarnBox) erpWarnBox.style.display = 'none';
+    await this.loadCmsCategories(true);
+    this.populateCategorySelects();
     if (!this.erpStatus) {
       try {
         const st = await App.api('api/notifications.php?action=workspace_badges');
@@ -796,6 +859,7 @@ const Vendor = {
         const res = await App.api(`api/products.php?action=detail&id=${productId}`);
         const p = res.product;
         document.getElementById('vprod-name').value = p.name;
+        this.populateCategorySelects(p.category);
         document.getElementById('vprod-category').value = p.category;
         document.getElementById('vprod-condition').value = p.condition_desc;
         document.getElementById('vprod-price').value = p.price;

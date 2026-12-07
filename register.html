@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Daftar Akun : Prelovedia</title>
@@ -410,16 +410,16 @@
     }
 
     .password-input-wrap .signup-input {
-      padding-right: 44px;
+      padding-right: 48px;
     }
 
     .password-toggle-btn {
       position: absolute;
-      right: 6px;
+      right: 2px;
       top: 50%;
       transform: translateY(-50%);
-      width: 34px;
-      height: 34px;
+      width: 44px;
+      height: 44px;
       border: none;
       background: transparent;
       color: #64748B;
@@ -525,7 +525,18 @@
       margin-top: 14px;
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 899px) {
+      .auth-back-btn {
+        position: absolute;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        left: 14px;
+        width: 44px;
+        height: 44px;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: #FFFFFF;
+      }
+
       .signup-input,
       .signup-select,
       .signup-textarea {

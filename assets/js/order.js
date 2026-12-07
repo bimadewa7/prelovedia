@@ -158,7 +158,7 @@ const Order = {
               <span style="padding:2px 8px; font-size:12px; font-weight:600; min-width:24px; text-align:center;">${item.quantity}</span>
               <button type="button" class="btn btn-sm" style="padding:2px 8px; border:none; background:transparent;" onclick="Order.updateQuantity(${idx}, 1)" aria-label="Tambah kuantitas">+</button>
             </div>
-            <button type="button" style="color:var(--color-danger); border:none; background:none; cursor:pointer; font-size:18px; padding:4px;" onclick="Order.removeItem(${idx})" aria-label="Hapus barang" title="Hapus dari keranjang">&times;</button>
+            <button type="button" style="color:var(--color-danger); border:none; background:none; cursor:pointer; font-size:18px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center;" onclick="Order.removeItem(${idx})" aria-label="Hapus barang" title="Hapus dari keranjang">&times;</button>
           </div>
           <div style="font-weight:700; font-size:13.5px; color:var(--color-ink, #000000); min-width:85px; text-align:right;">
             ${App.formatRupiah(item.price * item.quantity)}
@@ -236,22 +236,22 @@ const Order = {
               <form id="form-checkout" onsubmit="Order.submitCheckout(event)">
                 <div class="form-group" style="margin-bottom:10px;">
                   <label class="form-label" for="co-name" style="font-size:12px;">Nama Penerima *</label>
-                  <input type="text" id="co-name" class="form-control" value="${App.escapeHtml(App.currentUser.name)}" required style="font-size:13px; padding:8px 14px;">
+                  <input type="text" id="co-name" class="form-control" value="${App.escapeHtml(App.currentUser.name)}" required style="padding:8px 14px;">
                 </div>
 
                 <div class="form-group" style="margin-bottom:10px;">
                   <label class="form-label" for="co-phone" style="font-size:12px;">Nomor Telepon / WhatsApp *</label>
-                  <input type="tel" id="co-phone" class="form-control" value="${savedPhone}" placeholder="08..." required style="font-size:13px; padding:8px 14px;">
+                  <input type="tel" id="co-phone" class="form-control" value="${savedPhone}" placeholder="08..." required style="padding:8px 14px;">
                 </div>
 
                 <div class="form-group" style="margin-bottom:10px;">
                   <label class="form-label" for="co-address" style="font-size:12px;">Alamat Lengkap Pengiriman *</label>
-                  <textarea id="co-address" class="form-control" rows="2" placeholder="Alamat lengkap..." required style="font-size:13px; padding:8px 14px; min-height:64px;">${savedAddress}</textarea>
+                  <textarea id="co-address" class="form-control" rows="2" placeholder="Alamat lengkap..." required style="padding:8px 14px; min-height:64px;">${savedAddress}</textarea>
                 </div>
 
                 <div class="form-group" style="margin-bottom:14px;">
                   <label class="form-label" for="co-notes" style="font-size:12px;">Catatan (Opsional)</label>
-                  <input type="text" id="co-notes" class="form-control" placeholder="Instruksi kurir..." style="font-size:13px; padding:8px 14px;">
+                  <input type="text" id="co-notes" class="form-control" placeholder="Instruksi kurir..." style="padding:8px 14px;">
                 </div>
 
                 <div style="border-top:1px solid var(--color-border, #E5E7EB); padding-top:14px; margin-bottom:14px;">

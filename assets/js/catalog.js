@@ -30,6 +30,57 @@ const Catalog = {
   storeSortBy: 'newest',
   storePrevView: 'catalog',
   sitePages: null,
+  cmsCategories: [],
+
+  getDefaultCmsCategories() {
+    return [
+      { name: 'Pakaian', label: 'Pakaian Vintage', short_label: 'Pakaian', icon: 'shirt', show_quick_bar: true, show_home_card: true, show_explore: true, is_active: true, sort_order: 1 },
+      { name: 'Sepatu', label: 'Sepatu & Boots', short_label: 'Sepatu', icon: 'shoe', show_quick_bar: true, show_home_card: true, show_explore: true, is_active: true, sort_order: 2 },
+      { name: 'Tas & Aksesori', label: 'Tas & Aksesori', short_label: 'Tas', icon: 'bag', show_quick_bar: true, show_home_card: true, show_explore: true, is_active: true, sort_order: 3 },
+      { name: 'Elektronik & Gadget', label: 'Audio & Kamera', short_label: 'Elektronik', icon: 'camera', show_quick_bar: true, show_home_card: true, show_explore: true, is_active: true, sort_order: 4 },
+      { name: 'Hobi & Koleksi', label: 'Hobi & Koleksi', short_label: 'Hobi', icon: 'sparkle', show_quick_bar: false, show_home_card: true, show_explore: true, is_active: true, sort_order: 5 }
+    ];
+  },
+
+  async loadCmsCategories(force = false) {
+    if (!force && Array.isArray(this.cmsCategories) && this.cmsCategories.length > 0) {
+      return this.cmsCategories;
+    }
+    try {
+      const res = await App.api('api/banners.php?action=list_categories');
+      if (res && res.success && Array.isArray(res.categories) && res.categories.length > 0) {
+        this.cmsCategories = res.categories;
+        return this.cmsCategories;
+      }
+    } catch (e) {
+      // Gunakan default jika endpoint belum tersedia
+    }
+    this.cmsCategories = this.getDefaultCmsCategories();
+    return this.cmsCategories;
+  },
+
+  getActiveCmsCategories() {
+    const list = (Array.isArray(this.cmsCategories) && this.cmsCategories.length > 0)
+      ? this.cmsCategories
+      : this.getDefaultCmsCategories();
+    return list
+      .filter(c => c && c.name && c.is_active !== false)
+      .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+  },
+
+  renderHomeQuickCats() {
+    const nav = document.querySelector('#home-section-quick-cats .home-quick-cats');
+    if (!nav) return;
+    const quickCats = this.getActiveCmsCategories().filter(c => c.show_quick_bar !== false);
+    const activeCat = this.activeCategory || 'Semua';
+    nav.innerHTML = [
+      `<button type="button" class="home-quick-cat-btn ${activeCat === 'Semua' ? 'is-primary' : ''}" onclick="Catalog.openExploreCategory(null)">Jelajahi Semua</button>`,
+      ...quickCats.map(c => `
+        <button type="button" class="home-quick-cat-btn ${activeCat === c.name ? 'is-primary' : ''}" data-cat="${App.escapeHtml(c.name)}" onclick="Catalog.openExploreCategory(this.dataset.cat)">${App.escapeHtml(c.short_label || c.label || c.name)}</button>
+      `),
+      `<button type="button" class="home-quick-cat-btn" onclick="App.navigate('deals')">Promo</button>`
+    ].join('');
+  },
 
   getDefaultSitePages() {
     return {
@@ -175,9 +226,11 @@ const Catalog = {
       const [res, prefetchedBannerRes] = await Promise.all([
         App.api(`api/products.php?action=list&${params.toString()}`),
         needHeroBanner ? App.api('api/banners.php?action=list').catch(() => null) : Promise.resolve(null),
-        this.loadSitePages()
+        this.loadSitePages(),
+        this.loadCmsCategories()
       ]);
       this.applySitePages();
+      this.renderHomeQuickCats();
       this.products = res.products || [];
       if (Array.isArray(res.vendors)) this.vendors = res.vendors;
       if (Array.isArray(res.favorite_ids)) {
@@ -280,7 +333,7 @@ const Catalog = {
           : '';
         return `
           <div class="curated-banner-slide ${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
-            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="eager" decoding="async">
+            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="${isActive ? 'eager' : 'lazy'}" fetchpriority="${isActive ? 'high' : 'low'}" decoding="async">
             <div class="curated-banner-overlay">
               <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
               ${subtitleHtml}
@@ -305,11 +358,18 @@ const Catalog = {
 
       if (!this._heroResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         this._heroResizeBound = true;
+        this._heroLastWinWidth = window.innerWidth;
         window.addEventListener('resize', () => {
-          if (this.heroBanners && this.heroBanners.length > 0) {
-            this.applyHeroTrackPosition(this._heroDomIndex || 0, { instant: true });
-          }
-        });
+          if (window.innerWidth === this._heroLastWinWidth) return;
+          this._heroLastWinWidth = window.innerWidth;
+          clearTimeout(this._heroResizeTimer);
+          this._heroResizeTimer = setTimeout(() => {
+            this._heroDragMetrics = null;
+            if (this.heroBanners && this.heroBanners.length > 0) {
+              this.applyHeroTrackPosition(this._heroDomIndex || 0, { instant: true });
+            }
+          }, 150);
+        }, { passive: true });
       }
 
       if (!bannerEl.dataset.carouselBound) {
@@ -341,6 +401,10 @@ const Catalog = {
             this._heroBannerPaused = true;
             this.lockHeroAutoplayTemporarily(7000);
             const track = document.getElementById('curated-carousel-track');
+            const firstSlide = track ? track.querySelector('.curated-banner-slide') : null;
+            const bannerW = bannerEl.clientWidth || window.innerWidth || 375;
+            const slideW = (firstSlide && firstSlide.offsetWidth) ? firstSlide.offsetWidth : Math.round(bannerW * 0.76);
+            this._heroDragMetrics = { bannerW, slideW };
             if (track) track.style.transition = 'none';
           },
           onMove: (dx) => {
@@ -350,6 +414,7 @@ const Catalog = {
           },
           onEnd: (dx) => {
             this._heroBannerPaused = false;
+            this._heroDragMetrics = null;
             const track = document.getElementById('curated-carousel-track');
             if (track) track.style.transition = '';
             if (this.heroBanners.length > 1 && Math.abs(dx) > 38) {
@@ -379,6 +444,9 @@ const Catalog = {
     let lastDx = 0;
     let isHorizontal = null;
     let suppressNextClick = false;
+    let rafPending = false;
+    let moveRafId = null;
+    let latestMoveEvent = null;
 
     el.addEventListener('dragstart', (e) => e.preventDefault());
 
@@ -390,6 +458,13 @@ const Catalog = {
       }
     }, true);
 
+    const flushMove = () => {
+      rafPending = false;
+      moveRafId = null;
+      if (!active || !isHorizontal) return;
+      if (onMove) onMove(lastDx, latestMoveEvent);
+    };
+
     const handleMove = (e) => {
       if (!active) return;
       const dx = e.clientX - startX;
@@ -399,6 +474,9 @@ const Catalog = {
         isHorizontal = Math.abs(dx) >= Math.abs(dy);
         if (!isHorizontal) {
           active = false;
+          if (moveRafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(moveRafId);
+          rafPending = false;
+          moveRafId = null;
           window.removeEventListener('pointermove', handleMove);
           window.removeEventListener('pointerup', handleUp);
           window.removeEventListener('pointercancel', handleUp);
@@ -410,13 +488,22 @@ const Catalog = {
 
       if (isHorizontal) {
         lastDx = dx;
-        if (onMove) onMove(dx, e);
+        latestMoveEvent = e;
+        if (!rafPending && typeof requestAnimationFrame === 'function') {
+          rafPending = true;
+          moveRafId = requestAnimationFrame(flushMove);
+        } else if (typeof requestAnimationFrame !== 'function') {
+          if (onMove) onMove(dx, e);
+        }
       }
     };
 
     const handleUp = () => {
       if (!active) return;
       active = false;
+      if (moveRafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(moveRafId);
+      rafPending = false;
+      moveRafId = null;
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
@@ -437,21 +524,30 @@ const Catalog = {
       startY = e.clientY;
       lastDx = 0;
       isHorizontal = null;
-      window.addEventListener('pointermove', handleMove);
-      window.addEventListener('pointerup', handleUp);
-      window.addEventListener('pointercancel', handleUp);
+      rafPending = false;
+      latestMoveEvent = null;
+      window.addEventListener('pointermove', handleMove, { passive: true });
+      window.addEventListener('pointerup', handleUp, { passive: true });
+      window.addEventListener('pointercancel', handleUp, { passive: true });
       if (onStart) onStart(e);
-    });
+    }, { passive: true });
   },
 
   getHeroTrackTransform(domIdx, dragOffset = 0) {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 640;
     if (isMobile) {
-      const bannerEl = document.querySelector('.curated-feature-banner');
-      const track = document.getElementById('curated-carousel-track');
-      const firstSlide = track ? track.querySelector('.curated-banner-slide') : null;
-      const bannerW = bannerEl ? bannerEl.clientWidth : (window.innerWidth || 375);
-      const slideW = (firstSlide && firstSlide.offsetWidth) ? firstSlide.offsetWidth : Math.round(bannerW * 0.76);
+      let bannerW;
+      let slideW;
+      if (this._heroDragMetrics) {
+        bannerW = this._heroDragMetrics.bannerW;
+        slideW = this._heroDragMetrics.slideW;
+      } else {
+        const bannerEl = document.querySelector('.curated-feature-banner');
+        const track = document.getElementById('curated-carousel-track');
+        const firstSlide = track ? track.querySelector('.curated-banner-slide') : null;
+        bannerW = bannerEl ? bannerEl.clientWidth : (window.innerWidth || 375);
+        slideW = (firstSlide && firstSlide.offsetWidth) ? firstSlide.offsetWidth : Math.round(bannerW * 0.76);
+      }
       const gap = 10;
       const centerOffset = (bannerW - slideW) / 2;
       const px = Math.round(centerOffset - domIdx * (slideW + gap) + dragOffset);
@@ -789,14 +885,14 @@ const Catalog = {
 
       return `
         <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${idx}; background:#0F172A;" data-vendor-id="${v.id}" data-store-name="${App.escapeHtml(v.store_name)}" onclick="Catalog.openStorePage(Number(this.dataset.vendorId))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.openStorePage(Number(this.dataset.vendorId));}">
-          <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy">
+          <img class="trending-store-bg" src="${App.escapeHtml(coverImage)}" alt="${App.escapeHtml(v.store_name)}" loading="lazy" decoding="async">
           <div class="trending-store-overlay">
             <div class="trending-store-info">
               <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">${App.escapeHtml(v.store_name)}</div>
               <div class="trending-store-previews">
                 ${topTwo.map(tp => `
                   <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
-                    <img class="mini-preview-img" src="${App.escapeHtml(resolveImage(tp))}" alt="${App.escapeHtml(tp.name)}">
+                    <img class="mini-preview-img" src="${App.escapeHtml(resolveImage(tp))}" alt="${App.escapeHtml(tp.name)}" loading="lazy" decoding="async">
                     <span class="mini-preview-pill">${App.formatRupiah(tp.price)}</span>
                   </div>
                 `).join('')}
@@ -821,19 +917,19 @@ const Catalog = {
 
     storeCards.push(`
       <div class="trending-store-card reveal-stagger" tabindex="0" role="button" style="--stagger-i:${vendorsList.length}; background:#0F172A;" onclick="Catalog.toggleQuickFilter('like_new', null);" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();Catalog.toggleQuickFilter('like_new',null);}">
-        <img class="trending-store-bg" src="${App.escapeHtml(likeNewCover)}" alt="Kurasi Kondisi Seperti Baru" loading="lazy">
+        <img class="trending-store-bg" src="${App.escapeHtml(likeNewCover)}" alt="Kurasi Kondisi Seperti Baru" loading="lazy" decoding="async">
         <div class="trending-store-overlay">
           <div class="trending-store-info">
             <div class="trending-store-name" style="text-shadow:0 2px 8px rgba(0,0,0,0.45);">Kondisi Seperti Baru</div>
             <div class="trending-store-previews">
               ${likeNewTopTwo.length > 0 ? likeNewTopTwo.map(tp => `
                 <div class="mini-preview-card" onclick="event.stopPropagation(); Catalog.openDetail(${tp.id});">
-                  <img class="mini-preview-img" src="${App.escapeHtml(resolveImage(tp))}" alt="${App.escapeHtml(tp.name)}">
+                  <img class="mini-preview-img" src="${App.escapeHtml(resolveImage(tp))}" alt="${App.escapeHtml(tp.name)}" loading="lazy" decoding="async">
                   <span class="mini-preview-pill">${App.formatRupiah(tp.price)}</span>
                 </div>
               `).join('') : `
                 <div class="mini-preview-card">
-                  <img class="mini-preview-img" src="assets/images/banner-editorial.svg" alt="Kurasi Pilihan">
+                  <img class="mini-preview-img" src="assets/images/banner-editorial.svg" alt="Kurasi Pilihan" loading="lazy" decoding="async">
                   <span class="mini-preview-pill">Terkurasi</span>
                 </div>
               `}
@@ -860,7 +956,13 @@ const Catalog = {
     this.syncTrendingStoresNav();
     if (!this._trendingResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       this._trendingResizeBound = true;
-      window.addEventListener('resize', () => this.syncTrendingStoresNav());
+      this._trendingLastWinWidth = window.innerWidth;
+      window.addEventListener('resize', () => {
+        if (window.innerWidth === this._trendingLastWinWidth) return;
+        this._trendingLastWinWidth = window.innerWidth;
+        clearTimeout(this._trendingResizeTimer);
+        this._trendingResizeTimer = setTimeout(() => this.syncTrendingStoresNav(), 150);
+      }, { passive: true });
     }
   },
 
@@ -897,18 +999,37 @@ const Catalog = {
     return this.openStorePage(vendorId);
   },
 
-  getCategoryIconSvg(catName) {
-    switch (catName) {
+  getCategoryIconSvg(iconOrCatName) {
+    switch (iconOrCatName) {
+      case 'shirt':
       case 'Pakaian':
         return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path></svg>`;
+      case 'bag':
       case 'Tas & Aksesori':
         return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>`;
+      case 'camera':
       case 'Elektronik & Gadget':
         return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>`;
+      case 'shoe':
       case 'Sepatu':
         return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17h16a1.5 1.5 0 0 0 1.5-1.5c0-1.6-1.2-2.6-3.1-3.1l-3.9-1.1L11.5 7A2 2 0 0 0 9.8 6H7a1 1 0 0 0-1 1v3.5c0 1.1-.8 2-2 2.2V17z"></path><line x1="3" y1="20" x2="21" y2="20"></line></svg>`;
+      case 'sparkle':
       case 'Hobi & Koleksi':
         return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3"></path><path d="M18.36 5.64l-2.12 2.12"></path></svg>`;
+      case 'watch':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6"></circle><polyline points="12 9 12 12 14 13"></polyline><path d="M9 6.7V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3.7"></path><path d="M15 17.3V21a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-3.7"></path></svg>`;
+      case 'home':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"></path><path d="M9 21V12h6v9"></path></svg>`;
+      case 'book':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>`;
+      case 'music':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`;
+      case 'gift':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5" rx="1"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>`;
+      case 'star':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+      case 'tag':
+        return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>`;
       default:
         return `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>`;
     }
@@ -925,13 +1046,14 @@ const Catalog = {
       anchor.parentNode.insertBefore(section, anchor.nextSibling);
     }
 
+    const activeHomeCats = this.getActiveCmsCategories().filter(c => c.show_home_card !== false);
     const cards = [
-      { name: 'Semua', label: 'Semua Pilihan' },
-      { name: 'Pakaian', label: 'Pakaian Vintage' },
-      { name: 'Tas & Aksesori', label: 'Tas & Aksesori' },
-      { name: 'Elektronik & Gadget', label: 'Audio & Kamera' },
-      { name: 'Sepatu', label: 'Sepatu & Boots' },
-      { name: 'Hobi & Koleksi', label: 'Hobi & Koleksi' }
+      { name: 'Semua', label: 'Semua Pilihan', icon: 'grid' },
+      ...activeHomeCats.map(c => ({
+        name: c.name,
+        label: c.label || c.name,
+        icon: c.icon || c.name
+      }))
     ];
 
     this._categoryCardList = cards;
@@ -956,7 +1078,7 @@ const Catalog = {
                   <span class="category-feature-title">${App.escapeHtml(c.label)}</span>
                 </div>
                 <div class="category-feature-icon-box" aria-hidden="true">
-                  ${this.getCategoryIconSvg(c.name)}
+                  ${this.getCategoryIconSvg(c.icon || c.name)}
                 </div>
               </button>
             `;
@@ -972,9 +1094,15 @@ const Catalog = {
 
     if (!this._catResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       this._catResizeBound = true;
+      this._catLastWinWidth = window.innerWidth;
       window.addEventListener('resize', () => {
-        this.renderCategoryCarouselAt(this._catFloatPos || 0);
-      });
+        if (window.innerWidth === this._catLastWinWidth) return;
+        this._catLastWinWidth = window.innerWidth;
+        clearTimeout(this._catResizeTimer);
+        this._catResizeTimer = setTimeout(() => {
+          this.renderCategoryCarouselAt(this._catFloatPos || 0);
+        }, 150);
+      }, { passive: true });
     }
     if (viewport && !viewport.dataset.carouselBound) {
       viewport.dataset.carouselBound = 'true';
@@ -1074,8 +1202,8 @@ const Catalog = {
     return { viewport, track, cardEls, total, vw, isMobile, cardW, pos1, pos2, pos3 };
   },
 
-  renderCategoryCarouselAt(pos) {
-    const metrics = this.getCategoryCarouselMetrics();
+  renderCategoryCarouselAt(pos, precomputedMetrics = null) {
+    const metrics = precomputedMetrics || this.getCategoryCarouselMetrics();
     if (!metrics) return;
     const { cardEls, total, isMobile, pos1, pos2, pos3 } = metrics;
     const half = total / 2;
@@ -1125,11 +1253,12 @@ const Catalog = {
       cancelAnimationFrame(this._catAnimRaf);
       this._catAnimRaf = null;
     }
+    const cachedMetrics = this.getCategoryCarouselMetrics();
     const startPos = Number.isFinite(this._catFloatPos) ? this._catFloatPos : 0;
     const diff = targetPos - startPos;
     if (Math.abs(diff) < 0.001 || typeof requestAnimationFrame !== 'function') {
       this._catFloatPos = targetPos;
-      this.renderCategoryCarouselAt(targetPos);
+      this.renderCategoryCarouselAt(targetPos, cachedMetrics);
       return;
     }
     const startTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -1138,13 +1267,13 @@ const Catalog = {
       const t = Math.min(1, elapsed / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       this._catFloatPos = startPos + diff * eased;
-      this.renderCategoryCarouselAt(this._catFloatPos);
+      this.renderCategoryCarouselAt(this._catFloatPos, cachedMetrics);
       if (t < 1) {
         this._catAnimRaf = requestAnimationFrame(step);
       } else {
         this._catFloatPos = targetPos;
         this._catAnimRaf = null;
-        this.renderCategoryCarouselAt(targetPos);
+        this.renderCategoryCarouselAt(targetPos, cachedMetrics);
       }
     };
     this._catAnimRaf = requestAnimationFrame(step);
@@ -1423,7 +1552,7 @@ const Catalog = {
     if (trimmed && !isExploreVisible && typeof App !== 'undefined' && typeof App.navigate === 'function') {
       const wasTypingTopNav = document.activeElement && document.activeElement.id === 'nav-search-input';
       App.navigate('explore');
-      if (wasTypingTopNav) {
+      if (wasTypingTopNav && (typeof window === 'undefined' || window.innerWidth >= 900)) {
         const floatInp = document.getElementById('floating-search-input');
         if (floatInp) {
           floatInp.value = query;
@@ -1498,7 +1627,7 @@ const Catalog = {
     return `
       <article class="product-card" tabindex="0" role="button" onclick="Catalog.openDetail(${p.id})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();Catalog.openDetail(${p.id});}">
         <div class="product-image-wrap">
-          <img class="product-image" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(p.name)}" loading="lazy">
+          <img class="product-image" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(p.name)}" loading="lazy" decoding="async">
           ${hasDiscount ? `<span class="product-discount-pill">-${discountPercent}%</span>` : this.getConditionBadge(p.condition_desc)}
           ${isOutOfStock ? '<span class="product-discount-pill" style="top:auto; bottom:8px; left:8px; background:#0F172A; color:#FFFFFF; border-color:#334155;">Terjual</span>' : ''}
           ${!isAdminOnly ? `
@@ -1814,7 +1943,7 @@ const Catalog = {
                 <span style="font-size:13px; font-weight:700; color:var(--color-ink);">Jumlah Pesanan:</span>
                 <div style="display:inline-flex; align-items:center; border:1px solid var(--color-border); border-radius:6px; overflow:hidden; background:var(--color-surface);">
                   <button type="button" class="btn btn-sm" id="detail-qty-minus" style="border:none; border-radius:0; padding:6px 14px; background:var(--color-paper); font-weight:700; font-size:14px; cursor:pointer;" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.changeDetailQty(-1)">&minus;</button>
-                  <input type="number" id="detail-qty-input" value="${isProductOutOfStock ? 0 : 1}" min="${isProductOutOfStock ? 0 : 1}" max="${activeStock}" style="width:50px; text-align:center; border:none; font-weight:700; font-size:14px; background:transparent;" ${isProductOutOfStock ? 'disabled' : ''} onchange="Catalog.validateDetailQty(this, ${activeStock})">
+                  <input type="number" id="detail-qty-input" value="${isProductOutOfStock ? 0 : 1}" min="${isProductOutOfStock ? 0 : 1}" max="${activeStock}" style="width:50px; text-align:center; border:none; font-weight:700; background:transparent;" ${isProductOutOfStock ? 'disabled' : ''} onchange="Catalog.validateDetailQty(this, ${activeStock})">
                   <button type="button" class="btn btn-sm" id="detail-qty-plus" style="border:none; border-radius:0; padding:6px 14px; background:var(--color-paper); font-weight:700; font-size:14px; cursor:pointer;" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.changeDetailQty(1, ${activeStock})">&plus;</button>
                 </div>
                 <span style="font-size:12px; color:var(--color-muted);">Tersedia: <strong id="detail-stock-count" style="color:${isProductOutOfStock ? 'var(--color-danger, #BE123C)' : 'var(--color-success, #047857)'};">${activeStock} unit${isProductOutOfStock ? ' (Habis)' : ''}</strong></span>
@@ -2358,9 +2487,11 @@ const Catalog = {
       const [res, exploreBanRes, pagesCfg] = await Promise.all([
         App.api('api/products.php?action=list'),
         App.api('api/banners.php?action=list_explore').catch(() => null),
-        this.loadSitePages()
+        this.loadSitePages(),
+        this.loadCmsCategories()
       ]);
       this.applySitePages();
+      this.renderHomeQuickCats();
       const expCfg = (pagesCfg && pagesCfg.explore) || this.getDefaultSitePages().explore;
       const allProds = res.products || [];
       const defaultExploreCards = [
@@ -2387,13 +2518,22 @@ const Catalog = {
         pByCat[p.category].push(p);
       });
 
-      const categoriesList = ['Pakaian', 'Tas & Aksesori', 'Elektronik & Gadget', 'Sepatu', 'Hobi & Koleksi'];
+      const exploreCmsCats = this.getActiveCmsCategories().filter(c => c.show_explore !== false);
+      const categoriesList = exploreCmsCats.map(c => c.name);
+      const catPalette = [
+        'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
+        'linear-gradient(135deg, #78350F 0%, #92400E 100%)',
+        'linear-gradient(135deg, #0F172A 0%, #334155 100%)',
+        'linear-gradient(135deg, #115E59 0%, #0F766E 100%)',
+        'linear-gradient(135deg, #4C1D95 0%, #4338CA 100%)',
+        'linear-gradient(135deg, #831843 0%, #BE185D 100%)'
+      ];
       const catColors = {
-        'Pakaian': 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)',
-        'Tas & Aksesori': 'linear-gradient(135deg, #78350F 0%, #92400E 100%)',
-        'Elektronik & Gadget': 'linear-gradient(135deg, #0F172A 0%, #334155 100%)',
-        'Sepatu': 'linear-gradient(135deg, #115E59 0%, #0F766E 100%)',
-        'Hobi & Koleksi': 'linear-gradient(135deg, #4C1D95 0%, #4338CA 100%)'
+        'Pakaian': catPalette[0],
+        'Tas & Aksesori': catPalette[1],
+        'Elektronik & Gadget': catPalette[2],
+        'Sepatu': catPalette[3],
+        'Hobi & Koleksi': catPalette[4]
       };
 
       // 1. Optional Explore Search / Store / Category Focused Band
@@ -2515,7 +2655,7 @@ const Catalog = {
               }
               return `
                 <div class="explore-editorial-card" data-cat="${App.escapeHtml(targetCat)}" onclick="${clickAttr}">
-                  <img class="explore-editorial-bg" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(card.title || 'Banner Kurasi')}" loading="lazy">
+                  <img class="explore-editorial-bg" src="${App.escapeHtml(safeImg)}" alt="${App.escapeHtml(card.title || 'Banner Kurasi')}" loading="lazy" decoding="async">
                   <div class="explore-editorial-overlay">
                     <div class="explore-editorial-bottom">
                       <div>
@@ -2536,16 +2676,17 @@ const Catalog = {
           <div style="margin-bottom:36px;">
             <h2 class="section-headline">${App.escapeHtml(expCfg.categories_title || 'Telusuri Kategori')}</h2>
             <div class="browse-categories-grid">
-              ${categoriesList.map(cat => {
+              ${categoriesList.map((cat, idx) => {
                 const catProds = pByCat[cat] || [];
                 const p1 = catProds[0];
                 const p2 = catProds[1];
+                const bgGradient = catColors[cat] || catPalette[idx % catPalette.length];
                 return `
-                  <div class="browse-cat-card" style="background:${catColors[cat] || '#1E3A8A'};" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
+                  <div class="browse-cat-card" style="background:${bgGradient};" data-cat="${App.escapeHtml(cat)}" onclick="Catalog.selectExploreCategory(this.dataset.cat);">
                     <div class="browse-cat-title">${App.escapeHtml(cat)}</div>
                     <div class="browse-cat-swatches">
-                      <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/leather-bag.svg')}" alt="Item">
-                      <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p2 && p2.primary_image) || App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/denim-jacket.svg')}" alt="Item">
+                      <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/leather-bag.svg')}" alt="Item" loading="lazy" decoding="async">
+                      <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(p2 && p2.primary_image) || App.sanitizeUrl(p1 && p1.primary_image) || 'assets/images/denim-jacket.svg')}" alt="Item" loading="lazy" decoding="async">
                     </div>
                   </div>
                 `;
@@ -2553,8 +2694,8 @@ const Catalog = {
               <div class="browse-cat-card" style="background:linear-gradient(135deg, #1E293B 0%, #1E3A8A 100%);" onclick="document.getElementById('explore-stores-section')?.scrollIntoView({behavior:'smooth'});">
                 <div class="browse-cat-title">${App.escapeHtml(expCfg.stores_title || 'Toko Pilihan')} (${activeVendors.length})</div>
                 <div class="browse-cat-swatches">
-                  <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[0] && allProds[0].primary_image) || 'assets/images/denim-jacket.svg')}" alt="Toko 1">
-                  <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[6] && allProds[6].primary_image) || App.sanitizeUrl(allProds[1] && allProds[1].primary_image) || 'assets/images/leather-bag.svg')}" alt="Toko 2">
+                  <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[0] && allProds[0].primary_image) || 'assets/images/denim-jacket.svg')}" alt="Toko 1" loading="lazy" decoding="async">
+                  <img class="browse-cat-swatch-img" src="${App.escapeHtml(App.sanitizeUrl(allProds[6] && allProds[6].primary_image) || App.sanitizeUrl(allProds[1] && allProds[1].primary_image) || 'assets/images/leather-bag.svg')}" alt="Toko 2" loading="lazy" decoding="async">
                 </div>
               </div>
             </div>
@@ -2588,7 +2729,7 @@ const Catalog = {
                 </button>
               </div>
               <div class="category-carousel-track">
-                ${catProds.map(p => `
+                ${catProds.slice(0, 12).map(p => `
                   <div class="category-carousel-item">
                     ${this.renderProductCardHtml(p)}
                   </div>

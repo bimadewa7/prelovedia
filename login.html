@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Masuk : Prelovedia</title>
@@ -485,9 +485,20 @@
       box-sizing: border-box;
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 899px) {
       .login-input-pill {
         font-size: 16px;
+      }
+
+      .login-back-btn {
+        position: absolute;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        left: 14px;
+        width: 44px;
+        height: 44px;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: #FFFFFF;
       }
     }
 
@@ -499,8 +510,8 @@
     }
 
     .login-forgot-link {
-      min-height: 36px;
-      padding: 6px 8px;
+      min-height: 44px;
+      padding: 6px 10px;
       border: none;
       border-radius: 8px;
       background: transparent;
@@ -539,6 +550,7 @@
       width: 100%;
       max-width: 420px;
       max-height: 92vh;
+      max-height: 92dvh;
       overflow-y: auto;
       background: #FFFFFF;
       border: 1px solid #E5E7EB;

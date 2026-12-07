@@ -195,13 +195,14 @@ const Admin = {
       activePane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat data CMS Admin...</div>';
     }
     try {
-      const [ovRes, venRes, usrRes, banRes, expBanRes, pagesRes, revRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes, expBanRes, pagesRes, catRes, revRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
         App.api('api/banners.php?action=list'),
         App.api('api/banners.php?action=list_explore').catch(() => null),
         App.api('api/banners.php?action=get_pages').catch(() => null),
+        App.api('api/banners.php?action=list_categories').catch(() => null),
         App.api('api/reviews.php?action=admin_list').catch(() => null),
         App.api('api/orders.php?action=list&limit=200'),
         App.api('api/escrow.php?action=get_platform_settings').catch(() => null),
@@ -248,6 +249,7 @@ const Admin = {
         banners: banRes.banners || [],
         exploreBanners,
         sitePages,
+        categories: (catRes && catRes.success && Array.isArray(catRes.categories)) ? catRes.categories : [],
         reviews: (revRes && revRes.success && Array.isArray(revRes.reviews)) ? revRes.reviews : [],
         orders: mergedOrders,
         escrowOrders,
@@ -930,20 +932,133 @@ const Admin = {
         </div>
       `;
 
+      const allCategories = Array.isArray(this._data.categories) ? this._data.categories : [];
+      const iconOptions = [
+        { value: 'shirt', label: 'Pakaian' },
+        { value: 'bag', label: 'Tas' },
+        { value: 'shoe', label: 'Sepatu' },
+        { value: 'camera', label: 'Elektronik / Kamera' },
+        { value: 'sparkle', label: 'Hobi / Koleksi' },
+        { value: 'watch', label: 'Jam / Aksesori' },
+        { value: 'home', label: 'Rumah Tangga' },
+        { value: 'book', label: 'Buku / Alat Tulis' },
+        { value: 'music', label: 'Musik / Audio' },
+        { value: 'gift', label: 'Kado / Hampers' },
+        { value: 'star', label: 'Pilihan Khusus' },
+        { value: 'tag', label: 'Lainnya / Umum' }
+      ];
+
+      const categoriesSectionHtml = `
+        <div class="card" style="margin-bottom:24px;">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">+ Tambah Kategori Baru</h3>
+              <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Kategori baru otomatis muncul di pilihan barang penjual (CMS Penjual) dan di tombol/kartu etalase pembeli sesuai pengaturan di bawah.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <form onsubmit="Admin.addCmsCategory(event)">
+              <div class="input-row input-row-3" style="margin-bottom:12px;">
+                <div class="form-group">
+                  <label class="form-label" for="adm-new-cat-name">Nama Kategori (Sistem) *</label>
+                  <input type="text" id="adm-new-cat-name" class="form-control" placeholder="Contoh: Olahraga &amp; Outdoor" minlength="2" maxlength="50" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="adm-new-cat-label">Label Kartu Beranda</label>
+                  <input type="text" id="adm-new-cat-label" class="form-control" placeholder="Contoh: Perlengkapan Outdoor" maxlength="60">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="adm-new-cat-short">Label Tombol Cepat</label>
+                  <input type="text" id="adm-new-cat-short" class="form-control" placeholder="Contoh: Outdoor" maxlength="24">
+                </div>
+              </div>
+              <div class="input-row input-row-2" style="margin-bottom:14px; align-items:end;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="adm-new-cat-icon">Ikon Kategori</label>
+                  <select id="adm-new-cat-icon" class="form-control">
+                    ${iconOptions.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+                  </select>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; min-height:42px;">
+                  <label class="cms-toggle-row" style="margin:0; font-size:12.5px;"><input type="checkbox" id="adm-new-cat-quick" checked><span>Tombol Cepat Atas</span></label>
+                  <label class="cms-toggle-row" style="margin:0; font-size:12.5px;"><input type="checkbox" id="adm-new-cat-home" checked><span>Kartu Beranda</span></label>
+                  <label class="cms-toggle-row" style="margin:0; font-size:12.5px;"><input type="checkbox" id="adm-new-cat-explore" checked><span>Halaman Jelajahi</span></label>
+                </div>
+              </div>
+              <button type="submit" id="btn-add-cms-cat" class="btn btn-primary btn-sm">+ Tambah Kategori &amp; Terapkan</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 class="card-title">Daftar Kategori Toko (${allCategories.length})</h3>
+              <div style="font-size:12px; color:var(--color-muted);">Atur urutan, label tampilan, ikon, serta di mana saja tombol kategori tampil otomatis di website.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <form onsubmit="Admin.saveCmsCategories(event)">
+              <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
+                ${allCategories.map((cat, idx) => `
+                  <div class="card" style="padding:14px; border:1px solid var(--color-border); background:var(--color-bg);" data-cat-row="${idx}" data-orig-name="${App.escapeHtml(cat.name)}">
+                    <div class="input-row input-row-4" style="margin-bottom:10px;">
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" style="font-size:11.5px;">Nama Kategori *</label>
+                        <input type="text" class="form-control cms-cat-name" value="${App.escapeHtml(cat.name)}" minlength="2" maxlength="50" required style="font-size:13px;">
+                      </div>
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" style="font-size:11.5px;">Label Kartu Beranda</label>
+                        <input type="text" class="form-control cms-cat-label" value="${App.escapeHtml(cat.label || cat.name)}" maxlength="60" style="font-size:13px;">
+                      </div>
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" style="font-size:11.5px;">Label Tombol Cepat</label>
+                        <input type="text" class="form-control cms-cat-short" value="${App.escapeHtml(cat.short_label || cat.name)}" maxlength="24" style="font-size:13px;">
+                      </div>
+                      <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" style="font-size:11.5px;">Ikon</label>
+                        <select class="form-control cms-cat-icon" style="font-size:13px;">
+                          ${iconOptions.map(opt => `<option value="${opt.value}" ${(cat.icon || 'tag') === opt.value ? 'selected' : ''}>${opt.label}</option>`).join('')}
+                        </select>
+                      </div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:8px; border-top:1px dashed var(--color-border);">
+                      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+                        <label class="cms-toggle-row" style="margin:0; font-size:12px;"><input type="checkbox" class="cms-cat-active" ${cat.is_active !== false ? 'checked' : ''}><span>Aktif</span></label>
+                        <label class="cms-toggle-row" style="margin:0; font-size:12px;"><input type="checkbox" class="cms-cat-quick" ${cat.show_quick_bar !== false ? 'checked' : ''}><span>Tombol Cepat</span></label>
+                        <label class="cms-toggle-row" style="margin:0; font-size:12px;"><input type="checkbox" class="cms-cat-home" ${cat.show_home_card !== false ? 'checked' : ''}><span>Kartu Beranda</span></label>
+                        <label class="cms-toggle-row" style="margin:0; font-size:12px;"><input type="checkbox" class="cms-cat-explore" ${cat.show_explore !== false ? 'checked' : ''}><span>Halaman Jelajahi</span></label>
+                      </div>
+                      <div style="display:flex; gap:6px; align-items:center;">
+                        <button type="button" class="btn btn-secondary btn-sm" ${idx === 0 ? 'disabled' : ''} onclick="Admin.moveCmsCategory(${idx}, -1)">&uarr;</button>
+                        <button type="button" class="btn btn-secondary btn-sm" ${idx === allCategories.length - 1 ? 'disabled' : ''} onclick="Admin.moveCmsCategory(${idx}, 1)">&darr;</button>
+                        ${allCategories.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.removeCmsCategory(${idx})">Hapus</button>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <button type="submit" id="btn-save-cms-cats" class="btn btn-primary">Simpan Perubahan Kategori</button>
+            </form>
+          </div>
+        </div>
+      `;
+
       pane.innerHTML = `
         <div style="margin-bottom:16px;">
           <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">CMS Website, Banner &amp; Escrow</h2>
-          <div style="font-size:13px; color:var(--color-muted);">Kelola foto banner, pengaturan tiap halaman toko online, moderasi ulasan, dan kebijakan rekening Escrow.</div>
+          <div style="font-size:13px; color:var(--color-muted);">Kelola foto banner, pengaturan tiap halaman toko online, kategori produk, moderasi ulasan, dan kebijakan rekening Escrow.</div>
         </div>
 
         <div class="cms-subtabs" role="tablist" aria-label="Submenu Pengaturan Website">
           <button type="button" class="cms-subtab-btn ${subTab === 'banners' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('banners')">Banner &amp; Foto</button>
           <button type="button" class="cms-subtab-btn ${subTab === 'pages' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('pages')">Pengaturan Halaman</button>
+          <button type="button" class="cms-subtab-btn ${subTab === 'categories' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('categories')">Kategori (${allCategories.length})</button>
           <button type="button" class="cms-subtab-btn ${subTab === 'reviews' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('reviews')">Moderasi Ulasan (${allReviews.length})</button>
           <button type="button" class="cms-subtab-btn ${subTab === 'system' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('system')">Komisi, Escrow &amp; Sistem</button>
         </div>
 
-        ${subTab === 'pages' ? pagesSectionHtml : (subTab === 'reviews' ? reviewsSectionHtml : (subTab === 'system' ? systemSectionHtml : bannersSectionHtml))}
+        ${subTab === 'pages' ? pagesSectionHtml : (subTab === 'categories' ? categoriesSectionHtml : (subTab === 'reviews' ? reviewsSectionHtml : (subTab === 'system' ? systemSectionHtml : bannersSectionHtml)))}
       `;
       return;
     }
@@ -3189,6 +3304,138 @@ const Admin = {
       await App.api('api/banners.php?action=save_pages', 'POST', { pages: defaults });
       App.toast('Pengaturan halaman dikembalikan ke default.', 'success');
       await this.loadWorkbenchData();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  collectCategoriesFromDom() {
+    const rows = Array.from(document.querySelectorAll('[data-cat-row]'));
+    const renames = [];
+    const categories = rows.map((row, idx) => {
+      const origName = (row.dataset.origName || '').trim();
+      const name = (row.querySelector('.cms-cat-name')?.value || '').trim();
+      if (origName && name && origName !== name) {
+        renames.push({ from: origName, to: name });
+      }
+      return {
+        name,
+        label: (row.querySelector('.cms-cat-label')?.value || '').trim() || name,
+        short_label: (row.querySelector('.cms-cat-short')?.value || '').trim() || name,
+        icon: row.querySelector('.cms-cat-icon')?.value || 'tag',
+        is_active: Boolean(row.querySelector('.cms-cat-active')?.checked),
+        show_quick_bar: Boolean(row.querySelector('.cms-cat-quick')?.checked),
+        show_home_card: Boolean(row.querySelector('.cms-cat-home')?.checked),
+        show_explore: Boolean(row.querySelector('.cms-cat-explore')?.checked),
+        sort_order: idx + 1
+      };
+    });
+    return { categories, renames };
+  },
+
+  async addCmsCategory(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-add-cms-cat');
+    const name = (document.getElementById('adm-new-cat-name')?.value || '').trim();
+    const label = (document.getElementById('adm-new-cat-label')?.value || '').trim() || name;
+    const shortLabel = (document.getElementById('adm-new-cat-short')?.value || '').trim() || name;
+    const icon = document.getElementById('adm-new-cat-icon')?.value || 'tag';
+    const showQuick = Boolean(document.getElementById('adm-new-cat-quick')?.checked);
+    const showHome = Boolean(document.getElementById('adm-new-cat-home')?.checked);
+    const showExplore = Boolean(document.getElementById('adm-new-cat-explore')?.checked);
+
+    if (name.length < 2) {
+      App.toast('Nama kategori minimal 2 karakter.', 'warning');
+      return;
+    }
+    const existing = Array.isArray(this._data?.categories) ? [...this._data.categories] : [];
+    if (existing.some(c => String(c.name || '').toLowerCase() === name.toLowerCase())) {
+      App.toast('Nama kategori sudah ada.', 'warning');
+      return;
+    }
+
+    const updated = [
+      ...existing,
+      {
+        name,
+        label,
+        short_label: shortLabel,
+        icon,
+        show_quick_bar: showQuick,
+        show_home_card: showHome,
+        show_explore: showExplore,
+        is_active: true,
+        sort_order: existing.length + 1
+      }
+    ];
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Menambahkan...'; }
+    try {
+      const res = await App.api('api/banners.php?action=save_categories', 'POST', { categories: updated });
+      if (this._data && Array.isArray(res.categories)) {
+        this._data.categories = res.categories;
+      }
+      App.toast(`Kategori "${name}" berhasil ditambahkan dan aktif di seluruh website.`, 'success');
+      this.renderWorkbenchTab('website');
+    } catch (err) {
+      App.toast(err.message, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '+ Tambah Kategori & Terapkan'; }
+    }
+  },
+
+  async saveCmsCategories(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-save-cms-cats');
+    const { categories, renames } = this.collectCategoriesFromDom();
+    if (categories.length === 0) {
+      App.toast('Minimal harus ada 1 kategori.', 'warning');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    try {
+      const res = await App.api('api/banners.php?action=save_categories', 'POST', { categories, renames });
+      if (this._data && Array.isArray(res.categories)) {
+        this._data.categories = res.categories;
+      }
+      App.toast('Pengaturan kategori berhasil disimpan.', 'success');
+      this.renderWorkbenchTab('website');
+    } catch (err) {
+      App.toast(err.message, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Perubahan Kategori'; }
+    }
+  },
+
+  moveCmsCategory(idx, dir) {
+    if (!this._data) return;
+    const { categories } = this.collectCategoriesFromDom();
+    const list = categories.length ? categories : [...(this._data.categories || [])];
+    const targetIdx = idx + dir;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= list.length) return;
+    const [moved] = list.splice(idx, 1);
+    list.splice(targetIdx, 0, moved);
+    this._data.categories = list;
+    this.renderWorkbenchTab('website');
+  },
+
+  async removeCmsCategory(idx) {
+    const list = Array.isArray(this._data?.categories) ? [...this._data.categories] : [];
+    if (list.length <= 1 || idx < 0 || idx >= list.length) return;
+    const target = list[idx];
+    const ok = await App.confirm(
+      `Hapus kategori "${target.name}" dari daftar CMS? Produk yang sudah memakai kategori ini tetap tersimpan dan dapat diubah penjual kapan saja.`,
+      'Hapus Kategori',
+      'Hapus',
+      'Batal'
+    );
+    if (!ok) return;
+    list.splice(idx, 1);
+    try {
+      const res = await App.api('api/banners.php?action=save_categories', 'POST', { categories: list });
+      this._data.categories = res.categories || list;
+      App.toast('Kategori berhasil dihapus.', 'success');
+      this.renderWorkbenchTab('website');
     } catch (err) {
       App.toast(err.message, 'error');
     }

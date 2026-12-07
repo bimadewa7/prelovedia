@@ -462,11 +462,13 @@ textarea.form-control {
   gap: var(--space-3);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 899px) {
   .form-control {
     font-size: 16px;
   }
+}
 
+@media (max-width: 767px) {
   .modal-backdrop {
     align-items: flex-end;
     padding: 0;
@@ -497,8 +499,8 @@ textarea.form-control {
   }
 
   .modal-close {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -506,7 +508,7 @@ textarea.form-control {
   }
 
   .modal-body {
-    padding: 16px;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   }
 
   .modal-footer {
@@ -530,10 +532,10 @@ textarea.form-control {
   width: calc(100% - 32px);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 899px) {
   .toast-container {
     bottom: auto;
-    top: var(--space-4);
+    top: calc(72px + env(safe-area-inset-top, 0px));
     right: var(--space-4);
     left: var(--space-4);
     width: auto;

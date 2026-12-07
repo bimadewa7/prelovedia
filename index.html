@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <script>try{var t=localStorage.getItem('prelovedia_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
   <title>Prelovedia : Marketplace Preloved &amp; Pembukuan UMKM</title>
@@ -23,15 +23,16 @@
   <!-- Typography from Google Fonts (Plus Jakarta Sans Display + DM Sans UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://hwlbmjmuaoeygqaliros.supabase.co" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=%E9%98%AE%E6%A2%85%E9%80%89" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap&text=%E9%98%AE%E6%A2%85%E9%80%89" rel="stylesheet" media="(min-width: 1280px)">
 
   <!-- Core CSS Tokens & Modules -->
   <link rel="stylesheet" href="assets/css/variables.css?v=20261205n">
   <link rel="stylesheet" href="assets/css/base.css?v=20261205n">
   <link rel="stylesheet" href="assets/css/components.css?v=20261205n">
   <link rel="stylesheet" href="assets/css/marketplace.css?v=20261205n">
-  <link rel="stylesheet" href="assets/css/erp.css?v=20261205n">
 </head>
 <body class="shop-body">
 
@@ -603,15 +604,15 @@
   <!-- Toast Message Notification Outlet -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- Frontend Javascript Modules (Pure HTML, CSS, JS + LocalStorage DB) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-  <script src="assets/js/env.js"></script>
-  <script src="assets/js/supabase-client.js?v=20261205n"></script>
-  <script src="assets/js/supabase-api.js?v=20261205n"></script>
-  <script src="assets/js/app.js?v=20261205n"></script>
-  <script src="assets/js/catalog.js?v=20261205n"></script>
-  <script src="assets/js/order.js?v=20261205n"></script>
-  <script src="assets/js/wallet.js?v=20261205n"></script>
+  <!-- Frontend Javascript Modules (Pure HTML, CSS, JS + Supabase Bridge) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous" defer></script>
+  <script src="assets/js/env.js" defer></script>
+  <script src="assets/js/supabase-client.js?v=20261205n" defer></script>
+  <script src="assets/js/supabase-api.js?v=20261205n" defer></script>
+  <script src="assets/js/app.js?v=20261205n" defer></script>
+  <script src="assets/js/catalog.js?v=20261205n" defer></script>
+  <script src="assets/js/order.js?v=20261205n" defer></script>
+  <script src="assets/js/wallet.js?v=20261205n" defer></script>
 
   <script>
     // Initialize application when DOM is ready

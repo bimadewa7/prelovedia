@@ -301,6 +301,10 @@ const Catalog = {
     }
   },
 
+  isHeroMobileNative() {
+    return typeof window !== 'undefined' && window.innerWidth <= 640;
+  },
+
   async renderHeroBanner(prefetchedRes = null) {
     const bannerEl = document.querySelector('.curated-feature-banner');
     if (!bannerEl) return;
@@ -370,8 +374,8 @@ const Catalog = {
           ? `<p class="curated-banner-desc">${App.escapeHtml(b.subtitle)}</p>`
           : '';
         return `
-          <div class="curated-banner-slide ${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
-            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="${isActive ? 'eager' : 'lazy'}" fetchpriority="${isActive ? 'high' : 'low'}" decoding="async">
+          <div class="curated-banner-slide ${item.isClone ? 'is-clone ' : ''}${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
+            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="eager" fetchpriority="${isActive ? 'high' : 'auto'}" decoding="async">
             <div class="curated-banner-overlay">
               <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
               ${subtitleHtml}
@@ -391,6 +395,49 @@ const Catalog = {
           ${slidesHtml}
         </div>
       `;
+
+      const trackEl = document.getElementById('curated-carousel-track');
+      if (trackEl) {
+        let scrollSyncRaf = null;
+        trackEl.addEventListener('touchstart', () => {
+          if (this.isHeroMobileNative()) {
+            this.lockHeroAutoplayTemporarily(7000);
+          }
+        }, { passive: true });
+        trackEl.addEventListener('scroll', () => {
+          if (!this.isHeroMobileNative() || scrollSyncRaf) return;
+          scrollSyncRaf = requestAnimationFrame(() => {
+            scrollSyncRaf = null;
+            const centerX = (trackEl.scrollLeft || 0) + (trackEl.clientWidth || 0) / 2;
+            const realSlides = Array.from(trackEl.querySelectorAll('.curated-banner-slide:not(.is-clone)'));
+            let bestSlide = null;
+            let bestDist = Infinity;
+            realSlides.forEach(s => {
+              const sCenter = s.offsetLeft + s.offsetWidth / 2;
+              const dist = Math.abs(sCenter - centerX);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestSlide = s;
+              }
+            });
+            if (bestSlide) {
+              const realIdx = parseInt(bestSlide.getAttribute('data-real-idx'), 10);
+              if (Number.isFinite(realIdx) && realIdx !== this.heroBannerIndex) {
+                this.heroBannerIndex = realIdx;
+                this._heroDomIndex = this._heroHasClones ? (realIdx + 1) : realIdx;
+                realSlides.forEach(s => {
+                  const active = parseInt(s.getAttribute('data-real-idx'), 10) === realIdx;
+                  s.classList.toggle('is-active', active);
+                  s.setAttribute('aria-hidden', String(!active));
+                  const cta = s.querySelector('.curated-banner-btn');
+                  if (cta) cta.setAttribute('tabindex', active ? '0' : '-1');
+                });
+                this.syncHeroDots(realIdx);
+              }
+            }
+          });
+        }, { passive: true });
+      }
 
       this.applyHeroTrackPosition(activeDomIdx, { instant: true });
 
@@ -428,34 +475,31 @@ const Catalog = {
         this.bindSwipeGesture(bannerEl, {
           ignoreSelector: '.curated-inline-controls, .curated-banner-btn',
           onStart: () => {
-            if (this._heroWrapTimer) {
-              clearTimeout(this._heroWrapTimer);
-              this._heroWrapTimer = null;
-              if (this._heroHasClones) {
-                this._heroDomIndex = this.heroBannerIndex + 1;
-                this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
-              }
-            }
+            if (this.isHeroMobileNative()) return;
+            this.clearHeroWrapPending();
             this._heroBannerPaused = true;
             this.lockHeroAutoplayTemporarily(7000);
-            const track = document.getElementById('curated-carousel-track');
-            const firstSlide = track ? track.querySelector('.curated-banner-slide') : null;
-            const bannerW = bannerEl.clientWidth || window.innerWidth || 375;
-            const slideW = (firstSlide && firstSlide.offsetWidth) ? firstSlide.offsetWidth : Math.round(bannerW * 0.76);
-            this._heroDragMetrics = { bannerW, slideW };
-            if (track) track.style.transition = 'none';
           },
           onMove: (dx) => {
+            if (this.isHeroMobileNative()) return;
             if (this.heroBanners.length <= 1) return;
             this.lockHeroAutoplayTemporarily(7000);
+            const track = document.getElementById('curated-carousel-track');
+            if (track && !track.dataset.draggingHero) {
+              track.dataset.draggingHero = '1';
+              track.style.transition = 'none';
+            }
             this.applyHeroTrackPosition(this._heroDomIndex, { dragOffset: dx * 0.65 });
           },
-          onEnd: (dx) => {
+          onEnd: (dx, cancelled) => {
+            if (this.isHeroMobileNative()) return;
             this._heroBannerPaused = false;
-            this._heroDragMetrics = null;
             const track = document.getElementById('curated-carousel-track');
-            if (track) track.style.transition = '';
-            if (this.heroBanners.length > 1 && Math.abs(dx) > 38) {
+            if (track) {
+              delete track.dataset.draggingHero;
+              track.style.transition = '';
+            }
+            if (!cancelled && this.heroBanners.length > 1 && Math.abs(dx) > 38) {
               if (dx < 0) this.nextHeroBanner();
               else this.prevHeroBanner();
             } else {
@@ -572,34 +616,53 @@ const Catalog = {
   },
 
   getHeroTrackTransform(domIdx, dragOffset = 0) {
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 640;
-    if (isMobile) {
-      let bannerW;
-      let slideW;
-      if (this._heroDragMetrics) {
-        bannerW = this._heroDragMetrics.bannerW;
-        slideW = this._heroDragMetrics.slideW;
-      } else {
-        const bannerEl = document.querySelector('.curated-feature-banner');
-        const track = document.getElementById('curated-carousel-track');
-        const firstSlide = track ? track.querySelector('.curated-banner-slide') : null;
-        bannerW = bannerEl ? bannerEl.clientWidth : (window.innerWidth || 375);
-        slideW = (firstSlide && firstSlide.offsetWidth) ? firstSlide.offsetWidth : Math.round(bannerW * 0.76);
-      }
-      const gap = 10;
-      const centerOffset = (bannerW - slideW) / 2;
-      const px = Math.round(centerOffset - domIdx * (slideW + gap) + dragOffset);
-      return `translateX(${px}px)`;
-    }
     if (dragOffset !== 0) {
-      return `translateX(calc(-${domIdx * 100}% + ${Math.round(dragOffset)}px))`;
+      return `translate3d(calc(-${domIdx * 100}% + ${Math.round(dragOffset)}px), 0, 0)`;
     }
-    return `translateX(-${domIdx * 100}%)`;
+    return `translate3d(-${domIdx * 100}%, 0, 0)`;
+  },
+
+  clearHeroWrapPending() {
+    if (this._heroWrapTimer) {
+      clearTimeout(this._heroWrapTimer);
+      this._heroWrapTimer = null;
+    }
+    if (this._heroWrapEndHandler) {
+      const track = document.getElementById('curated-carousel-track');
+      if (track) track.removeEventListener('transitionend', this._heroWrapEndHandler);
+      this._heroWrapEndHandler = null;
+    }
+    if (this._heroHasClones && !this.isHeroMobileNative() && this._heroDomIndex !== this.heroBannerIndex + 1) {
+      this._heroDomIndex = this.heroBannerIndex + 1;
+      this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
+    }
   },
 
   applyHeroTrackPosition(domIdx, { instant = false, dragOffset = 0 } = {}) {
     const track = document.getElementById('curated-carousel-track');
     if (!track) return;
+
+    if (this.isHeroMobileNative()) {
+      track.style.transform = '';
+      const realIdx = this.heroBannerIndex || 0;
+      const targetSlide = track.querySelector(`.curated-banner-slide[data-real-idx="${realIdx}"]:not(.is-clone)`);
+      if (targetSlide) {
+        const targetLeft = Math.max(0, targetSlide.offsetLeft - (track.clientWidth - targetSlide.offsetWidth) / 2);
+        if (Math.abs((track.scrollLeft || 0) - targetLeft) > 2) {
+          track.scrollTo({ left: targetLeft, behavior: instant ? 'auto' : 'smooth' });
+        }
+      }
+      if (dragOffset === 0) {
+        track.querySelectorAll('.curated-banner-slide:not(.is-clone)').forEach((slide) => {
+          const isActive = parseInt(slide.getAttribute('data-real-idx'), 10) === realIdx;
+          slide.classList.toggle('is-active', isActive);
+          slide.setAttribute('aria-hidden', String(!isActive));
+          const cta = slide.querySelector('.curated-banner-btn');
+          if (cta) cta.setAttribute('tabindex', isActive ? '0' : '-1');
+        });
+      }
+      return;
+    }
 
     if (instant) {
       track.classList.add('is-instant');
@@ -607,23 +670,40 @@ const Catalog = {
     track.style.transform = this.getHeroTrackTransform(domIdx, dragOffset);
 
     if (dragOffset === 0) {
+      const total = this.heroBanners ? this.heroBanners.length : 0;
+      const realTarget = this._heroHasClones
+        ? (domIdx === 0 ? total - 1 : (domIdx === total + 1 ? 0 : domIdx - 1))
+        : domIdx;
       track.querySelectorAll('.curated-banner-slide').forEach((slide, idx) => {
-        const isActive = idx === domIdx;
+        const slideReal = parseInt(slide.getAttribute('data-real-idx'), 10);
+        const isActive = idx === domIdx || slideReal === realTarget;
         slide.classList.toggle('is-active', isActive);
         slide.setAttribute('aria-hidden', String(!isActive));
         const cta = slide.querySelector('.curated-banner-btn');
-        if (cta) cta.setAttribute('tabindex', isActive ? '0' : '-1');
+        if (cta) cta.setAttribute('tabindex', idx === domIdx ? '0' : '-1');
       });
     }
 
     if (instant) {
-      void track.offsetWidth;
-      track.classList.remove('is-instant');
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => requestAnimationFrame(() => track.classList.remove('is-instant')));
+      } else {
+        track.classList.remove('is-instant');
+      }
     }
   },
 
   onHeroSlideClick(domIdx, event) {
     if (event && event.target && event.target.closest && event.target.closest('button, a')) return;
+    if (this.isHeroMobileNative()) {
+      const slide = event && event.currentTarget ? event.currentTarget : null;
+      const realIdx = slide ? parseInt(slide.getAttribute('data-real-idx'), 10) : NaN;
+      if (Number.isFinite(realIdx) && realIdx !== this.heroBannerIndex) {
+        this.goToHeroBanner(realIdx);
+        this.restartHeroAutoplay();
+      }
+      return;
+    }
     if (domIdx === this._heroDomIndex) return;
     if (domIdx < this._heroDomIndex) {
       this.prevHeroBanner();
@@ -650,6 +730,11 @@ const Catalog = {
       clearTimeout(this._heroWrapTimer);
       this._heroWrapTimer = null;
     }
+    if (this._heroWrapEndHandler) {
+      const track = document.getElementById('curated-carousel-track');
+      if (track) track.removeEventListener('transitionend', this._heroWrapEndHandler);
+      this._heroWrapEndHandler = null;
+    }
     const nextIdx = ((targetIdx % total) + total) % total;
     this.heroBannerIndex = nextIdx;
     const domIdx = this._heroHasClones ? (nextIdx + 1) : nextIdx;
@@ -663,17 +748,12 @@ const Catalog = {
     const total = this.heroBanners ? this.heroBanners.length : 0;
     if (total <= 1) return;
 
-    if (!this._heroHasClones) {
+    if (!this._heroHasClones || this.isHeroMobileNative()) {
       this.goToHeroBanner(this.heroBannerIndex + delta);
       return;
     }
 
-    if (this._heroWrapTimer) {
-      clearTimeout(this._heroWrapTimer);
-      this._heroWrapTimer = null;
-      this._heroDomIndex = this.heroBannerIndex + 1;
-      this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
-    }
+    this.clearHeroWrapPending();
 
     const nextDom = this._heroDomIndex + delta;
     const nextReal = ((this.heroBannerIndex + delta) % total + total) % total;
@@ -685,11 +765,28 @@ const Catalog = {
 
     if (nextDom === 0 || nextDom === total + 1) {
       const snapDom = nextDom === 0 ? total : 1;
-      this._heroWrapTimer = setTimeout(() => {
-        this._heroWrapTimer = null;
+      const track = document.getElementById('curated-carousel-track');
+      const finishSnap = () => {
+        if (this._heroWrapTimer) {
+          clearTimeout(this._heroWrapTimer);
+          this._heroWrapTimer = null;
+        }
+        if (this._heroWrapEndHandler && track) {
+          track.removeEventListener('transitionend', this._heroWrapEndHandler);
+        }
+        this._heroWrapEndHandler = null;
         this._heroDomIndex = snapDom;
         this.applyHeroTrackPosition(snapDom, { instant: true });
-      }, 500);
+      };
+      if (track) {
+        this._heroWrapEndHandler = (ev) => {
+          if (ev.target === track && ev.propertyName === 'transform') {
+            finishSnap();
+          }
+        };
+        track.addEventListener('transitionend', this._heroWrapEndHandler);
+      }
+      this._heroWrapTimer = setTimeout(finishSnap, 560);
     }
   },
 
@@ -801,7 +898,11 @@ const Catalog = {
       return;
     }
     if (raw === 'filter:like_new') {
+      if (window.App && App.activeView !== 'catalog') {
+        App.navigate('catalog');
+      }
       this.toggleQuickFilter('like_new', null);
+      document.getElementById('category-carousel-section')?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
     if (raw.startsWith('search:')) {

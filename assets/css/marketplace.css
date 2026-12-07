@@ -837,6 +837,7 @@
   margin-bottom: 32px;
   background: #0F172A;
   touch-action: pan-y;
+  overscroll-behavior-x: contain;
   cursor: grab;
 }
 
@@ -857,6 +858,8 @@
   min-height: 380px;
   transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 @media (min-width: 768px) {
@@ -873,6 +876,8 @@
   display: flex;
   align-items: flex-end;
   overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 @media (min-width: 768px) {
@@ -1224,7 +1229,7 @@
     width: calc(100% + 32px);
     margin: 4px -16px 22px;
     padding: 4px 0 8px;
-    cursor: grab;
+    cursor: default;
   }
 
   .curated-carousel-track {
@@ -1232,24 +1237,42 @@
     align-items: center;
     gap: 10px;
     min-height: 0;
-    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-inline: 12vw;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .curated-carousel-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .curated-banner-slide.is-clone {
+    display: none !important;
   }
 
   .curated-banner-slide {
-    flex: 0 0 76%;
-    width: 76%;
+    flex: 0 0 76vw;
+    width: 76vw;
     min-height: 292px;
     border-radius: 22px;
     background: #0F172A;
     box-shadow: 0 12px 26px -10px rgba(15, 23, 42, 0.22);
-    transform: scale(0.9);
-    opacity: 0.86;
-    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+    transform: none;
+    opacity: 0.9;
+    transition: opacity 0.22s ease;
     cursor: pointer;
   }
 
   .curated-banner-slide.is-active {
-    transform: scale(1);
+    transform: none;
     opacity: 1;
     cursor: default;
   }

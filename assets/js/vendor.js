@@ -61,7 +61,7 @@ const Vendor = {
         opts.push({ name: selectedProdCat, label: `${selectedProdCat} (Kategori Lama)` });
       }
       formSel.innerHTML = opts.map(c =>
-        `<option value="${App.escapeHtml(c.name)}">${App.escapeHtml(c.name)}</option>`
+        `<option value="${App.escapeHtml(c.name)}">${App.escapeHtml(c.label || c.name)}</option>`
       ).join('');
       formSel.value = targetVal;
     }
@@ -73,7 +73,7 @@ const Vendor = {
         <option value="all">Semua Kategori</option>
         ${activeCats.map(c => `<option value="${App.escapeHtml(c.name)}">${App.escapeHtml(c.short_label || c.name)}</option>`).join('')}
       `;
-      filterSel.value = prevFilter;
+      filterSel.value = (prevFilter === 'all' || activeCats.some(c => c.name === prevFilter)) ? prevFilter : 'all';
     }
   },
 

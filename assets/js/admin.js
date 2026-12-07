@@ -144,26 +144,26 @@ const Admin = {
     const isPrimary = Boolean(btn.is_primary);
     return `
       <div class="cms-qb-row" data-qb-row style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; background:var(--color-canvas-subtle, #F8FAFC); border:1px solid var(--color-border, #E2E8F0); border-radius:10px;">
-        <div style="display:inline-flex; gap:4px; flex-shrink:0;">
-          <button type="button" class="btn btn-secondary btn-sm" style="min-width:34px; min-height:36px; padding:4px 8px;" onclick="Admin.moveQuickButtonRow(this, -1)" title="Geser naik" aria-label="Geser naik">&uarr;</button>
-          <button type="button" class="btn btn-secondary btn-sm" style="min-width:34px; min-height:36px; padding:4px 8px;" onclick="Admin.moveQuickButtonRow(this, 1)" title="Geser turun" aria-label="Geser turun">&darr;</button>
+        <div style="display:inline-flex; gap:6px; flex-shrink:0;">
+          <button type="button" class="btn btn-secondary btn-sm" style="min-width:44px; min-height:44px; padding:6px 10px;" onclick="Admin.moveQuickButtonRow(this, -1)" title="Geser naik" aria-label="Geser naik">&uarr;</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="min-width:44px; min-height:44px; padding:6px 10px;" onclick="Admin.moveQuickButtonRow(this, 1)" title="Geser turun" aria-label="Geser turun">&darr;</button>
         </div>
         <div style="flex:1 1 160px; min-width:140px;">
-          <input type="text" class="form-control cms-qb-label" maxlength="40" value="${App.escapeHtml(label)}" placeholder="Teks tombol, mis: Tas Kulit" required style="font-size:13px;">
+          <input type="text" class="form-control cms-qb-label" maxlength="40" value="${App.escapeHtml(label)}" placeholder="Teks tombol, mis: Tas Kulit" required oninput="Admin.markQuickButtonsCustom()">
         </div>
         <div style="flex:1.2 1 200px; min-width:165px;">
-          <select class="form-control cms-qb-action" onchange="Admin.onQuickButtonActionChange(this)" style="font-size:13px;">
+          <select class="form-control cms-qb-action" onchange="Admin.onQuickButtonActionChange(this); Admin.markQuickButtonsCustom();">
             ${this.buildTargetActionOptions(isSearch ? 'search:' : actionVal, { includeQuickTargets: true })}
           </select>
         </div>
         <div class="cms-qb-search-wrap" style="flex:1 1 160px; min-width:140px; display:${isSearch ? 'block' : 'none'};">
-          <input type="text" class="form-control cms-qb-search-kw" maxlength="60" value="${App.escapeHtml(searchKw)}" placeholder="Kata kunci, mis: vintage" style="font-size:13px;">
+          <input type="text" class="form-control cms-qb-search-kw" maxlength="60" value="${App.escapeHtml(searchKw)}" placeholder="Kata kunci, mis: vintage" oninput="Admin.markQuickButtonsCustom()">
         </div>
-        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--color-ink); cursor:pointer; padding:4px 6px; margin:0; white-space:nowrap;">
-          <input type="checkbox" class="cms-qb-primary" ${isPrimary ? 'checked' : ''}>
+        <label style="display:inline-flex; align-items:center; gap:6px; min-height:44px; font-size:12.5px; font-weight:600; color:var(--color-ink); cursor:pointer; padding:4px 8px; margin:0; white-space:nowrap;">
+          <input type="checkbox" class="cms-qb-primary" ${isPrimary ? 'checked' : ''} onchange="Admin.markQuickButtonsCustom()">
           <span>Sorotan Biru</span>
         </label>
-        <button type="button" class="btn btn-danger btn-sm" style="min-width:36px; min-height:36px; padding:4px 10px;" onclick="Admin.removeQuickButtonRow(this)" title="Hapus tombol" aria-label="Hapus tombol">&times;</button>
+        <button type="button" class="btn btn-danger btn-sm" style="min-width:44px; min-height:44px; padding:6px 10px;" onclick="Admin.removeQuickButtonRow(this)" title="Hapus tombol" aria-label="Hapus tombol">&times;</button>
       </div>
     `;
   },
@@ -794,6 +794,10 @@ const Admin = {
               </div>
             </div>
             <div class="card-body">
+              <label class="cms-toggle-row" style="margin:0 0 12px; font-size:12.5px; font-weight:600; color:var(--color-ink);">
+                <input type="checkbox" id="pg-home-qb-custom" ${Array.isArray(homePg.quick_buttons) ? 'checked' : ''} onchange="Admin.onQuickButtonsCustomToggle(this)">
+                <span>Gunakan daftar tombol kustom (matikan agar otomatis mengikuti tab Kategori CMS)</span>
+              </label>
               <div id="cms-quick-buttons-list" style="display:flex; flex-direction:column; gap:10px;">
                 ${(() => {
                   const qbs = this.getEffectiveHomeQuickButtons();
@@ -1104,25 +1108,25 @@ const Admin = {
           </div>
           <div class="card-body">
             <form onsubmit="Admin.saveCmsCategories(event)">
-              <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
+              <div id="cms-categories-list" style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
                 ${allCategories.map((cat, idx) => `
                   <div class="card" style="padding:14px; border:1px solid var(--color-border); background:var(--color-bg);" data-cat-row="${idx}" data-orig-name="${App.escapeHtml(cat.name)}">
                     <div class="input-row input-row-4" style="margin-bottom:10px;">
                       <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" style="font-size:11.5px;">Nama Kategori *</label>
-                        <input type="text" class="form-control cms-cat-name" value="${App.escapeHtml(cat.name)}" minlength="2" maxlength="50" required style="font-size:13px;">
+                        <input type="text" class="form-control cms-cat-name" value="${App.escapeHtml(cat.name)}" minlength="2" maxlength="50" required>
                       </div>
                       <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" style="font-size:11.5px;">Label Kartu Beranda</label>
-                        <input type="text" class="form-control cms-cat-label" value="${App.escapeHtml(cat.label || cat.name)}" maxlength="60" style="font-size:13px;">
+                        <input type="text" class="form-control cms-cat-label" value="${App.escapeHtml(cat.label || cat.name)}" maxlength="60">
                       </div>
                       <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" style="font-size:11.5px;">Label Tombol Cepat</label>
-                        <input type="text" class="form-control cms-cat-short" value="${App.escapeHtml(cat.short_label || cat.name)}" maxlength="24" style="font-size:13px;">
+                        <input type="text" class="form-control cms-cat-short" value="${App.escapeHtml(cat.short_label || cat.name)}" maxlength="24">
                       </div>
                       <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" style="font-size:11.5px;">Ikon</label>
-                        <select class="form-control cms-cat-icon" style="font-size:13px;">
+                        <select class="form-control cms-cat-icon">
                           ${iconOptions.map(opt => `<option value="${opt.value}" ${(cat.icon || 'tag') === opt.value ? 'selected' : ''}>${opt.label}</option>`).join('')}
                         </select>
                       </div>
@@ -1135,9 +1139,9 @@ const Admin = {
                         <label class="cms-toggle-row" style="margin:0; font-size:12px;"><input type="checkbox" class="cms-cat-explore" ${cat.show_explore !== false ? 'checked' : ''}><span>Halaman Jelajahi</span></label>
                       </div>
                       <div style="display:flex; gap:6px; align-items:center;">
-                        <button type="button" class="btn btn-secondary btn-sm" ${idx === 0 ? 'disabled' : ''} onclick="Admin.moveCmsCategory(${idx}, -1)">&uarr;</button>
-                        <button type="button" class="btn btn-secondary btn-sm" ${idx === allCategories.length - 1 ? 'disabled' : ''} onclick="Admin.moveCmsCategory(${idx}, 1)">&darr;</button>
-                        ${allCategories.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.removeCmsCategory(${idx})">Hapus</button>` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm cms-cat-up-btn" style="min-width:44px; min-height:44px;" ${idx === 0 ? 'disabled' : ''} onclick="Admin.moveCmsCategory(this, -1)" title="Geser naik" aria-label="Geser naik">&uarr;</button>
+                        <button type="button" class="btn btn-secondary btn-sm cms-cat-down-btn" style="min-width:44px; min-height:44px;" ${idx === allCategories.length - 1 ? 'disabled' : ''} onclick="Admin.moveCmsCategory(this, 1)" title="Geser turun" aria-label="Geser turun">&darr;</button>
+                        ${allCategories.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" style="min-height:44px;" onclick="Admin.removeCmsCategory(${idx})">Hapus</button>` : ''}
                       </div>
                     </div>
                   </div>
@@ -3131,7 +3135,10 @@ const Admin = {
     if (subIn) subIn.value = b.subtitle || '';
     if (ctaIn) ctaIn.value = b.cta_text || 'Jelajahi Sekarang';
     if (placeIn) placeIn.value = b.placement || 'home';
-    if (targetIn && b.target_action) targetIn.value = b.target_action;
+    if (targetIn) {
+      targetIn.innerHTML = this.buildTargetActionOptions(b.target_action || 'category:Pakaian');
+      if (b.target_action) targetIn.value = b.target_action;
+    }
     if (dataIn) dataIn.value = b.image_url || '';
     if (urlIn) urlIn.value = (b.image_url && !String(b.image_url).startsWith('data:')) ? b.image_url : '';
     if (preview && b.image_url) {
@@ -3341,6 +3348,12 @@ const Admin = {
 
   async saveSitePages(e) {
     e.preventDefault();
+    const useCustomQb = Boolean(document.getElementById('pg-home-qb-custom')?.checked);
+    let quickButtonsVal = null;
+    if (useCustomQb) {
+      quickButtonsVal = this.collectQuickButtonsFromDom();
+      if (quickButtonsVal === false) return;
+    }
     const pages = {
       announcement: {
         enabled: Boolean(document.getElementById('pg-ann-enabled')?.checked),
@@ -3355,7 +3368,7 @@ const Admin = {
         trending_title: (document.getElementById('pg-home-trending-title')?.value || 'Toko Populer').trim(),
         featured_title: (document.getElementById('pg-home-featured-title')?.value || 'Produk Unggulan').trim(),
         catalog_title: (document.getElementById('pg-home-catalog-title')?.value || 'Semua Pilihan Kurasi').trim(),
-        quick_buttons: this.collectQuickButtonsFromDom()
+        quick_buttons: quickButtonsVal
       },
       explore: {
         page_title: (document.getElementById('pg-exp-title')?.value || 'Jelajahi').trim(),
@@ -3415,6 +3428,21 @@ const Admin = {
     }
   },
 
+  markQuickButtonsCustom() {
+    const cb = document.getElementById('pg-home-qb-custom');
+    if (cb && !cb.checked) cb.checked = true;
+  },
+
+  onQuickButtonsCustomToggle(cb) {
+    if (!cb || cb.checked) return;
+    const listEl = document.getElementById('cms-quick-buttons-list');
+    if (listEl) {
+      const defaults = this.getDefaultQuickButtonsFromCategories();
+      listEl.innerHTML = defaults.map(b => this.renderQuickButtonRowHtml(b)).join('');
+    }
+    App.toast('Mode otomatis aktif: tombol cepat akan mengikuti tab Kategori CMS. Klik Simpan Pengaturan Halaman.', 'info');
+  },
+
   onQuickButtonActionChange(selectEl) {
     const row = selectEl?.closest('[data-qb-row]');
     if (!row) return;
@@ -3435,6 +3463,7 @@ const Admin = {
     const emptyEl = listEl.querySelector('.cms-qb-empty');
     if (emptyEl) emptyEl.remove();
     listEl.insertAdjacentHTML('beforeend', this.renderQuickButtonRowHtml({ label: '', action: 'explore', is_primary: false }));
+    this.markQuickButtonsCustom();
     const inserted = listEl.querySelector('[data-qb-row]:last-child .cms-qb-label');
     if (inserted) inserted.focus();
   },
@@ -3443,6 +3472,7 @@ const Admin = {
     const row = btnEl?.closest('[data-qb-row]');
     const listEl = document.getElementById('cms-quick-buttons-list');
     if (row) row.remove();
+    this.markQuickButtonsCustom();
     if (listEl && listEl.querySelectorAll('[data-qb-row]').length === 0) {
       listEl.innerHTML = '<div class="cms-qb-empty" style="font-size:12.5px; color:var(--color-muted); padding:10px 4px;">Belum ada tombol cepat. Klik + Tambah Tombol atau simpan untuk menyembunyikan baris tombol.</div>';
     }
@@ -3453,8 +3483,10 @@ const Admin = {
     if (!row || !row.parentNode) return;
     if (dir < 0 && row.previousElementSibling) {
       row.parentNode.insertBefore(row, row.previousElementSibling);
+      this.markQuickButtonsCustom();
     } else if (dir > 0 && row.nextElementSibling) {
       row.parentNode.insertBefore(row.nextElementSibling, row);
+      this.markQuickButtonsCustom();
     }
   },
 
@@ -3463,6 +3495,7 @@ const Admin = {
     if (!listEl) return;
     const defaults = this.getDefaultQuickButtonsFromCategories();
     listEl.innerHTML = defaults.map(b => this.renderQuickButtonRowHtml(b)).join('');
+    this.markQuickButtonsCustom();
     App.toast('Daftar tombol disinkronkan dari kategori aktif. Klik Simpan Pengaturan Halaman untuk menerapkan.', 'info');
   },
 
@@ -3471,17 +3504,23 @@ const Admin = {
     if (!listEl) return this._data?.sitePages?.home?.quick_buttons ?? null;
     const rows = Array.from(listEl.querySelectorAll('[data-qb-row]'));
     const out = [];
-    rows.forEach(row => {
+    for (const row of rows) {
       const label = (row.querySelector('.cms-qb-label')?.value || '').trim();
-      if (!label) return;
+      if (!label) continue;
       let action = (row.querySelector('.cms-qb-action')?.value || 'explore').trim();
       if (action === 'search:') {
-        const kw = (row.querySelector('.cms-qb-search-kw')?.value || '').trim();
-        action = kw ? `search:${kw}` : 'explore';
+        const kwInput = row.querySelector('.cms-qb-search-kw');
+        const kw = (kwInput?.value || '').trim();
+        if (!kw) {
+          App.toast(`Isi kata kunci pencarian untuk tombol "${label}".`, 'warning');
+          if (kwInput) kwInput.focus();
+          return false;
+        }
+        action = `search:${kw}`;
       }
       const isPrimary = Boolean(row.querySelector('.cms-qb-primary')?.checked);
       out.push({ label, action: action || 'explore', is_primary: isPrimary });
-    });
+    }
     return out;
   },
 
@@ -3583,16 +3622,25 @@ const Admin = {
     }
   },
 
-  moveCmsCategory(idx, dir) {
-    if (!this._data) return;
-    const { categories } = this.collectCategoriesFromDom();
-    const list = categories.length ? categories : [...(this._data.categories || [])];
-    const targetIdx = idx + dir;
-    if (idx < 0 || targetIdx < 0 || targetIdx >= list.length) return;
-    const [moved] = list.splice(idx, 1);
-    list.splice(targetIdx, 0, moved);
-    this._data.categories = list;
-    this.renderWorkbenchTab('website');
+  moveCmsCategory(btnEl, dir) {
+    const row = (btnEl && typeof btnEl === 'object' && btnEl.closest)
+      ? btnEl.closest('[data-cat-row]')
+      : document.querySelector(`[data-cat-row="${btnEl}"]`);
+    if (!row || !row.parentNode) return;
+    if (dir < 0 && row.previousElementSibling) {
+      row.parentNode.insertBefore(row, row.previousElementSibling);
+    } else if (dir > 0 && row.nextElementSibling) {
+      row.parentNode.insertBefore(row.nextElementSibling, row);
+    } else {
+      return;
+    }
+    const rows = Array.from(row.parentNode.querySelectorAll('[data-cat-row]'));
+    rows.forEach((r, i) => {
+      const upBtn = r.querySelector('.cms-cat-up-btn');
+      const downBtn = r.querySelector('.cms-cat-down-btn');
+      if (upBtn) upBtn.disabled = i === 0;
+      if (downBtn) downBtn.disabled = i === rows.length - 1;
+    });
   },
 
   async removeCmsCategory(idx) {

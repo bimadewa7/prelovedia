@@ -280,7 +280,7 @@ const Catalog = {
           : '';
         return `
           <div class="curated-banner-slide ${isActive ? 'is-active' : ''}" data-dom-idx="${domIdx}" data-real-idx="${item.realIdx}" aria-hidden="${!isActive}" onclick="Catalog.onHeroSlideClick(${domIdx}, event)">
-            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="lazy">
+            <img class="curated-banner-bg" src="${App.escapeHtml(b.image_url)}" alt="${App.escapeHtml(b.title)}" loading="eager" decoding="async">
             <div class="curated-banner-overlay">
               <h2 class="curated-banner-title">${App.escapeHtml(b.title)}</h2>
               ${subtitleHtml}
@@ -555,7 +555,7 @@ const Catalog = {
         this._heroWrapTimer = null;
         this._heroDomIndex = snapDom;
         this.applyHeroTrackPosition(snapDom, { instant: true });
-      }, 430);
+      }, 500);
     }
   },
 

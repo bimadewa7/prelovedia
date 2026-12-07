@@ -852,7 +852,7 @@
   display: flex;
   width: 100%;
   min-height: 380px;
-  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
@@ -884,26 +884,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.03);
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.curated-banner-slide.is-active .curated-banner-bg {
-  animation: heroBannerZoom 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.curated-banner-slide.is-active .curated-banner-title,
-.curated-banner-slide.is-active .curated-banner-desc,
-.curated-banner-slide.is-active .curated-banner-btn {
-  animation: heroContentFadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.curated-banner-slide.is-active .curated-banner-desc {
-  animation-delay: 0.07s;
-}
-
-.curated-banner-slide.is-active .curated-banner-btn {
-  animation-delay: 0.14s;
+  transform: scale(1.02);
 }
 
 .curated-banner-overlay {
@@ -1227,6 +1208,7 @@
 .curated-carousel-track.is-instant .curated-banner-slide,
 .curated-carousel-track.is-instant .curated-banner-overlay > * {
   transition: none !important;
+  animation: none !important;
 }
 
 @media (max-width: 640px) {

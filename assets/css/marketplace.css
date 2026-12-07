@@ -6119,9 +6119,17 @@
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-art-title {
-  background: #1E293B;
-  border-color: #334155;
+  background: transparent;
+  border-color: transparent;
   color: #F8FAFC !important;
+}
+
+@media (max-width: 640px) {
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .category-art-title {
+    background: rgba(59, 130, 246, 0.14);
+    border-color: rgba(96, 165, 250, 0.32);
+    color: #93C5FD !important;
+  }
 }
 
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .skeleton-shimmer {

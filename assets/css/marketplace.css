@@ -1108,12 +1108,9 @@
 
 @media (min-width: 768px) {
   .home-quick-cats {
+    justify-content: center;
     gap: 10px;
     overflow-x: visible;
-  }
-
-  .home-quick-cat-btn {
-    flex: 1 1 0;
   }
 }
 

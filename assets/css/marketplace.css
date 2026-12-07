@@ -1108,10 +1108,27 @@
 }
 
 @media (max-width: 767px) {
+  .home-discovery-strip {
+    margin-bottom: 10px;
+  }
+
+  .home-quick-cats {
+    width: calc(100% + 32px);
+    max-width: none;
+    margin-inline: -16px;
+    padding: 2px 16px 4px;
+    gap: 8px;
+    scroll-padding-inline: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .home-quick-cat-btn {
     flex: 0 0 auto;
-    min-height: 40px;
-    padding: 0 13px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    font-size: 12.5px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
   .home-trust-micro {

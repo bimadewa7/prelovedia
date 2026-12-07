@@ -355,16 +355,22 @@ const Catalog = {
 
       const controlsHtml = buildControlsHtml();
       const hasClones = rawBanners.length > 1;
+      const clonePad = hasClones ? 2 : 0;
       this._heroHasClones = hasClones;
+      this._heroClonePad = clonePad;
+      const totalReal = rawBanners.length;
+      const atIdx = (i) => ((i % totalReal) + totalReal) % totalReal;
       const loopList = hasClones
         ? [
-            { banner: rawBanners[rawBanners.length - 1], realIdx: rawBanners.length - 1, isClone: true },
+            { banner: rawBanners[atIdx(-2)], realIdx: atIdx(-2), isClone: true },
+            { banner: rawBanners[atIdx(-1)], realIdx: atIdx(-1), isClone: true },
             ...rawBanners.map((b, i) => ({ banner: b, realIdx: i, isClone: false })),
-            { banner: rawBanners[0], realIdx: 0, isClone: true }
+            { banner: rawBanners[atIdx(0)], realIdx: atIdx(0), isClone: true },
+            { banner: rawBanners[atIdx(1)], realIdx: atIdx(1), isClone: true }
           ]
         : rawBanners.map((b, i) => ({ banner: b, realIdx: i, isClone: false }));
 
-      const activeDomIdx = hasClones ? (activeIdx + 1) : activeIdx;
+      const activeDomIdx = activeIdx + clonePad;
       this._heroDomIndex = activeDomIdx;
 
       const slidesHtml = loopList.map((item, domIdx) => {
@@ -406,12 +412,11 @@ const Catalog = {
         const checkCloneTeleport = () => {
           if (isTeleporting || !this.isHeroMobileNative() || !this._heroHasClones) return;
           const total = this.heroBanners ? this.heroBanners.length : 0;
-          if (total <= 1) return;
+          const pad = this._heroClonePad || 0;
+          if (total <= 1 || pad === 0) return;
           const curDom = this._heroDomIndex;
-          let targetDom = null;
-          if (curDom === 0) targetDom = total;
-          else if (curDom === total + 1) targetDom = 1;
-          if (targetDom === null) return;
+          if (curDom >= pad && curDom < total + pad) return;
+          const targetDom = this.heroBannerIndex + pad;
 
           const targetSlide = trackEl.querySelector(`.curated-banner-slide[data-dom-idx="${targetDom}"]`);
           if (!targetSlide) return;
@@ -446,7 +451,7 @@ const Catalog = {
         trackEl.addEventListener('scroll', () => {
           if (isTeleporting || !this.isHeroMobileNative()) return;
           clearTimeout(scrollIdleTimer);
-          scrollIdleTimer = setTimeout(checkCloneTeleport, 150);
+          scrollIdleTimer = setTimeout(checkCloneTeleport, 110);
           if (scrollSyncRaf) return;
           scrollSyncRaf = requestAnimationFrame(() => {
             scrollSyncRaf = null;
@@ -679,8 +684,9 @@ const Catalog = {
       if (track) track.removeEventListener('transitionend', this._heroWrapEndHandler);
       this._heroWrapEndHandler = null;
     }
-    if (this._heroHasClones && !this.isHeroMobileNative() && this._heroDomIndex !== this.heroBannerIndex + 1) {
-      this._heroDomIndex = this.heroBannerIndex + 1;
+    const pad = this._heroClonePad || 0;
+    if (this._heroHasClones && !this.isHeroMobileNative() && this._heroDomIndex !== this.heroBannerIndex + pad) {
+      this._heroDomIndex = this.heroBannerIndex + pad;
       this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
     }
   },
@@ -689,12 +695,12 @@ const Catalog = {
     const track = document.getElementById('curated-carousel-track');
     if (!track) return;
 
+    const total = this.heroBanners ? this.heroBanners.length : 0;
+    const pad = this._heroClonePad || 0;
+    const realTarget = total > 0 ? (((domIdx - pad) % total + total) % total) : 0;
+
     if (this.isHeroMobileNative()) {
       track.style.transform = '';
-      const total = this.heroBanners ? this.heroBanners.length : 0;
-      const realTarget = this._heroHasClones
-        ? (domIdx === 0 ? total - 1 : (domIdx === total + 1 ? 0 : domIdx - 1))
-        : domIdx;
       const targetSlide = track.querySelector(`.curated-banner-slide[data-dom-idx="${domIdx}"]`);
       if (targetSlide) {
         const targetLeft = Math.max(0, targetSlide.offsetLeft - (track.clientWidth - targetSlide.offsetWidth) / 2);
@@ -731,10 +737,6 @@ const Catalog = {
     track.style.transform = this.getHeroTrackTransform(domIdx, dragOffset);
 
     if (dragOffset === 0) {
-      const total = this.heroBanners ? this.heroBanners.length : 0;
-      const realTarget = this._heroHasClones
-        ? (domIdx === 0 ? total - 1 : (domIdx === total + 1 ? 0 : domIdx - 1))
-        : domIdx;
       track.querySelectorAll('.curated-banner-slide').forEach((slide, idx) => {
         const slideReal = parseInt(slide.getAttribute('data-real-idx'), 10);
         const isActive = idx === domIdx || slideReal === realTarget;
@@ -789,7 +791,8 @@ const Catalog = {
     }
     const nextIdx = ((targetIdx % total) + total) % total;
     this.heroBannerIndex = nextIdx;
-    const domIdx = this._heroHasClones ? (nextIdx + 1) : nextIdx;
+    const pad = this._heroClonePad || 0;
+    const domIdx = nextIdx + pad;
     this._heroDomIndex = domIdx;
 
     this.applyHeroTrackPosition(domIdx, { instant: false });
@@ -805,9 +808,11 @@ const Catalog = {
       return;
     }
 
+    const pad = this._heroClonePad || 0;
+
     if (this.isHeroMobileNative()) {
-      if (this._heroDomIndex === 0 || this._heroDomIndex === total + 1) {
-        this._heroDomIndex = this.heroBannerIndex + 1;
+      if (this._heroDomIndex < pad || this._heroDomIndex >= total + pad) {
+        this._heroDomIndex = this.heroBannerIndex + pad;
         this.applyHeroTrackPosition(this._heroDomIndex, { instant: true });
       }
       const nextDom = this._heroDomIndex + delta;
@@ -829,8 +834,8 @@ const Catalog = {
     this.applyHeroTrackPosition(nextDom, { instant: false });
     this.syncHeroDots(nextReal);
 
-    if (nextDom === 0 || nextDom === total + 1) {
-      const snapDom = nextDom === 0 ? total : 1;
+    if (nextDom < pad || nextDom >= total + pad) {
+      const snapDom = nextReal + pad;
       const track = document.getElementById('curated-carousel-track');
       const finishSnap = () => {
         if (this._heroWrapTimer) {

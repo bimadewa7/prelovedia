@@ -14,6 +14,8 @@ const Admin = {
   _websiteSubTab: 'banners',
   _bannerFilter: 'all',
   _reviewFilter: 'all',
+  userSearchQuery: '',
+  userRoleFilter: 'all',
 
   getDefaultSitePages() {
     return {
@@ -1053,67 +1055,167 @@ const Admin = {
         </div>
 
         <div class="card">
-          <div class="card-header"><h3 class="card-title">Manajemen Akun Pengguna</h3></div>
-          <div class="card-body" style="padding:0; overflow-x:auto;">
-            <div class="desktop-table-view">
-              <table class="table" style="margin:0;">
-                <thead><tr><th>Nama &amp; Email</th><th>Peran</th><th>Toko / Kota</th><th class="number-cell">Transaksi</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
-                <tbody>
-                  ${users.map(u => `
-                    <tr>
-                      <td><strong>${App.escapeHtml(u.name)}</strong><div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(u.email)}</div></td>
-                      <td><span class="badge ${u.role === 'vendor' ? 'badge-warning' : 'badge-forest'}">${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</span></td>
-                      <td>${App.escapeHtml(u.store_name || u.city || '-')}</td>
-                      <td class="number-cell">${u.total_orders || 0}</td>
-                      <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span></td>
-                      <td style="text-align:right; white-space:nowrap;">
-                        <button class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)">Reset Sandi</button>
-                        ${u.status === 'active'
-                          ? `<button class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
-                          : `<button class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 class="card-title">Manajemen &amp; Bantuan Akun Pengguna</h3>
+              <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Cek data nama, email, no. HP, atau toko pengguna untuk membantu pemulihan akun jika lupa.</div>
             </div>
-            <div class="mobile-cards-view" style="padding:12px;">
-              ${users.map(u => `
-                <div class="mobile-data-card">
-                  <div class="mobile-data-card-header">
-                    <div>
-                      <div class="mobile-data-card-title">${App.escapeHtml(u.name)}</div>
-                      <div class="mobile-data-card-meta">${App.escapeHtml(u.email)}</div>
-                    </div>
-                    <span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span>
-                  </div>
-                  <div class="mobile-data-card-body">
-                    <div class="mobile-data-card-row">
-                      <span style="color:var(--color-muted);">Peran</span>
-                      <strong>${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</strong>
-                    </div>
-                    <div class="mobile-data-card-row">
-                      <span style="color:var(--color-muted);">Toko / Kota</span>
-                      <span>${App.escapeHtml(u.store_name || u.city || '-')}</span>
-                    </div>
-                    <div class="mobile-data-card-row">
-                      <span style="color:var(--color-muted);">Transaksi</span>
-                      <strong>${u.total_orders || 0}</strong>
-                    </div>
-                  </div>
-                  <div class="mobile-data-card-actions">
-                    <button class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)">Reset Sandi</button>
-                    ${u.status === 'active'
-                      ? `<button class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
-                      : `<button class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
-                  </div>
-                </div>
-              `).join('')}
+            <span id="admin-users-count" class="badge badge-secondary" style="font-size:11.5px;">${users.length} Akun</span>
+          </div>
+          <div class="admin-users-toolbar">
+            <div class="admin-users-search-wrap">
+              <svg class="admin-users-search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="admin-user-search" class="form-control admin-users-search-input" value="${App.escapeHtml(this.userSearchQuery || '')}" placeholder="Cari nama, email, no. HP, nama toko, kota, atau ID..." oninput="Admin.setUserSearch(this.value)">
             </div>
+            <div class="admin-users-filters" role="group" aria-label="Filter peran pengguna">
+              <button type="button" class="btn btn-sm ${(this.userRoleFilter || 'all') === 'all' ? 'btn-primary' : 'btn-secondary'}" onclick="Admin.setUserRoleFilter('all', this)">Semua</button>
+              <button type="button" class="btn btn-sm ${this.userRoleFilter === 'buyer' ? 'btn-primary' : 'btn-secondary'}" onclick="Admin.setUserRoleFilter('buyer', this)">Pembeli</button>
+              <button type="button" class="btn btn-sm ${this.userRoleFilter === 'vendor' ? 'btn-primary' : 'btn-secondary'}" onclick="Admin.setUserRoleFilter('vendor', this)">Penjual</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0; overflow-x:auto;" id="admin-users-list-wrap">
           </div>
         </div>
       `;
+      this.renderUsersDirectory();
     }
+  },
+
+  setUserSearch(q) {
+    this.userSearchQuery = String(q || '');
+    this.renderUsersDirectory();
+  },
+
+  setUserRoleFilter(role, btnEl) {
+    this.userRoleFilter = role || 'all';
+    if (btnEl && btnEl.parentElement) {
+      Array.from(btnEl.parentElement.querySelectorAll('button')).forEach((b, idx) => {
+        const target = ['all', 'buyer', 'vendor'][idx];
+        b.classList.toggle('btn-primary', target === this.userRoleFilter);
+        b.classList.toggle('btn-secondary', target !== this.userRoleFilter);
+      });
+    }
+    this.renderUsersDirectory();
+  },
+
+  renderUsersDirectory() {
+    const wrap = document.getElementById('admin-users-list-wrap');
+    const countEl = document.getElementById('admin-users-count');
+    if (!wrap || !this._data) return;
+
+    const allUsers = this._data.users || [];
+    const q = String(this.userSearchQuery || '').trim().toLowerCase();
+    const roleFilter = this.userRoleFilter || 'all';
+
+    const filtered = allUsers.filter(u => {
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        String(u.id || ''),
+        u.name || '',
+        u.email || '',
+        u.phone || '',
+        u.whatsapp_number || '',
+        u.store_name || '',
+        u.city || ''
+      ].join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+
+    if (countEl) {
+      countEl.textContent = q || roleFilter !== 'all'
+        ? `${filtered.length} dari ${allUsers.length} Akun`
+        : `${allUsers.length} Akun`;
+    }
+
+    if (!filtered.length) {
+      wrap.innerHTML = `
+        <div style="padding:32px 16px; text-align:center; color:var(--color-muted); font-size:13px;">
+          Tidak ada akun pengguna yang cocok dengan pencarian Anda.
+        </div>
+      `;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <div class="desktop-table-view">
+        <table class="table" style="margin:0;">
+          <thead><tr><th>Nama &amp; Email</th><th>Kontak</th><th>Peran</th><th>Toko / Kota</th><th class="number-cell">Transaksi</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
+          <tbody>
+            ${filtered.map(u => `
+              <tr>
+                <td>
+                  <div class="admin-user-cell">
+                    <div class="admin-user-avatar">${App.renderAvatarContent(u.name, u.avatar_url)}</div>
+                    <div style="min-width:0;">
+                      <div style="font-weight:700; color:var(--color-ink);">${App.escapeHtml(u.name)} <span style="font-size:11px; font-weight:500; color:var(--color-muted);">#${u.id}</span></div>
+                      <div style="font-size:12px; color:var(--color-muted); display:flex; align-items:center; flex-wrap:wrap; gap:2px;">
+                        <span>${App.escapeHtml(u.email)}</span>
+                        <button type="button" class="admin-copy-chip" data-copy-val="${App.escapeHtml(u.email)}" onclick="App.copyTextValue(this.dataset.copyVal, 'Email pengguna disalin.')" title="Salin email">Salin</button>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td style="font-size:12px; white-space:nowrap;">${App.escapeHtml(u.phone || u.whatsapp_number || '-')}</td>
+                <td><span class="badge ${u.role === 'vendor' ? 'badge-warning' : 'badge-forest'}">${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</span></td>
+                <td>${App.escapeHtml(u.store_name || u.city || '-')}</td>
+                <td class="number-cell">${u.total_orders || 0}</td>
+                <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span></td>
+                <td style="text-align:right; white-space:nowrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.openUserDetailModal(${u.id})" style="margin-right:4px;">Cek Akun</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)" style="margin-right:4px;">Reset Sandi</button>
+                  ${u.status === 'active'
+                    ? `<button type="button" class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
+                    : `<button type="button" class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="mobile-cards-view" style="padding:12px;">
+        ${filtered.map(u => `
+          <div class="mobile-data-card">
+            <div class="mobile-data-card-header">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <div class="admin-user-avatar">${App.renderAvatarContent(u.name, u.avatar_url)}</div>
+                <div style="min-width:0;">
+                  <div class="mobile-data-card-title">${App.escapeHtml(u.name)} <span style="font-size:11px; color:var(--color-muted);">#${u.id}</span></div>
+                  <div class="mobile-data-card-meta" style="word-break:break-all;">${App.escapeHtml(u.email)}</div>
+                </div>
+              </div>
+              <span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span>
+            </div>
+            <div class="mobile-data-card-body">
+              <div class="mobile-data-card-row">
+                <span style="color:var(--color-muted);">Peran</span>
+                <strong>${u.role === 'vendor' ? 'Penjual' : 'Pembeli'}</strong>
+              </div>
+              <div class="mobile-data-card-row">
+                <span style="color:var(--color-muted);">No. HP</span>
+                <span>${App.escapeHtml(u.phone || u.whatsapp_number || '-')}</span>
+              </div>
+              <div class="mobile-data-card-row">
+                <span style="color:var(--color-muted);">Toko / Kota</span>
+                <span>${App.escapeHtml(u.store_name || u.city || '-')}</span>
+              </div>
+              <div class="mobile-data-card-row">
+                <span style="color:var(--color-muted);">Transaksi</span>
+                <strong>${u.total_orders || 0}</strong>
+              </div>
+            </div>
+            <div class="mobile-data-card-actions">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Admin.openUserDetailModal(${u.id})">Cek Akun</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-val="${App.escapeHtml(u.email)}" onclick="App.copyTextValue(this.dataset.copyVal, 'Email pengguna disalin.')">Salin Email</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName)">Reset Sandi</button>
+              ${u.status === 'active'
+                ? `<button type="button" class="btn btn-danger btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'suspended', this.dataset.userName)">Ban</button>`
+                : `<button type="button" class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="Admin.setUserStatus(Number(this.dataset.userId), 'active', this.dataset.userName)">Aktifkan</button>`}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
   },
 
   renderOrdersTab() {
@@ -2550,6 +2652,89 @@ const Admin = {
     } catch (err) {
       App.toast(err.message, 'error');
     }
+  },
+
+  openUserDetailModal(userId) {
+    const users = (this._data && this._data.users) || [];
+    const u = users.find(item => Number(item.id) === Number(userId));
+    const body = document.getElementById('modal-admin-user-body');
+    if (!u || !body) {
+      App.toast('Data pengguna tidak ditemukan.', 'warning');
+      return;
+    }
+
+    const roleText = u.role === 'vendor' ? 'Penjual' : 'Pembeli';
+    const joinedAt = u.created_at ? App.formatDate(u.created_at) : '-';
+    const locationText = [u.city, u.province].filter(Boolean).join(', ') || '-';
+    const summaryText = `Nama: ${u.name} | Email: ${u.email}${u.phone ? ` | No. HP: ${u.phone}` : ''} | Peran: ${roleText}${u.store_name ? ` (${u.store_name})` : ''}`;
+
+    body.innerHTML = `
+      <div class="profile-hero-card" style="margin-bottom:14px;">
+        <div class="profile-avatar-circle" style="width:56px; height:56px; font-size:20px;">
+          ${App.renderAvatarContent(u.name, u.avatar_url)}
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:16px; font-weight:700; color:var(--color-ink);">${App.escapeHtml(u.name)} <span style="font-size:12px; font-weight:500; color:var(--color-muted);">#${u.id}</span></div>
+          <div style="font-size:12.5px; color:var(--color-muted); word-break:break-all;">${App.escapeHtml(u.email)}</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+            <span class="badge ${u.role === 'vendor' ? 'badge-warning' : 'badge-forest'}">${roleText}</span>
+            <span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-danger'}">${u.status === 'active' ? 'Aktif' : 'Ditangguhkan'}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-user-detail-grid">
+        <div class="admin-user-detail-item">
+          <div class="admin-user-detail-label">Nama Lengkap</div>
+          <div class="admin-user-detail-value">${App.escapeHtml(u.name)}</div>
+        </div>
+        <div class="admin-user-detail-item">
+          <div class="admin-user-detail-label">Email Login</div>
+          <div class="admin-user-detail-value">
+            ${App.escapeHtml(u.email)}
+            <button type="button" class="admin-copy-chip" data-copy-val="${App.escapeHtml(u.email)}" onclick="App.copyTextValue(this.dataset.copyVal, 'Email pengguna disalin.')">Salin</button>
+          </div>
+        </div>
+        <div class="admin-user-detail-item">
+          <div class="admin-user-detail-label">No. Handphone</div>
+          <div class="admin-user-detail-value">
+            ${u.phone ? `${App.escapeHtml(u.phone)} <button type="button" class="admin-copy-chip" data-copy-val="${App.escapeHtml(u.phone)}" onclick="App.copyTextValue(this.dataset.copyVal, 'No. HP pengguna disalin.')">Salin</button>` : '-'}
+          </div>
+        </div>
+        <div class="admin-user-detail-item">
+          <div class="admin-user-detail-label">${u.role === 'vendor' ? 'Toko &amp; WhatsApp' : 'Kota / Lokasi'}</div>
+          <div class="admin-user-detail-value">
+            ${u.role === 'vendor'
+              ? `${App.escapeHtml(u.store_name || '-')} (${App.escapeHtml(u.whatsapp_number || u.phone || '-')})`
+              : App.escapeHtml(locationText)}
+          </div>
+        </div>
+        <div class="admin-user-detail-item">
+          <div class="admin-user-detail-label">Verifikasi Email &amp; Pemulihan</div>
+          <div class="admin-user-detail-value">
+            ${u.email_verified ? 'Email Terverifikasi' : 'Belum Verifikasi OTP'} &bull; ${u.has_recovery_code ? 'Kode Pemulihan Aktif' : 'Belum Ada Kode'}
+          </div>
+        </div>
+        <div class="admin-user-detail-item">
+          <div class="admin-user-detail-label">Terdaftar &amp; Transaksi</div>
+          <div class="admin-user-detail-value">${App.escapeHtml(joinedAt)} &bull; ${u.total_orders || 0} transaksi</div>
+        </div>
+      </div>
+
+      ${u.status === 'suspended' && u.ban_reason ? `
+        <div style="margin-top:12px; padding:10px 12px; border-radius:10px; background:rgba(220,38,38,0.08); border:1px solid rgba(220,38,38,0.25); font-size:12.5px; color:var(--color-danger);">
+          <strong>Alasan Penangguhan:</strong> ${App.escapeHtml(u.ban_reason)}
+        </div>
+      ` : ''}
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid var(--color-border);">
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-val="${App.escapeHtml(u.email)}" onclick="App.copyTextValue(this.dataset.copyVal, 'Email pengguna disalin.')">Salin Email</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-val="${App.escapeHtml(summaryText)}" onclick="App.copyTextValue(this.dataset.copyVal, 'Ringkasan data akun disalin.')">Salin Ringkasan Akun</button>
+        <button type="button" class="btn btn-primary btn-sm" data-user-id="${u.id}" data-user-name="${App.escapeHtml(u.name)}" onclick="App.closeModal('modal-admin-user'); Admin.resetUserPassword(Number(this.dataset.userId), this.dataset.userName);">Reset Sandi</button>
+      </div>
+    `;
+
+    App.openModal('modal-admin-user');
   },
 
   async saveOtpWebhook(e) {

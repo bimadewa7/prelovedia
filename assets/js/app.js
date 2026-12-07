@@ -19,6 +19,33 @@ const App = {
   _inactivityBound: false,
   _lastActivityWriteAt: 0,
   _inactivityLoggingOut: false,
+  _pendingAvatarDataUrl: null,
+  _removeAvatar: false,
+
+  getSafeAvatarUrl(url) {
+    const val = String(url || '').trim();
+    if (!val) return '';
+    if (/^https?:\/\//i.test(val) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val)) {
+      return val;
+    }
+    return '';
+  },
+
+  renderAvatarContent(name, avatarUrl) {
+    const safeUrl = this.getSafeAvatarUrl(avatarUrl);
+    if (safeUrl) {
+      return `<img src="${this.escapeHtml(safeUrl)}" alt="${this.escapeHtml(name || 'Profil')}" class="avatar-img">`;
+    }
+    const initials = String(name || 'U')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(w => w[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'U';
+    return this.escapeHtml(initials);
+  },
 
   isStandalonePage() {
     const pathname = (window.location.pathname || '').toLowerCase();
@@ -1293,10 +1320,15 @@ const App = {
         railAuthLabel.title = this.currentUser.name;
       }
       if (railAvatarIcon) {
-        const initials = this.currentUser.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-        railAvatarIcon.textContent = initials;
-        railAvatarIcon.style.background = 'var(--color-primary, #2563EB)';
-        railAvatarIcon.style.color = '#FFFFFF';
+        const safeAvatar = this.getSafeAvatarUrl(this.currentUser.avatar_url);
+        railAvatarIcon.innerHTML = this.renderAvatarContent(this.currentUser.name, safeAvatar);
+        if (safeAvatar) {
+          railAvatarIcon.style.background = 'transparent';
+          railAvatarIcon.style.color = 'inherit';
+        } else {
+          railAvatarIcon.style.background = 'var(--color-primary, #2563EB)';
+          railAvatarIcon.style.color = '#FFFFFF';
+        }
       }
 
       let roleBadge = '';
@@ -1692,7 +1724,7 @@ const App = {
 
     dropdown.innerHTML = `
       <div class="dropdown-user-header">
-        <div class="dropdown-user-avatar">${this.escapeHtml(initials)}</div>
+        <div class="dropdown-user-avatar">${this.renderAvatarContent(u.name, u.avatar_url)}</div>
         <div class="dropdown-user-meta">
           <div class="dropdown-user-name">${this.escapeHtml(u.name)}</div>
           <div class="dropdown-user-email">${this.escapeHtml(u.email)}</div>
@@ -1797,10 +1829,13 @@ const App = {
     const body = document.getElementById('modal-user-profile-body');
     if (!body || !this.currentUser) return;
 
+    this._pendingAvatarDataUrl = null;
+    this._removeAvatar = false;
+
     const u = this.currentUser;
     const isVendor = u.role === 'vendor';
     const isAdmin = u.role === 'admin';
-    const initials = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const hasAvatar = Boolean(this.getSafeAvatarUrl(u.avatar_url));
 
     let roleBadgeText = 'Pembeli Terdaftar';
     let roleBadgeClass = 'badge-secondary';
@@ -1813,21 +1848,36 @@ const App = {
     }
 
     body.innerHTML = `
-      <!-- User Summary Card -->
-      <div style="display:flex; align-items:center; gap:16px; padding:16px; background:var(--color-bg, #F9FAFB); border:1px solid var(--color-border, #E5E7EB); border-radius:var(--radius-lg, 16px); margin-bottom:20px;">
-        <div style="width:52px; height:52px; border-radius:50%; background:var(--color-primary, #2563EB); color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700;">
-          ${this.escapeHtml(initials)}
+      <!-- Profile Hero Card & Photo Control -->
+      <div class="profile-hero-card">
+        <div class="profile-avatar-wrap">
+          <div class="profile-avatar-circle" id="profile-avatar-preview">
+            ${this.renderAvatarContent(u.name, u.avatar_url)}
+          </div>
+          <input type="file" id="edit-profile-avatar-file" accept="image/png,image/jpeg,image/webp" hidden onchange="App.handleProfileAvatarSelect(event)">
+          <button type="button" class="profile-avatar-cam-btn" title="Ganti foto profil" aria-label="Ganti foto profil" onclick="document.getElementById('edit-profile-avatar-file')?.click()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+          </button>
         </div>
         <div style="flex:1; min-width:0;">
-          <div style="font-size:16px; font-weight:700; color:var(--color-ink, #111827);">${this.escapeHtml(u.name)}</div>
-          <div style="font-size:13px; color:var(--color-muted, #4B5563);">${this.escapeHtml(u.email)}</div>
-          <div style="margin-top:4px;"><span class="badge ${roleBadgeClass}">${this.escapeHtml(roleBadgeText)}</span></div>
+          <div style="font-size:16px; font-weight:700; color:var(--color-ink, #111827); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${this.escapeHtml(u.name)}</div>
+          <div style="font-size:12.5px; color:var(--color-muted, #4B5563); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${this.escapeHtml(u.email)}</div>
+          <div style="margin-top:5px;"><span class="badge ${roleBadgeClass}">${this.escapeHtml(roleBadgeText)}</span></div>
+          <div class="profile-avatar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" style="min-height:30px; font-size:11.5px; padding:4px 10px;" onclick="document.getElementById('edit-profile-avatar-file')?.click()">
+              ${hasAvatar ? 'Ganti Foto Profil' : 'Unggah Foto Profil'}
+            </button>
+            <button type="button" id="btn-clear-profile-avatar" class="btn btn-secondary btn-sm" style="min-height:30px; font-size:11.5px; padding:4px 10px; color:var(--color-danger); ${hasAvatar ? '' : 'display:none;'}" onclick="App.clearProfileAvatar()">
+              Hapus Foto
+            </button>
+          </div>
+          <div id="profile-avatar-status" class="profile-avatar-status">Format JPG, PNG, atau WEBP (maks. 5 MB).</div>
         </div>
       </div>
 
       <!-- Quick Workspaces Access Hub -->
-      <div style="margin-bottom:24px;">
-        <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:10px;">Akses Ruang Kerja</div>
+      <div style="margin-bottom:20px;">
+        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:8px;">Akses Ruang Kerja</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           ${isVendor ? `
             <a href="vendor.html" class="btn btn-secondary btn-sm" style="padding:10px; text-align:left; justify-content:space-between; font-size:13px; font-weight:600; border-radius:12px;">
@@ -1864,60 +1914,84 @@ const App = {
       </div>
 
       <!-- Edit Profile Section -->
-      <div style="margin-bottom:20px; border-top:1px solid var(--color-faint-border, #EBEBEB); padding-top:18px;">
-        <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:var(--color-muted, #4B5563); letter-spacing:0.04em; margin-bottom:12px;">Ubah Informasi Profil</div>
+      <div style="margin-bottom:16px;">
         <form onsubmit="App.updateProfile(event)">
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" for="edit-profile-name" style="font-size:12px;">Nama Lengkap *</label>
-            <input type="text" id="edit-profile-name" class="form-control" value="${this.escapeHtml(u.name)}" required style="font-size:13px; padding:8px 14px;">
-          </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" for="edit-profile-email" style="font-size:12px;">Email *</label>
-            <input type="email" id="edit-profile-email" class="form-control" value="${this.escapeHtml(u.email || '')}" required placeholder="nama@gmail.com" style="font-size:13px; padding:8px 14px;">
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="edit-profile-phone" style="font-size:12px;">No. Handphone (Opsional)</label>
-              <input type="tel" id="edit-profile-phone" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" style="font-size:13px; padding:8px 14px;">
-            </div>
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label" for="edit-profile-city" style="font-size:12px;">Kota / Kabupaten ${isVendor ? '*' : '(Opsional)'}</label>
-              <input type="text" id="edit-profile-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" ${isVendor ? 'required' : ''} style="font-size:13px; padding:8px 14px;">
-            </div>
-          </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" for="edit-profile-address" style="font-size:12px;">Alamat Pengiriman (Opsional)</label>
-            <textarea id="edit-profile-address" class="form-control" rows="2" placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kode Pos..." style="font-size:13px; padding:8px 14px;">${this.escapeHtml(u.shipping_address || '')}</textarea>
-          </div>
-          ${isVendor ? `
+          <div class="profile-form-card">
+            <div class="profile-form-card-title">Data Diri &amp; Alamat</div>
             <div class="form-group" style="margin-bottom:12px;">
-              <label class="form-label" for="edit-profile-store" style="font-size:12px;">Nama Toko</label>
-              <input type="text" id="edit-profile-store" class="form-control" value="${this.escapeHtml(u.store_name || '')}" style="font-size:13px; padding:8px 14px;">
+              <label class="form-label" for="edit-profile-name" style="font-size:12px;">Nama Lengkap *</label>
+              <input type="text" id="edit-profile-name" class="form-control" value="${this.escapeHtml(u.name)}" required style="font-size:13px; padding:9px 12px;">
             </div>
-            <div class="form-group" style="margin-bottom:12px;">
-              <label class="form-label" for="edit-profile-wa" style="font-size:12px;">Nomor WhatsApp Toko</label>
-              <input type="text" id="edit-profile-wa" class="form-control" value="${this.escapeHtml(u.whatsapp_number || '')}" placeholder="628..." style="font-size:13px; padding:8px 14px;">
+            <div class="profile-form-grid-2" style="margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="edit-profile-phone" style="font-size:12px;">No. Handphone</label>
+                <input type="tel" id="edit-profile-phone" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" style="font-size:13px; padding:9px 12px;">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="edit-profile-city" style="font-size:12px;">Kota / Kabupaten ${isVendor ? '*' : ''}</label>
+                <input type="text" id="edit-profile-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" ${isVendor ? 'required' : ''} style="font-size:13px; padding:9px 12px;">
+              </div>
             </div>
-          ` : ''}
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" for="edit-profile-current-pwd" style="font-size:12px;">Kata Sandi Saat Ini (Wajib jika ganti Email / Kata Sandi)</label>
-            <input type="password" id="edit-profile-current-pwd" class="form-control" placeholder="Masukkan kata sandi saat ini" autocomplete="current-password" style="font-size:13px; padding:8px 14px;">
+            <div class="form-group" style="margin-bottom:${isVendor ? '12px' : '0'};">
+              <label class="form-label" for="edit-profile-address" style="font-size:12px;">Alamat Pengiriman</label>
+              <textarea id="edit-profile-address" class="form-control" rows="2" placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kode Pos..." style="font-size:13px; padding:9px 12px;">${this.escapeHtml(u.shipping_address || '')}</textarea>
+            </div>
+            ${isVendor ? `
+              <div class="profile-form-grid-2" style="margin-top:12px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="edit-profile-store" style="font-size:12px;">Nama Toko</label>
+                  <input type="text" id="edit-profile-store" class="form-control" value="${this.escapeHtml(u.store_name || '')}" style="font-size:13px; padding:9px 12px;">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="edit-profile-wa" style="font-size:12px;">No. WhatsApp Toko</label>
+                  <input type="text" id="edit-profile-wa" class="form-control" value="${this.escapeHtml(u.whatsapp_number || '')}" placeholder="628..." style="font-size:13px; padding:9px 12px;">
+                </div>
+              </div>
+            ` : ''}
           </div>
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Ganti Kata Sandi Baru (Kosongkan jika tidak diganti)</label>
-            <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Kata sandi baru (min. 8 karakter)" minlength="8" autocomplete="new-password" style="font-size:13px; padding:8px 14px;">
-          </div>
-          <div style="margin-bottom:16px; padding:12px; background:var(--color-muted-surface, #F8FAFC); border:1px solid var(--color-border, #E2E8F0); border-radius:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-              <label class="form-label" for="edit-profile-otp" style="font-size:12px; margin:0;">Kode OTP Email (Wajib jika ganti Email / Kata Sandi)</label>
-              <button type="button" id="btn-send-profile-otp" class="btn btn-secondary btn-sm" style="min-height:32px; font-size:12px; padding:4px 10px;" onclick="App.requestProfileOtp()">Kirim Kode OTP</button>
+
+          <details id="details-profile-security" class="profile-security-card">
+            <summary class="profile-security-summary">
+              <div class="profile-security-summary-left">
+                <span class="profile-security-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                </span>
+                <div style="min-width:0;">
+                  <div style="font-size:13px; font-weight:700; color:var(--color-ink, #111827);">Keamanan Akun (Email &amp; Kata Sandi)</div>
+                  <div style="font-size:11.5px; color:var(--color-muted, #4B5563); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${this.escapeHtml(u.email || '')}</div>
+                </div>
+              </div>
+              <span class="profile-security-pill">Ubah</span>
+            </summary>
+            <div class="profile-security-body">
+              <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label" for="edit-profile-email" style="font-size:12px;">Email *</label>
+                <input type="email" id="edit-profile-email" class="form-control" value="${this.escapeHtml(u.email || '')}" required placeholder="nama@gmail.com" style="font-size:13px; padding:9px 12px;">
+              </div>
+              <div class="profile-form-grid-2" style="margin-bottom:12px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="edit-profile-current-pwd" style="font-size:12px;">Kata Sandi Saat Ini</label>
+                  <input type="password" id="edit-profile-current-pwd" class="form-control" placeholder="Wajib jika ganti email/sandi" autocomplete="current-password" style="font-size:13px; padding:9px 12px;">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="edit-profile-pwd" style="font-size:12px;">Kata Sandi Baru</label>
+                  <input type="password" id="edit-profile-pwd" class="form-control" placeholder="Min. 8 karakter" minlength="8" autocomplete="new-password" style="font-size:13px; padding:9px 12px;">
+                </div>
+              </div>
+              <div class="profile-otp-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                  <label class="form-label" for="edit-profile-otp" style="font-size:12px; margin:0;">Kode OTP Email (Wajib jika ganti Email / Sandi)</label>
+                  <button type="button" id="btn-send-profile-otp" class="btn btn-secondary btn-sm" style="min-height:32px; font-size:12px; padding:4px 10px;" onclick="App.requestProfileOtp()">Kirim Kode OTP</button>
+                </div>
+                <input type="text" id="edit-profile-otp" class="form-control" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode OTP" style="font-size:13px; padding:8px 12px; letter-spacing:2px;">
+                <div id="profile-otp-status" style="font-size:11.5px; color:var(--color-muted, #4B5563); margin-top:6px; line-height:1.4;">
+                  Jika mengubah email, OTP dikirim ke email baru. Jika hanya ganti kata sandi, OTP dikirim ke email saat ini.
+                </div>
+              </div>
             </div>
-            <input type="text" id="edit-profile-otp" class="form-control" inputmode="numeric" maxlength="6" placeholder="Masukkan 6 digit kode OTP" style="font-size:13px; padding:8px 14px; letter-spacing:2px;">
-            <div id="profile-otp-status" style="font-size:11.5px; color:var(--color-muted, #4B5563); margin-top:6px; line-height:1.4;">
-              Jika mengubah email, OTP dikirim ke email baru. Jika hanya ganti kata sandi, OTP dikirim ke email saat ini.
-            </div>
-          </div>
-          <button type="submit" class="btn btn-primary btn-block btn-sm">Simpan Perubahan Profil</button>
+          </details>
+
+          <button type="submit" id="btn-save-profile" class="btn btn-primary btn-block" style="min-height:42px; font-weight:700;">Simpan Perubahan Profil</button>
         </form>
       </div>
 
@@ -2134,6 +2208,81 @@ const App = {
     }
   },
 
+  async handleProfileAvatarSelect(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      this.toast('Ukuran foto profil maksimal 5 MB.', 'warning');
+      e.target.value = '';
+      return;
+    }
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '')) {
+      this.toast('Pilih gambar berformat JPG, PNG, atau WEBP.', 'warning');
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const size = 320;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minDim = Math.min(img.width, img.height);
+            const sx = (img.width - minDim) / 2;
+            const sy = (img.height - minDim) / 2;
+            ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', 0.88));
+          };
+          img.onerror = () => reject(new Error('Gagal memproses file gambar.'));
+          img.src = String(reader.result || '');
+        };
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.readAsDataURL(file);
+      });
+
+      this._pendingAvatarDataUrl = dataUrl;
+      this._removeAvatar = false;
+
+      const previewEl = document.getElementById('profile-avatar-preview');
+      if (previewEl) {
+        previewEl.innerHTML = this.renderAvatarContent(this.currentUser ? this.currentUser.name : 'Profil', dataUrl);
+      }
+      const clearBtn = document.getElementById('btn-clear-profile-avatar');
+      if (clearBtn) clearBtn.style.display = '';
+      const statusEl = document.getElementById('profile-avatar-status');
+      if (statusEl) {
+        statusEl.textContent = 'Foto baru siap disimpan. Klik "Simpan Perubahan Profil".';
+        statusEl.style.color = 'var(--color-primary, #2563EB)';
+      }
+    } catch (err) {
+      this.toast(err.message || 'Gagal memproses foto profil.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  },
+
+  clearProfileAvatar() {
+    this._pendingAvatarDataUrl = null;
+    this._removeAvatar = true;
+    const previewEl = document.getElementById('profile-avatar-preview');
+    if (previewEl && this.currentUser) {
+      previewEl.innerHTML = this.renderAvatarContent(this.currentUser.name, '');
+    }
+    const clearBtn = document.getElementById('btn-clear-profile-avatar');
+    if (clearBtn) clearBtn.style.display = 'none';
+    const statusEl = document.getElementById('profile-avatar-status');
+    if (statusEl) {
+      statusEl.textContent = 'Foto profil akan dihapus saat Anda menyimpan perubahan.';
+      statusEl.style.color = 'var(--color-danger, #DC2626)';
+    }
+  },
+
   async updateProfile(e) {
     e.preventDefault();
     const nameInput = document.getElementById('edit-profile-name');
@@ -2146,6 +2295,8 @@ const App = {
     const currentPwdInput = document.getElementById('edit-profile-current-pwd');
     const pwdInput = document.getElementById('edit-profile-pwd');
     const otpInput = document.getElementById('edit-profile-otp');
+    const securityDetails = document.getElementById('details-profile-security');
+    const saveBtn = document.getElementById('btn-save-profile');
 
     const newEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
     const currentEmail = (this.currentUser && this.currentUser.email) ? String(this.currentUser.email).trim().toLowerCase() : '';
@@ -2155,11 +2306,13 @@ const App = {
 
     if (newPassword && newPassword.length < 8) {
       this.toast('Kata sandi baru minimal 8 karakter.', 'warning');
+      if (securityDetails) securityDetails.open = true;
       if (pwdInput) pwdInput.focus();
       return;
     }
 
     if ((newEmail && newEmail !== currentEmail) || newPassword) {
+      if (securityDetails) securityDetails.open = true;
       if (!currentPassword) {
         this.toast('Masukkan kata sandi saat ini untuk mengubah email atau kata sandi.', 'warning');
         if (currentPwdInput) currentPwdInput.focus();
@@ -2185,14 +2338,33 @@ const App = {
       otp_code: otpCode || undefined
     };
 
+    if (this._pendingAvatarDataUrl) {
+      payload.avatar_url = this._pendingAvatarDataUrl;
+    } else if (this._removeAvatar) {
+      payload.avatar_url = '';
+    }
+
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+    }
+
     try {
       const res = await this.api('api/auth.php?action=update_profile', 'POST', payload);
       this.currentUser = res.user;
+      this._pendingAvatarDataUrl = null;
+      this._removeAvatar = false;
       this.toast('Profil berhasil diperbarui.', 'success');
       this.closeModal('modal-user-profile');
       this.renderHeader();
+      this.renderProfileDropdown();
     } catch (err) {
       this.toast(err.message, 'error');
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Simpan Perubahan Profil';
+      }
     }
   },
 

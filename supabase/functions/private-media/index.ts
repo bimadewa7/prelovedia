@@ -169,10 +169,13 @@ Deno.serve(async (req) => {
     if (!ALL_BUCKETS.has(bucket)) {
       return jsonRes(req, { success: false, message: 'Bucket tidak diizinkan.' }, 400);
     }
-    if ((bucket === 'vendor-qris' || bucket === 'product-images' || bucket === 'cms-banners') && user.role !== 'vendor' && !isAdmin) {
+    const rawPrefix = String(body.prefix || 'img').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const prefix = rawPrefix.slice(0, 32) || 'img';
+    const isAvatarUpload = (bucket === 'product-images' && prefix === 'avatar');
+    if ((bucket === 'vendor-qris' || bucket === 'cms-banners' || (bucket === 'product-images' && !isAvatarUpload)) && user.role !== 'vendor' && !isAdmin) {
       return jsonRes(req, { success: false, message: 'Hanya penjual atau admin yang dapat mengunggah media toko/katalog.' }, 403);
     }
-    if (isSuspendedStore && bucket !== 'payment-proofs') {
+    if (isSuspendedStore && bucket !== 'payment-proofs' && !isAvatarUpload) {
       return jsonRes(req, { success: false, message: 'Toko sedang ditangguhkan sehingga tidak dapat mengunggah media toko.' }, 403);
     }
 
@@ -211,9 +214,7 @@ Deno.serve(async (req) => {
       return jsonRes(req, { success: false, message: 'Header biner file tidak sesuai dengan format gambar yang dinyatakan.' }, 400);
     }
 
-    const rawPrefix = String(body.prefix || 'img').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    const prefix = rawPrefix.slice(0, 32) || 'img';
-    const ownerSeg = (bucket === 'payment-proofs')
+    const ownerSeg = (bucket === 'payment-proofs' || isAvatarUpload)
       ? `u_${uid}`
       : (isAdmin ? 'admin' : `v_${vid || uid}`);
     const rand = crypto.randomUUID().replace(/-/g, '').slice(0, 10);

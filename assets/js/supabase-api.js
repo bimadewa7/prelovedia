@@ -34,6 +34,13 @@
         return { success: true, user: null };
       }
       if (action === 'request_profile_otp' || action === 'update_profile' || action === 'upgrade_to_vendor') {
+        if (action === 'update_profile' && typeof payload.avatar_url === 'string' && payload.avatar_url.startsWith('data:')) {
+          const uploadedAvatar = await bridge.uploadMedia('product-images', payload.avatar_url, 'avatar');
+          if (!uploadedAvatar) {
+            throw new Error('Gagal mengunggah foto profil ke server penyimpanan.');
+          }
+          payload.avatar_url = uploadedAvatar;
+        }
         return await bridge.rpc('rpc_profile_security_action', {
           p_action: action,
           p_token: token,
@@ -337,6 +344,11 @@
 
     // 9. Admin Operations
     if (urlPath.includes('admin.php')) {
+      if (action === 'users') {
+        return await bridge.rpc('rpc_admin_list_users', {
+          p_token: token
+        });
+      }
       if (action === 'update_login_image' && typeof payload.login_showcase_image === 'string' && payload.login_showcase_image.startsWith('data:')) {
         payload.login_showcase_image = await bridge.uploadMedia('cms-banners', payload.login_showcase_image, 'showcase');
       }

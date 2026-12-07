@@ -200,6 +200,17 @@
     </div>
   </div>
 
+  <!-- Modal: Cek Data & Bantuan Akun Pengguna -->
+  <div id="modal-admin-user" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Cek Data &amp; Bantuan Akun Pengguna</h3>
+        <button type="button" class="modal-close" onclick="App.closeModal('modal-admin-user')" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-admin-user-body"></div>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>

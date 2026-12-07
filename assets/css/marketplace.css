@@ -6441,13 +6441,13 @@ body.shop-body::before {
 }
 
 /* ============================================================
-   Desktop Ambient Calligraphy ("阮梅" + Seal "选", >= 1460px gutter-safe)
+   Desktop Ambient Calligraphy ("阮梅" + Seal "选", ~1/4 page subtle watermark >= 1280px)
    ============================================================ */
 .shop-ambient-art {
   display: none;
 }
 
-@media (min-width: 1460px) {
+@media (min-width: 1280px) {
   .shop-ambient-art {
     display: block;
     position: fixed;
@@ -6460,24 +6460,24 @@ body.shop-body::before {
 
   .shop-ambient-mei-right {
     position: absolute;
-    right: clamp(4px, 0.8vw, 22px);
+    right: clamp(-36px, -1.6vw, -8px);
     left: auto;
     top: 50%;
-    transform: translateY(-54%);
+    transform: translateY(-50%);
     z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
   }
 
   .shop-ambient-mei-char {
     font-family: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', 'DFKai-SB', serif;
-    font-size: clamp(74px, calc((100vw - 1320px) * 0.42), 205px);
-    line-height: 0.94;
+    font-size: clamp(240px, 23vw, 430px);
+    line-height: 0.9;
     font-weight: 400;
     font-synthesis-weight: none;
-    background: linear-gradient(180deg, rgba(30, 58, 138, 0.16) 0%, rgba(15, 23, 42, 0.1) 100%);
+    background: linear-gradient(180deg, rgba(30, 58, 138, 0.068) 0%, rgba(15, 23, 42, 0.038) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -6486,22 +6486,22 @@ body.shop-body::before {
   .shop-ambient-seal {
     display: block;
     position: relative;
-    margin-top: 8px;
-    width: clamp(38px, 2.8vw, 56px);
-    height: clamp(38px, 2.8vw, 56px);
-    opacity: 0.28;
+    margin-top: 6px;
+    width: clamp(46px, 3.2vw, 62px);
+    height: clamp(46px, 3.2vw, 62px);
+    opacity: 0.19;
     transform: rotate(-3deg);
     pointer-events: none;
   }
 
   :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-mei-char {
-    background: linear-gradient(180deg, rgba(147, 197, 253, 0.18) 0%, rgba(148, 163, 184, 0.08) 100%);
+    background: linear-gradient(180deg, rgba(147, 197, 253, 0.085) 0%, rgba(148, 163, 184, 0.035) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
 
   :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-ambient-seal {
-    opacity: 0.22;
+    opacity: 0.16;
   }
 }

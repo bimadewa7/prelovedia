@@ -1463,7 +1463,6 @@ const App = {
       applyBadge('bottom-btn-manage', 0, 'shop-bottom-badge');
       ['mobile-manage-vendor', 'mobile-manage-erp', 'mobile-manage-admin', 'mobile-manage-admin-erp', 'drawer-btn-vendor', 'drawer-btn-erp', 'drawer-btn-admin', 'drawer-btn-admin-erp'].forEach(id => applyBadge(id, 0, 'shop-inline-badge'));
     }
-    applyBadge('rail-btn-auth', (isVendor || isAdmin) ? totalCount : 0, 'shop-rail-badge');
   },
 
   toggleMobileManageMenu(e) {

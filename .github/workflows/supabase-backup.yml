@@ -100,8 +100,10 @@ jobs:
             exit 1
           fi
           cat <<'EOF' > "backup_work/db/pre_restore_extensions.sql"
-          CREATE EXTENSION IF NOT EXISTS pgcrypto;
-          CREATE EXTENSION IF NOT EXISTS pg_net;
+          CREATE SCHEMA IF NOT EXISTS extensions;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+          CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+          CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
           EOF
           psql "$SUPABASE_DB_URL" -Atc "
             SELECT 'REVOKE ALL ON FUNCTION ' || p.oid::regprocedure || ' FROM PUBLIC, anon, authenticated;'

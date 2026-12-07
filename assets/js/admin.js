@@ -1657,7 +1657,7 @@ const Admin = {
                           ${w.admin_note ? `<div style="font-size:11px; color:var(--color-muted);">${App.escapeHtml(w.admin_note)}</div>` : ''}
                         </td>
                         <td style="text-align:right; white-space:nowrap;">
-                          ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA</a>` : ''}
+                          ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA</a>` : ''}
                           ${w.status === 'pending' ? `
                             <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
                             <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
@@ -1702,7 +1702,7 @@ const Admin = {
                     <div class="mobile-data-card-actions">
                       ${safeQrisHref ? `<a href="${App.escapeHtml(safeQrisHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">QRIS</a>` : ''}
                       ${safeProofHref ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Bukti</a>` : ''}
-                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA</a>` : ''}
+                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA</a>` : ''}
                       ${w.status === 'pending' ? `
                         <button type="button" class="btn btn-primary btn-sm" onclick="Admin.openWithdrawProcessModal(${w.id})">Proses &amp; Kirim Bukti</button>
                         <button type="button" class="btn btn-danger btn-sm" onclick="Admin.processWithdrawal(${w.id}, 'reject')">Tolak</button>
@@ -1871,7 +1871,7 @@ const Admin = {
         `}
         ${waUrl ? `
           <div style="margin-top:10px;">
-            <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA Vendor (Kirim Bukti via WA) &rarr;</a>
+            <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="border-color:var(--color-success); color:var(--color-success);">Chat WA Vendor (Kirim Bukti via WA) &rarr;</a>
           </div>
         ` : ''}
       </div>
@@ -2626,18 +2626,18 @@ const Admin = {
   async resetUserPassword(userId, userName = '') {
     const suggested = 'Plv' + Math.floor(10000 + Math.random() * 90000);
     const input = await App.prompt(
-      `Masukkan kata sandi baru (minimal 6 karakter) untuk akun "${userName || 'Pengguna'}":`,
+      `Masukkan kata sandi baru (minimal 8 karakter) untuk akun "${userName || 'Pengguna'}":`,
       {
         title: 'Reset Kata Sandi Pengguna',
-        placeholder: 'Minimal 6 karakter...',
+        placeholder: 'Minimal 8 karakter...',
         confirmText: 'Reset Sandi',
         defaultValue: suggested
       }
     );
     if (input === null) return;
     const newPassword = input.trim();
-    if (newPassword.length < 6) {
-      App.toast('Kata sandi baru minimal 6 karakter.', 'warning');
+    if (newPassword.length < 8) {
+      App.toast('Kata sandi baru minimal 8 karakter.', 'warning');
       return;
     }
 
@@ -2734,7 +2734,7 @@ const Admin = {
       </div>
     `;
 
-    App.openModal('modal-admin-user');
+    App.showModal('modal-admin-user');
   },
 
   async saveOtpWebhook(e) {
@@ -3332,8 +3332,12 @@ const Admin = {
     if (newStatus === 'ditolak') {
       const reason = await App.prompt(
         'Masukkan alasan menyembunyikan ulasan ini (opsional):',
-        'Sembunyikan Ulasan',
-        'Contoh: Mengandung kata kasar / spam'
+        {
+          title: 'Sembunyikan Ulasan',
+          placeholder: 'Contoh: Mengandung kata kasar / spam',
+          confirmText: 'Sembunyikan',
+          allowEmpty: true
+        }
       );
       if (reason === null) return;
       note = String(reason || '').trim();
@@ -3373,10 +3377,9 @@ const Admin = {
       const uCnt = (tables.users || []).length;
       const pCnt = (tables.products || []).length;
       const oCnt = (tables.orders || []).length;
-      const jCnt = (tables.journal_entries || []).length;
       const pjCnt = (tables.platform_journal_entries || []).length;
       const audCnt = (tables.admin_audit_logs || []).length;
-      App.toast(`Backup JSON berhasil diunduh (${uCnt} akun, ${pCnt} produk, ${oCnt} pesanan, ${jCnt} jurnal UMKM, ${pjCnt} jurnal platform, ${audCnt} log audit).`, 'success');
+      App.toast(`Backup JSON berhasil diunduh (${uCnt} akun, ${pCnt} produk, ${oCnt} pesanan, ${pjCnt} jurnal platform, ${audCnt} log audit).`, 'success');
     } catch (err) {
       App.toast('Gagal membuat backup database: ' + err.message, 'error');
     }

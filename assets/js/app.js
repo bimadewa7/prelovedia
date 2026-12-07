@@ -25,7 +25,7 @@ const App = {
   getSafeAvatarUrl(url) {
     const val = String(url || '').trim();
     if (!val) return '';
-    if (/^https?:\/\//i.test(val) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val)) {
+    if (/^https:\/\//i.test(val) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val)) {
       return val;
     }
     return '';
@@ -1924,13 +1924,17 @@ const App = {
             </div>
             <div class="profile-form-grid-2" style="margin-bottom:12px;">
               <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label" for="edit-profile-phone" style="font-size:12px;">No. Handphone</label>
-                <input type="tel" id="edit-profile-phone" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" style="font-size:13px; padding:9px 12px;">
+                <label class="form-label" for="edit-profile-province" style="font-size:12px;">Provinsi</label>
+                <input type="text" id="edit-profile-province" class="form-control" value="${this.escapeHtml(u.province || '')}" placeholder="Contoh: Jawa Barat" style="font-size:13px; padding:9px 12px;">
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" for="edit-profile-city" style="font-size:12px;">Kota / Kabupaten ${isVendor ? '*' : ''}</label>
                 <input type="text" id="edit-profile-city" class="form-control" value="${this.escapeHtml(u.city || '')}" placeholder="Contoh: Bandung" ${isVendor ? 'required' : ''} style="font-size:13px; padding:9px 12px;">
               </div>
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="edit-profile-phone" style="font-size:12px;">No. Handphone</label>
+              <input type="tel" id="edit-profile-phone" class="form-control" value="${this.escapeHtml(u.phone || '')}" placeholder="081234567890" style="font-size:13px; padding:9px 12px;">
             </div>
             <div class="form-group" style="margin-bottom:${isVendor ? '12px' : '0'};">
               <label class="form-label" for="edit-profile-address" style="font-size:12px;">Alamat Pengiriman</label>
@@ -2288,6 +2292,7 @@ const App = {
     const nameInput = document.getElementById('edit-profile-name');
     const emailInput = document.getElementById('edit-profile-email');
     const phoneInput = document.getElementById('edit-profile-phone');
+    const provinceInput = document.getElementById('edit-profile-province');
     const cityInput = document.getElementById('edit-profile-city');
     const addressInput = document.getElementById('edit-profile-address');
     const storeInput = document.getElementById('edit-profile-store');
@@ -2329,6 +2334,7 @@ const App = {
       name: nameInput ? nameInput.value.trim() : '',
       email: newEmail || undefined,
       phone: phoneInput ? phoneInput.value.trim() : undefined,
+      province: (provinceInput && provinceInput.value.trim()) ? provinceInput.value.trim() : undefined,
       city: cityInput ? cityInput.value.trim() : undefined,
       shipping_address: addressInput ? addressInput.value.trim() : undefined,
       store_name: storeInput ? storeInput.value.trim() : undefined,

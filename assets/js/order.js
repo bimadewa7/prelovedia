@@ -644,7 +644,7 @@ const Order = {
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                   ${waHref ? `
-                    <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-secondary btn-lg" style="flex:1; min-width:190px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-color:var(--color-success); color:var(--color-success);">
+                    <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg" style="flex:1; min-width:190px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border-color:var(--color-success); color:var(--color-success);">
                       <span>Chat WA Admin Escrow &rarr;</span>
                     </a>
                   ` : ''}
@@ -834,9 +834,10 @@ const Order = {
           const cleanVendorWa = App.normalizePhone(o.whatsapp_number);
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:16px; background:var(--color-danger-bg, #FDF0EF); border:1px solid var(--color-border); border-radius:8px;">
-              <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px; font-size:15px;">&#10003; Pengajuan Retur Disetujui${o.refund_amount ? ` &bull; Refund ${App.formatRupiah(o.refund_amount)}` : ''}</div>
+              <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px; font-size:15px;">&#10003; Pengajuan Retur Disetujui${o.total ? ` &bull; Refund ${App.formatRupiah(o.total)}` : ''}</div>
               <p style="font-size:13px; color:var(--color-ink); margin-bottom:6px;">
-                ${o.refund_reason ? App.escapeHtml(o.refund_reason) : 'Pengembalian barang pesanan ini telah disetujui. Silakan hubungi penjual atau Admin Escrow untuk proses pengembalian dana.'}
+                ${o.refund_note ? App.escapeHtml(o.refund_note) : 'Pengembalian barang pesanan ini telah disetujui. Silakan hubungi penjual atau Admin Escrow untuk proses pengembalian dana.'}
+                ${o.refund_reference ? `<span style="display:block; margin-top:4px; font-size:12px; color:var(--color-muted);">Ref. Refund: <strong>${App.escapeHtml(o.refund_reference)}</strong></span>` : ''}
               </p>
               ${cleanVendorWa ? `
                 <a href="https://wa.me/${cleanVendorWa}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:var(--color-success); border-color:var(--color-success); color:#FFFFFF;">
@@ -852,9 +853,8 @@ const Order = {
               <div>
                 <div style="font-weight:700; color:var(--color-success); font-size:14px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis)' : ''}</div>
                 <div style="font-size:12px; color:var(--color-muted);">Dana Escrow telah diteruskan ke penjual setelah konfirmasi selesai.</div>
-                ${rejRet ? `<div style="font-size:12px; color:var(--color-danger); margin-top:4px;">Pengajuan retur ditolak: ${App.escapeHtml(rejRet.review_note || '-')}</div>` : ''}
+                ${rejRet ? `<div style="font-size:12px; color:var(--color-danger); margin-top:4px;">Pengajuan retur ditolak: ${App.escapeHtml(rejRet.review_notes || rejRet.review_note || '-')}</div>` : ''}
               </div>
-              ${rejRet ? `<button type="button" class="btn btn-secondary btn-sm" onclick="Order.escalateReturn(${o.id})">Ajukan Mediasi Admin</button>` : ''}
             </div>
           `;
         } else if (o.order_status === 'menunggu_pembayaran' || o.order_status === 'menunggu_konfirmasi') {

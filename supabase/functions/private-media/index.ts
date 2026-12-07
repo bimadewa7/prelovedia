@@ -172,21 +172,27 @@ Deno.serve(async (req) => {
     const rawPrefix = String(body.prefix || 'img').toLowerCase().replace(/[^a-z0-9_-]/g, '');
     const prefix = rawPrefix.slice(0, 32) || 'img';
     const isAvatarUpload = (bucket === 'product-images' && prefix === 'avatar');
-    if ((bucket === 'vendor-qris' || bucket === 'cms-banners' || (bucket === 'product-images' && !isAvatarUpload)) && user.role !== 'vendor' && !isAdmin) {
+    if (bucket === 'cms-banners' && !isAdmin) {
+      return jsonRes(req, { success: false, message: 'Hanya administrator yang dapat mengunggah banner CMS.' }, 403);
+    }
+    if ((bucket === 'vendor-qris' || (bucket === 'product-images' && !isAvatarUpload)) && user.role !== 'vendor' && !isAdmin) {
       return jsonRes(req, { success: false, message: 'Hanya penjual atau admin yang dapat mengunggah media toko/katalog.' }, 403);
     }
     if (isSuspendedStore && bucket !== 'payment-proofs' && !isAvatarUpload) {
       return jsonRes(req, { success: false, message: 'Toko sedang ditangguhkan sehingga tidak dapat mengunggah media toko.' }, 403);
     }
 
-    const { data: rlData } = await admin.rpc('internal_check_rate_limit', {
+    const { data: rlData, error: rlErr } = await admin.rpc('internal_check_rate_limit', {
       p_identifier: `uid:${uid}`,
-      p_action_type: 'media_upload',
-      p_max_attempts: 40,
+      p_action_type: isAvatarUpload ? 'avatar_upload' : 'media_upload',
+      p_max_attempts: isAvatarUpload ? 10 : 40,
       p_window_minutes: 10,
       p_lock_minutes: 10,
     });
-    if (rlData && rlData.allowed === false) {
+    if (rlErr || !rlData) {
+      return jsonRes(req, { success: false, message: 'Layanan pembatasan unggahan sedang sibuk. Silakan coba lagi.' }, 503);
+    }
+    if (rlData.allowed === false) {
       return jsonRes(req, { success: false, message: 'Terlalu banyak unggahan dalam waktu singkat. Coba lagi dalam beberapa menit.' }, 429);
     }
 
@@ -207,8 +213,9 @@ Deno.serve(async (req) => {
     } catch {
       return jsonRes(req, { success: false, message: 'Data base64 gambar tidak valid.' }, 400);
     }
-    if (bytes.byteLength === 0 || bytes.byteLength > 5 * 1024 * 1024) {
-      return jsonRes(req, { success: false, message: 'Ukuran gambar maksimal 5 MB.' }, 400);
+    const maxBytes = isAvatarUpload ? 1 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
+      return jsonRes(req, { success: false, message: isAvatarUpload ? 'Ukuran foto profil maksimal 1 MB.' : 'Ukuran gambar maksimal 5 MB.' }, 400);
     }
     if (!verifyMagicBytes(bytes, mime)) {
       return jsonRes(req, { success: false, message: 'Header biner file tidak sesuai dengan format gambar yang dinyatakan.' }, 400);
@@ -218,23 +225,27 @@ Deno.serve(async (req) => {
       ? `u_${uid}`
       : (isAdmin ? 'admin' : `v_${vid || uid}`);
     const rand = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
-    const filePath = `${ownerSeg}/${prefix}/${Date.now()}_${rand}.${ext}`;
+    const filePath = isAvatarUpload
+      ? `${ownerSeg}/avatar/current.${ext}`
+      : `${ownerSeg}/${prefix}/${Date.now()}_${rand}.${ext}`;
 
     const { error: upErr } = await admin.storage
       .from(bucket)
-      .upload(filePath, bytes, { contentType: mime, upsert: false });
+      .upload(filePath, bytes, { contentType: mime, upsert: isAvatarUpload });
 
     if (upErr) {
-      return jsonRes(req, { success: false, message: upErr.message || 'Gagal mengunggah media.' }, 500);
+      console.error('[private-media] upload failed:', upErr.message);
+      return jsonRes(req, { success: false, message: 'Gagal mengunggah media ke server penyimpanan.' }, 500);
     }
 
     if (PUBLIC_BUCKETS.has(bucket)) {
       const { data: pubData } = admin.storage.from(bucket).getPublicUrl(filePath);
+      const basePublicUrl = pubData?.publicUrl || `${supabaseUrl}/storage/v1/object/public/${bucket}/${filePath}`;
       return jsonRes(req, {
         success: true,
         bucket,
         path: filePath,
-        publicUrl: pubData?.publicUrl || `${supabaseUrl}/storage/v1/object/public/${bucket}/${filePath}`,
+        publicUrl: isAvatarUpload ? `${basePublicUrl}?v=${Date.now()}` : basePublicUrl,
       });
     }
 
@@ -251,14 +262,17 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'sign_batch') {
-    const { data: signRl } = await admin.rpc('internal_check_rate_limit', {
+    const { data: signRl, error: signRlErr } = await admin.rpc('internal_check_rate_limit', {
       p_identifier: `uid:${uid}`,
       p_action_type: 'media_sign',
       p_max_attempts: 120,
       p_window_minutes: 10,
       p_lock_minutes: 10,
     });
-    if (signRl && signRl.allowed === false) {
+    if (signRlErr || !signRl) {
+      return jsonRes(req, { success: false, message: 'Layanan media sedang sibuk. Coba lagi nanti.' }, 503);
+    }
+    if (signRl.allowed === false) {
       return jsonRes(req, { success: false, message: 'Terlalu banyak permintaan akses media. Coba lagi nanti.' }, 429);
     }
 
@@ -298,7 +312,7 @@ Deno.serve(async (req) => {
         ? Array.from(
             new Set(
               buyerOrders
-                .filter((o: { order_status: string }) => !['dibatalkan', 'retur'].includes(o.order_status))
+                .filter((o: { order_status: string }) => ['menunggu_pembayaran', 'menunggu_konfirmasi'].includes(o.order_status))
                 .map((o: { vendor_id: number }) => o.vendor_id)
                 .filter(Boolean)
             )

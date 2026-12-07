@@ -268,14 +268,20 @@
         const rawQr = payload.qr_image_path || payload.qr_image;
         if (typeof rawQr === 'string' && rawQr.startsWith('data:')) {
           const uploadedQr = await bridge.uploadMedia('vendor-qris', rawQr, 'qris');
-          payload.qr_image_path = uploadedQr || rawQr;
+          if (!uploadedQr) {
+            throw new Error('Gagal mengunggah gambar QRIS toko.');
+          }
+          payload.qr_image_path = uploadedQr;
         } else if (typeof rawQr === 'string' && rawQr) {
           payload.qr_image_path = bridge.normalizePrivateMediaUrl(rawQr);
         }
       }
       if (action === 'update_profile' && typeof payload.cover_image_url === 'string' && payload.cover_image_url.startsWith('data:')) {
-        const uploadedCover = await bridge.uploadMedia('cms-banners', payload.cover_image_url, 'store-banner');
-        payload.cover_image_url = uploadedCover || payload.cover_image_url;
+        const uploadedCover = await bridge.uploadMedia('product-images', payload.cover_image_url, 'store-banner');
+        if (!uploadedCover) {
+          throw new Error('Gagal mengunggah foto sampul toko.');
+        }
+        payload.cover_image_url = uploadedCover;
       }
       const res = await bridge.rpc('rpc_vendor_inventory_action', {
         p_action: `vendor:${action}`,
@@ -350,10 +356,18 @@
         });
       }
       if (action === 'update_login_image' && typeof payload.login_showcase_image === 'string' && payload.login_showcase_image.startsWith('data:')) {
-        payload.login_showcase_image = await bridge.uploadMedia('cms-banners', payload.login_showcase_image, 'showcase');
+        const uploadedShowcase = await bridge.uploadMedia('cms-banners', payload.login_showcase_image, 'showcase');
+        if (!uploadedShowcase) {
+          throw new Error('Gagal mengunggah foto showcase login.');
+        }
+        payload.login_showcase_image = uploadedShowcase;
       }
       if (action === 'update_vendor_trending' && typeof payload.cover_image_url === 'string' && payload.cover_image_url.startsWith('data:')) {
-        payload.cover_image_url = await bridge.uploadMedia('cms-banners', payload.cover_image_url, 'store-banner');
+        const uploadedBanner = await bridge.uploadMedia('cms-banners', payload.cover_image_url, 'store-banner');
+        if (!uploadedBanner) {
+          throw new Error('Gagal mengunggah banner toko.');
+        }
+        payload.cover_image_url = uploadedBanner;
       }
       return await bridge.rpc('rpc_admin_action', {
         p_action: action,

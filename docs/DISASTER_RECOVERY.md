@@ -74,9 +74,17 @@ supabase functions deploy private-media --project-ref <NEW_REF> --no-verify-jwt
 ```
 
 ### Langkah 3: Migrasi URL Storage (Hanya Jika Domain Proyek Supabase Berubah)
-Apabila pindah dari `<OLD_REF>` ke `<NEW_REF>`, jalankan semua query berikut di SQL Editor proyek baru agar seluruh media lama mengarah ke domain baru (mencakup 8 kolom media di 6 tabel):
+Apabila pindah dari `<OLD_REF>` ke `<NEW_REF>`, jalankan semua query berikut di SQL Editor proyek baru agar seluruh media lama mengarah ke domain baru (mencakup kolom media di 8 tabel):
 
 ```sql
+UPDATE public.users
+SET avatar_url = replace(avatar_url, '<OLD_REF>.supabase.co', '<NEW_REF>.supabase.co')
+WHERE avatar_url LIKE '%<OLD_REF>.supabase.co%';
+
+UPDATE public.marketplace_config
+SET explore_banners = replace(explore_banners::text, '<OLD_REF>.supabase.co', '<NEW_REF>.supabase.co')::jsonb
+WHERE explore_banners::text LIKE '%<OLD_REF>.supabase.co%';
+
 UPDATE public.product_images
 SET image_path = replace(image_path, '<OLD_REF>.supabase.co', '<NEW_REF>.supabase.co')
 WHERE image_path LIKE '%<OLD_REF>.supabase.co%';

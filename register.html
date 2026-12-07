@@ -858,6 +858,11 @@
               </div>
 
               <div class="signup-field">
+                <label class="signup-label" for="vendor-province">Provinsi Lokasi Toko</label>
+                <input type="text" id="vendor-province" class="signup-input" placeholder="Contoh: Jawa Barat">
+              </div>
+
+              <div class="signup-field">
                 <label class="signup-label" for="vendor-desc">Deskripsi Kurasi &amp; Kondisi Barang *</label>
                 <textarea id="vendor-desc" class="signup-textarea" placeholder="Ceritakan kurasi toko dan standar inspeksi kondisi barang Anda..." required></textarea>
               </div>
@@ -1184,6 +1189,7 @@
       const password = document.getElementById('vendor-password').value;
       const storeName = document.getElementById('vendor-store-name').value.trim();
       const specialty = document.getElementById('vendor-specialty').value;
+      const province = (document.getElementById('vendor-province')?.value || '').trim();
       const city = document.getElementById('vendor-city').value.trim();
       const description = document.getElementById('vendor-desc').value.trim();
       const paymentType = document.getElementById('vendor-pay-type').value;
@@ -1224,6 +1230,7 @@
           password,
           store_name: storeName,
           specialty,
+          province,
           city,
           description,
           payment_type: paymentType,

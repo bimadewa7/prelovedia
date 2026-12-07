@@ -13,6 +13,7 @@ const Admin = {
   orderFilterSearch: '',
   _websiteSubTab: 'banners',
   _bannerFilter: 'all',
+  _reviewFilter: 'all',
 
   getDefaultSitePages() {
     return {
@@ -192,13 +193,14 @@ const Admin = {
       activePane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat data CMS Admin...</div>';
     }
     try {
-      const [ovRes, venRes, usrRes, banRes, expBanRes, pagesRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes, expBanRes, pagesRes, revRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
         App.api('api/banners.php?action=list'),
         App.api('api/banners.php?action=list_explore').catch(() => null),
         App.api('api/banners.php?action=get_pages').catch(() => null),
+        App.api('api/reviews.php?action=admin_list').catch(() => null),
         App.api('api/orders.php?action=list&limit=200'),
         App.api('api/escrow.php?action=get_platform_settings').catch(() => null),
         App.api('api/escrow.php?action=admin_list_orders').catch(() => null),
@@ -244,6 +246,7 @@ const Admin = {
         banners: banRes.banners || [],
         exploreBanners,
         sitePages,
+        reviews: (revRes && revRes.success && Array.isArray(revRes.reviews)) ? revRes.reviews : [],
         orders: mergedOrders,
         escrowOrders,
         escrowSettings: (escSetRes && escSetRes.settings) ? escSetRes.settings : {},
@@ -845,19 +848,100 @@ const Admin = {
         </div>
       `;
 
+      const allReviews = Array.isArray(this._data.reviews) ? this._data.reviews : [];
+      const revFilter = this._reviewFilter || 'all';
+      const filteredReviews = revFilter === 'all'
+        ? allReviews
+        : allReviews.filter(r => r.moderation_status === revFilter);
+
+      const reviewsSectionHtml = `
+        <div class="card">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h3 class="card-title">Moderasi Ulasan Pembeli (${allReviews.length})</h3>
+              <div style="font-size:12px; color:var(--color-muted);">Tinjau seluruh ulasan masuk lintas toko, sembunyikan ulasan spam/kasar, atau tampilkan kembali ke publik.</div>
+            </div>
+            <div class="cms-filter-pills" role="group" aria-label="Filter status ulasan">
+              <button type="button" class="cms-filter-pill ${revFilter === 'all' ? 'active' : ''}" onclick="Admin.setReviewFilter('all')">Semua (${allReviews.length})</button>
+              <button type="button" class="cms-filter-pill ${revFilter === 'disetujui' ? 'active' : ''}" onclick="Admin.setReviewFilter('disetujui')">Tayang (${allReviews.filter(r => r.moderation_status === 'disetujui').length})</button>
+              <button type="button" class="cms-filter-pill ${revFilter === 'ditolak' ? 'active' : ''}" onclick="Admin.setReviewFilter('ditolak')">Disembunyikan (${allReviews.filter(r => r.moderation_status === 'ditolak').length})</button>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0; overflow-x:auto;">
+            <div class="desktop-table-view">
+              <table class="table" style="margin:0;">
+                <thead>
+                  <tr><th>Produk &amp; Toko</th><th>Pembeli</th><th>Rating &amp; Ulasan</th><th>Status</th><th style="text-align:right;">Aksi</th></tr>
+                </thead>
+                <tbody>
+                  ${filteredReviews.length > 0 ? filteredReviews.map(r => `
+                    <tr>
+                      <td>
+                        <strong>${App.escapeHtml(r.product_name)}</strong>
+                        <div style="font-size:11.5px; color:var(--color-muted);">${App.escapeHtml(r.store_name)} ${r.order_number ? '&bull; #' + App.escapeHtml(r.order_number) : ''}</div>
+                      </td>
+                      <td>
+                        <div style="font-weight:600;">${App.escapeHtml(r.buyer_name || 'Pembeli')}</div>
+                        ${r.is_anonymous ? '<span class="badge badge-secondary" style="font-size:10px;">Anonim</span>' : ''}
+                      </td>
+                      <td style="max-width:340px;">
+                        <div style="color:var(--color-warning); font-weight:700; font-size:12px; margin-bottom:2px;">${Number(r.rating || 5)}/5 &#9733;</div>
+                        <div style="font-size:12.5px; color:var(--color-ink); line-height:1.45;">${App.escapeHtml(r.comment || '')}</div>
+                        ${r.vendor_reply ? `<div style="margin-top:6px; font-size:11.5px; color:var(--color-muted);"><strong>Balasan Toko:</strong> ${App.escapeHtml(r.vendor_reply)}</div>` : ''}
+                        ${r.moderation_note ? `<div style="margin-top:4px; font-size:11px; color:var(--color-danger);">Catatan Admin: ${App.escapeHtml(r.moderation_note)}</div>` : ''}
+                      </td>
+                      <td><span class="badge ${r.moderation_status === 'disetujui' ? 'badge-success' : 'badge-danger'}">${r.moderation_status === 'disetujui' ? 'Tayang' : 'Disembunyikan'}</span></td>
+                      <td style="text-align:right; white-space:nowrap;">
+                        ${r.moderation_status === 'disetujui'
+                          ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.moderateReview(${r.id}, 'ditolak')">Sembunyikan</button>`
+                          : `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.moderateReview(${r.id}, 'disetujui')">Tampilkan</button>`}
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--color-muted);">Belum ada ulasan di filter ini.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+            <div class="mobile-cards-view" style="padding:12px;">
+              ${filteredReviews.length > 0 ? filteredReviews.map(r => `
+                <div class="mobile-data-card">
+                  <div class="mobile-data-card-header">
+                    <div>
+                      <div class="mobile-data-card-title">${App.escapeHtml(r.product_name)}</div>
+                      <div class="mobile-data-card-meta">${App.escapeHtml(r.store_name)} &bull; ${App.escapeHtml(r.buyer_name || 'Pembeli')}${r.is_anonymous ? ' (Anonim)' : ''}</div>
+                    </div>
+                    <span class="badge ${r.moderation_status === 'disetujui' ? 'badge-success' : 'badge-danger'}">${r.moderation_status === 'disetujui' ? 'Tayang' : 'Disembunyikan'}</span>
+                  </div>
+                  <div class="mobile-data-card-body">
+                    <div style="color:var(--color-warning); font-weight:700; font-size:12px; margin-bottom:4px;">${Number(r.rating || 5)}/5 &#9733;</div>
+                    <div style="font-size:12.5px; color:var(--color-ink); line-height:1.45;">${App.escapeHtml(r.comment || '')}</div>
+                    ${r.vendor_reply ? `<div style="margin-top:6px; font-size:11.5px; color:var(--color-muted);"><strong>Balasan Toko:</strong> ${App.escapeHtml(r.vendor_reply)}</div>` : ''}
+                  </div>
+                  <div class="mobile-data-card-actions">
+                    ${r.moderation_status === 'disetujui'
+                      ? `<button type="button" class="btn btn-danger btn-sm" onclick="Admin.moderateReview(${r.id}, 'ditolak')">Sembunyikan</button>`
+                      : `<button type="button" class="btn btn-primary btn-sm" onclick="Admin.moderateReview(${r.id}, 'disetujui')">Tampilkan</button>`}
+                  </div>
+                </div>
+              `).join('') : `<div style="text-align:center; padding:20px; color:var(--color-muted);">Belum ada ulasan di filter ini.</div>`}
+            </div>
+          </div>
+        </div>
+      `;
+
       pane.innerHTML = `
         <div style="margin-bottom:16px;">
           <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">CMS Website, Banner &amp; Escrow</h2>
-          <div style="font-size:13px; color:var(--color-muted);">Kelola foto banner, pengaturan tiap halaman toko online, dan kebijakan rekening Escrow secara fleksibel.</div>
+          <div style="font-size:13px; color:var(--color-muted);">Kelola foto banner, pengaturan tiap halaman toko online, moderasi ulasan, dan kebijakan rekening Escrow.</div>
         </div>
 
         <div class="cms-subtabs" role="tablist" aria-label="Submenu Pengaturan Website">
           <button type="button" class="cms-subtab-btn ${subTab === 'banners' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('banners')">Banner &amp; Foto</button>
           <button type="button" class="cms-subtab-btn ${subTab === 'pages' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('pages')">Pengaturan Halaman</button>
+          <button type="button" class="cms-subtab-btn ${subTab === 'reviews' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('reviews')">Moderasi Ulasan (${allReviews.length})</button>
           <button type="button" class="cms-subtab-btn ${subTab === 'system' ? 'active' : ''}" onclick="Admin.switchWebsiteSubTab('system')">Komisi, Escrow &amp; Sistem</button>
         </div>
 
-        ${subTab === 'pages' ? pagesSectionHtml : (subTab === 'system' ? systemSectionHtml : bannersSectionHtml)}
+        ${subTab === 'pages' ? pagesSectionHtml : (subTab === 'reviews' ? reviewsSectionHtml : (subTab === 'system' ? systemSectionHtml : bannersSectionHtml))}
       `;
       return;
     }
@@ -3048,6 +3132,35 @@ const Admin = {
       });
       App.toast('Banner toko dikembalikan ke foto produk otomatis.', 'success');
       this.loadDashboard();
+    } catch (err) {
+      App.toast(err.message, 'error');
+    }
+  },
+
+  setReviewFilter(filterVal) {
+    this._reviewFilter = filterVal || 'all';
+    this.renderWorkbenchTab('website');
+  },
+
+  async moderateReview(reviewId, newStatus) {
+    let note = '';
+    if (newStatus === 'ditolak') {
+      const reason = await App.prompt(
+        'Masukkan alasan menyembunyikan ulasan ini (opsional):',
+        'Sembunyikan Ulasan',
+        'Contoh: Mengandung kata kasar / spam'
+      );
+      if (reason === null) return;
+      note = String(reason || '').trim();
+    }
+    try {
+      const res = await App.api('api/reviews.php?action=admin_moderate', 'POST', {
+        review_id: reviewId,
+        moderation_status: newStatus,
+        moderation_note: note
+      });
+      App.toast((res && res.message) || 'Status ulasan diperbarui.', 'success');
+      await this.loadWorkbenchData();
     } catch (err) {
       App.toast(err.message, 'error');
     }

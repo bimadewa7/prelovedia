@@ -1632,6 +1632,8 @@ const Catalog = {
         : 'Terverifikasi';
 
       // Review list
+      const totalProdReviews = Number(p.review_count || (p.reviews ? p.reviews.length : 0) || 0);
+      const prodAvgRating = Number(p.avg_rating || 0);
       let reviewsHtml = '<p style="font-size:13px; color:var(--color-muted);">Belum ada ulasan untuk barang ini.</p>';
       if (p.reviews && p.reviews.length > 0) {
         reviewsHtml = p.reviews.map(r => `
@@ -1644,7 +1646,13 @@ const Catalog = {
               </span>
             </div>
             <div style="color:var(--color-ink);">${App.escapeHtml(r.comment)}</div>
-            <div style="font-size:11px; color:var(--color-muted); margin-top:2px;">${App.formatDate(r.created_at)}</div>
+            ${r.vendor_reply ? `
+              <div class="review-vendor-reply">
+                <div class="review-vendor-reply-head">Balasan Penjual</div>
+                <div>${App.escapeHtml(r.vendor_reply)}</div>
+              </div>
+            ` : ''}
+            <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">${App.formatDate(r.created_at)}</div>
           </div>
         `).join('');
       }
@@ -1716,6 +1724,12 @@ const Catalog = {
                 <span style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px;">-${p.discount_percent}%</span>
               ` : ''}
               <span style="color:var(--color-muted, #4B5563);">Terjual ${parseInt(p.sold_count, 10) || 0}</span>
+              ${(totalProdReviews > 0 && prodAvgRating > 0) ? `
+                <span style="background:var(--color-warning-bg, #FEF3C7); color:var(--color-warning-ink, #92400E); font-weight:700; font-size:11px; padding:2px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" stroke="currentColor" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                  <span>${prodAvgRating.toFixed(1)} (${totalProdReviews} ulasan)</span>
+                </span>
+              ` : ''}
               <span style="background:var(--color-success-bg, #ECFDF5); color:var(--color-success, #047857); font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                 <span>Bebas Ongkir</span>
@@ -1786,7 +1800,7 @@ const Catalog = {
             </div>
 
             <div style="margin-top:24px;">
-              <h4 style="font-size:14px; margin-bottom:8px;">Ulasan Pembeli Terverifikasi</h4>
+              <h4 style="font-size:14px; margin-bottom:8px;">Ulasan Pembeli Terverifikasi (${totalProdReviews})</h4>
               <div>${reviewsHtml}</div>
             </div>
           </div>
@@ -2935,7 +2949,7 @@ const Catalog = {
       </div>
 
       <section class="store-page-reviews">
-        <h2 class="section-headline" style="font-size:20px; margin-bottom:14px;">Ulasan Pembeli Toko (${reviews.length})</h2>
+        <h2 class="section-headline" style="font-size:20px; margin-bottom:14px;">Ulasan Pembeli Toko (${Number(v.review_count || reviews.length)})</h2>
         ${reviews.length > 0 ? `
           <div class="store-reviews-grid">
             ${reviews.map(r => `
@@ -2949,6 +2963,12 @@ const Catalog = {
                 </div>
                 <button type="button" class="store-review-product-link" onclick="Catalog.openDetail(${Number(r.product_id)})">${App.escapeHtml(r.product_name || 'Produk Preloved')}</button>
                 <p class="store-review-comment">${App.escapeHtml(r.comment || '')}</p>
+                ${r.vendor_reply ? `
+                  <div class="review-vendor-reply">
+                    <div class="review-vendor-reply-head">Balasan Penjual</div>
+                    <div>${App.escapeHtml(r.vendor_reply)}</div>
+                  </div>
+                ` : ''}
                 <div class="store-review-date">${App.formatDate(r.created_at)}</div>
               </article>
             `).join('')}

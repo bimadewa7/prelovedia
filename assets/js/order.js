@@ -746,26 +746,37 @@ const Order = {
                   `;
                 }
                 return `
-                  <form onsubmit="Order.submitReview(event, ${o.id}, ${pid})" style="padding:14px; background:var(--color-paper); border:1px solid var(--color-border); border-radius:8px;">
-                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+                  <form onsubmit="Order.submitReview(event, ${o.id}, ${pid})" style="padding:14px; background:var(--color-paper); border:1px solid var(--color-border); border-radius:10px;">
+                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
                       <img src="${App.escapeHtml(it.image_path)}" alt="${App.escapeHtml(it.product_name_snapshot)}" style="width:40px; height:40px; border-radius:6px; object-fit:cover; border:1px solid var(--color-border);">
                       <div style="font-weight:700; font-size:14px; color:var(--color-ink);">${App.escapeHtml(it.product_name_snapshot)}</div>
                     </div>
                     <div class="form-group">
-                      <label class="form-label" for="rev-rating-${pid}">Rating Bintang *</label>
-                      <select id="rev-rating-${pid}" class="form-control" required style="max-width:220px;">
-                        <option value="5">5 Bintang (Sangat Puas)</option>
-                        <option value="4">4 Bintang (Puas)</option>
-                        <option value="3">3 Bintang (Cukup)</option>
-                        <option value="2">2 Bintang (Kurang)</option>
-                        <option value="1">1 Bintang (Kecewa)</option>
-                      </select>
+                      <label class="form-label">Rating Bintang *</label>
+                      <input type="hidden" id="rev-rating-${pid}" value="5">
+                      <div class="star-rating-picker" id="rev-stars-${pid}" role="radiogroup" aria-label="Pilih rating bintang">
+                        ${[1, 2, 3, 4, 5].map(star => `
+                          <button type="button" class="star-pick-btn active" data-star="${star}" onclick="Order.setReviewRating(${pid}, ${star})" aria-label="${star} Bintang" aria-checked="${star === 5 ? 'true' : 'false'}">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                          </button>
+                        `).join('')}
+                        <span id="rev-rating-text-${pid}" class="star-pick-label">5/5 (Sangat Puas)</span>
+                      </div>
                     </div>
                     <div class="form-group">
-                      <label class="form-label" for="rev-comment-${pid}">Ulasan Kejujuran Kondisi Barang *</label>
-                      <textarea id="rev-comment-${pid}" class="form-control" placeholder="Ceritakan kesesuaian kondisi barang, pengiriman, dan respons toko..." required></textarea>
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <label class="form-label" for="rev-comment-${pid}" style="margin-bottom:4px;">Ulasan Kejujuran Kondisi Barang *</label>
+                        <span id="rev-char-count-${pid}" class="review-char-count">0/1000</span>
+                      </div>
+                      <textarea id="rev-comment-${pid}" class="form-control" minlength="5" maxlength="1000" oninput="Order.updateReviewCharCount(${pid}, this.value)" placeholder="Ceritakan kesesuaian kondisi barang, pengiriman, dan respons toko (minimal 5 karakter)..." required></textarea>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-sm">Kirim Ulasan Produk Ini &rarr;</button>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:10px;">
+                      <label style="display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--color-muted); cursor:pointer;">
+                        <input type="checkbox" id="rev-anon-${pid}">
+                        <span>Samarkan nama saya di ulasan</span>
+                      </label>
+                      <button type="submit" id="rev-submit-btn-${pid}" class="btn btn-primary btn-sm">Kirim Ulasan Produk Ini &rarr;</button>
+                    </div>
                   </form>
                 `;
               }).join('')}
@@ -1009,24 +1020,83 @@ const Order = {
     }
   },
 
+  setReviewRating(productId, stars) {
+    const val = Math.max(1, Math.min(5, parseInt(stars, 10) || 5));
+    const input = document.getElementById(`rev-rating-${productId}`);
+    if (input) input.value = String(val);
+
+    const wrap = document.getElementById(`rev-stars-${productId}`);
+    if (wrap) {
+      wrap.querySelectorAll('.star-pick-btn').forEach(btn => {
+        const s = parseInt(btn.dataset.star, 10);
+        btn.classList.toggle('active', s <= val);
+        btn.setAttribute('aria-checked', s === val ? 'true' : 'false');
+      });
+    }
+
+    const labels = {
+      1: '1/5 (Kecewa)',
+      2: '2/5 (Kurang)',
+      3: '3/5 (Cukup)',
+      4: '4/5 (Puas)',
+      5: '5/5 (Sangat Puas)'
+    };
+    const lbl = document.getElementById(`rev-rating-text-${productId}`);
+    if (lbl) lbl.textContent = labels[val] || `${val}/5`;
+  },
+
+  updateReviewCharCount(productId, val) {
+    const el = document.getElementById(`rev-char-count-${productId}`);
+    if (!el) return;
+    const len = String(val || '').trim().length;
+    el.textContent = `${String(val || '').length}/1000`;
+    el.style.color = (len > 0 && len < 5) ? 'var(--color-danger, #BE123C)' : 'var(--color-muted)';
+  },
+
   async submitReview(e, orderId, productId) {
     e.preventDefault();
     const ratingEl = document.getElementById(`rev-rating-${productId}`) || document.getElementById('rev-rating');
     const commentEl = document.getElementById(`rev-comment-${productId}`) || document.getElementById('rev-comment');
+    const anonEl = document.getElementById(`rev-anon-${productId}`);
+    const submitBtn = document.getElementById(`rev-submit-btn-${productId}`);
     const rating = ratingEl ? ratingEl.value : 5;
     const comment = commentEl ? commentEl.value.trim() : '';
+    const isAnonymous = Boolean(anonEl && anonEl.checked);
 
+    if (comment.length < 5) {
+      App.toast('Ulasan minimal 5 karakter agar membantu pembeli lain.', 'warning');
+      return;
+    }
+    if (comment.length > 1000) {
+      App.toast('Ulasan maksimal 1000 karakter.', 'warning');
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Mengirim...';
+    }
     try {
       const res = await App.api('api/reviews.php?action=create', 'POST', {
         order_id: orderId,
         product_id: productId,
         rating: parseInt(rating, 10),
-        comment: comment
+        comment: comment,
+        is_anonymous: isAnonymous
       });
+      if (window.Catalog) {
+        Catalog.products = [];
+        Catalog.vendors = [];
+        Catalog.activeStoreId = null;
+      }
       App.toast(res.message, 'success');
       this.loadOrderDetail(orderId);
     } catch (err) {
       App.toast(err.message, 'error');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Kirim Ulasan Produk Ini \u2192';
+      }
     }
   },
 

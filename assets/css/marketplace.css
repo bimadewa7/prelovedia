@@ -4916,6 +4916,68 @@
   cursor: pointer;
 }
 
+/* -------------------------------------------------------------
+   Interactive Star Rating Picker & Vendor Review Replies
+   ------------------------------------------------------------- */
+.star-rating-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.star-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  color: #CBD5E1;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+
+.star-pick-btn:hover {
+  transform: scale(1.12);
+}
+
+.star-pick-btn.active {
+  color: #F59E0B;
+}
+
+.star-pick-label {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink, #0F172A);
+}
+
+.review-char-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-muted, #64748B);
+}
+
+.review-vendor-reply {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-primary, #2563EB);
+  border-radius: 0 10px 10px 0;
+  background: var(--color-primary-soft, #EFF6FF);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-ink, #0F172A);
+}
+
+.review-vendor-reply-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-primary, #2563EB);
+  margin-bottom: 2px;
+}
+
 .store-page-topbar {
   margin-bottom: 14px;
 }
@@ -6095,6 +6157,7 @@
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .cms-subtabs,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .cms-filter-pill:not(.active),
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .cms-check-card,
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .review-vendor-reply,
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .theme-switch-btn {
   background: var(--fm-surface) !important;
   border-color: var(--fm-border) !important;

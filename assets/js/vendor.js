@@ -113,6 +113,7 @@ const Vendor = {
       'products': 'Katalog Produk Preloved',
       'orders': 'Pesanan Masuk Toko',
       'inventory': 'Persediaan & Mutasi Stok',
+      'reviews': 'Ulasan Pembeli & Balasan',
       'settings': 'Pengaturan Toko'
     };
     if (titleEl && titles[tabName]) {
@@ -131,6 +132,9 @@ const Vendor = {
         break;
       case 'inventory':
         this.loadInventory();
+        break;
+      case 'reviews':
+        this.renderReviewsTab();
         break;
       case 'settings':
         this.loadSettings();
@@ -2217,6 +2221,100 @@ const Vendor = {
       this.loadSettings();
     } catch (err) {
       App.toast(err.message, 'error');
+    }
+  },
+
+  async renderReviewsTab() {
+    const pane = document.getElementById('erp-pane-reviews');
+    if (!pane) return;
+    pane.innerHTML = '<div style="text-align:center; padding:32px; color:var(--color-muted);">Memuat ulasan toko...</div>';
+
+    try {
+      const res = await App.api('api/reviews.php?action=vendor_list');
+      const sum = (res && res.summary) || { total: 0, avg_rating: 0, unreplied: 0 };
+      const reviews = (res && Array.isArray(res.reviews)) ? res.reviews : [];
+
+      pane.innerHTML = `
+        <div class="kpi-grid" style="margin-bottom:24px;">
+          <div class="kpi-card">
+            <div class="kpi-label">Rating Rata-Rata Toko</div>
+            <div class="kpi-value" style="color:var(--color-warning, #D97706);">${sum.avg_rating ? Number(sum.avg_rating).toFixed(1) + ' &#9733;' : 'Belum Ada'}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Ulasan Masuk</div>
+            <div class="kpi-value">${Number(sum.total || 0)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Perlu Dibalas</div>
+            <div class="kpi-value" style="color:${Number(sum.unreplied || 0) > 0 ? 'var(--color-primary, #2563EB)' : 'var(--color-ink)'};">${Number(sum.unreplied || 0)}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Daftar Ulasan Pembeli</h3>
+            <div style="font-size:12px; color:var(--color-muted);">Berikan balasan sopan dan informatif untuk membangun kepercayaan calon pembeli.</div>
+          </div>
+          <div class="card-body" style="display:flex; flex-direction:column; gap:14px;">
+            ${reviews.length > 0 ? reviews.map(r => `
+              <div style="padding:14px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-paper);">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+                  <div>
+                    <strong style="font-size:14px; color:var(--color-ink);">${App.escapeHtml(r.product_name)}</strong>
+                    <div style="font-size:12px; color:var(--color-muted);">${App.escapeHtml(r.buyer_name || 'Pembeli')} ${r.order_number ? '&bull; #' + App.escapeHtml(r.order_number) : ''} &bull; ${App.formatDate(r.created_at)}</div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span class="badge badge-warning">${Number(r.rating || 5)}/5 &#9733;</span>
+                    ${r.moderation_status !== 'disetujui' ? '<span class="badge badge-danger">Disembunyikan Admin</span>' : ''}
+                  </div>
+                </div>
+                <p style="margin:6px 0 10px; font-size:13.5px; color:var(--color-ink); line-height:1.5;">${App.escapeHtml(r.comment || '')}</p>
+                ${r.vendor_reply ? `
+                  <div class="review-vendor-reply" style="margin-bottom:10px;">
+                    <div class="review-vendor-reply-head">Balasan Anda ${r.vendor_replied_at ? '&bull; ' + App.formatDate(r.vendor_replied_at) : ''}</div>
+                    <div>${App.escapeHtml(r.vendor_reply)}</div>
+                  </div>
+                ` : ''}
+                <form onsubmit="Vendor.submitReviewReply(event, ${r.id})" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <input type="text" id="vrev-reply-${r.id}" class="form-control" minlength="3" maxlength="600" value="${App.escapeHtml(r.vendor_reply || '')}" placeholder="Tulis balasan toko (3-600 karakter)..." required style="flex:1; min-width:220px; font-size:13px;">
+                  <button type="submit" id="vrev-reply-btn-${r.id}" class="btn btn-primary btn-sm">${r.vendor_reply ? 'Perbarui Balasan' : 'Kirim Balasan'}</button>
+                </form>
+              </div>
+            `).join('') : `<div style="text-align:center; padding:28px; color:var(--color-muted);">Belum ada ulasan pembeli untuk produk toko Anda.</div>`}
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat ulasan toko: ${App.escapeHtml(err.message)}</div>`;
+    }
+  },
+
+  async submitReviewReply(e, reviewId) {
+    e.preventDefault();
+    const inputEl = document.getElementById(`vrev-reply-${reviewId}`);
+    const btnEl = document.getElementById(`vrev-reply-btn-${reviewId}`);
+    const reply = inputEl ? inputEl.value.trim() : '';
+    if (reply.length < 3 || reply.length > 600) {
+      App.toast('Balasan ulasan harus 3 sampai 600 karakter.', 'warning');
+      return;
+    }
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = 'Menyimpan...';
+    }
+    try {
+      const res = await App.api('api/reviews.php?action=vendor_reply', 'POST', {
+        review_id: reviewId,
+        reply
+      });
+      App.toast((res && res.message) || 'Balasan ulasan tersimpan.', 'success');
+      await this.renderReviewsTab();
+    } catch (err) {
+      App.toast(err.message, 'error');
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = 'Kirim Balasan';
+      }
     }
   }
 };

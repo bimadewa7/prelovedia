@@ -1583,8 +1583,67 @@ const Catalog = {
   },
 
   async openDetail(productId) {
+    const reqSeq = (this._detailReqSeq = (this._detailReqSeq || 0) + 1);
+    const modal = document.getElementById('modal-product-detail');
+    const titleEl = document.getElementById('detail-title');
+    const bodyEl = document.getElementById('detail-body');
+    if (!modal || !titleEl || !bodyEl) return;
+
+    const cached = [...(this.products || []), ...(this.featuredProducts || [])]
+      .find(item => Number(item.id) === Number(productId)) || null;
+
+    if (cached) {
+      const cachedImg = App.sanitizeUrl(cached.primary_image, { allowDataImage: true }) || 'assets/images/denim-jacket.svg';
+      titleEl.textContent = cached.name || 'Detail Produk';
+      bodyEl.innerHTML = `
+        <div class="detail-layout">
+          <div>
+            <div class="gallery-main">
+              <img id="detail-main-img" src="${App.escapeHtml(cachedImg)}" alt="${App.escapeHtml(cached.name || '')}">
+            </div>
+          </div>
+          <div>
+            <div style="font-size:12px; color:var(--color-muted); text-transform:uppercase; font-weight:700;">${App.escapeHtml(cached.category || '')}</div>
+            <h2 class="detail-product-title">${App.escapeHtml(cached.name || '')}</h2>
+            <div id="detail-price-display" class="detail-price-display">${App.formatRupiah(cached.price || 0)}</div>
+            <div class="detail-condition-box" style="margin-bottom:14px;">
+              <strong>Kondisi Barang:</strong> ${App.escapeHtml(cached.condition_desc || 'Memuat detail...')}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; margin:16px 0;">
+              <div class="skeleton-shimmer" style="height:14px; width:45%;"></div>
+              <div class="skeleton-shimmer" style="height:14px; width:92%;"></div>
+              <div class="skeleton-shimmer" style="height:14px; width:78%;"></div>
+              <div class="skeleton-shimmer" style="height:44px; width:100%; border-radius:10px; margin-top:8px;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      titleEl.textContent = 'Memuat Produk...';
+      bodyEl.innerHTML = `
+        <div class="detail-layout">
+          <div>
+            <div class="gallery-main skeleton-shimmer"></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px; padding-top:6px;">
+            <div class="skeleton-shimmer" style="height:14px; width:35%;"></div>
+            <div class="skeleton-shimmer" style="height:26px; width:85%;"></div>
+            <div class="skeleton-shimmer" style="height:28px; width:50%;"></div>
+            <div class="skeleton-shimmer" style="height:64px; width:100%; border-radius:10px;"></div>
+            <div class="skeleton-shimmer" style="height:44px; width:100%; border-radius:10px;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (!modal.classList.contains('active')) {
+      App.showModal('modal-product-detail');
+    }
+
     try {
       const res = await App.api(`api/products.php?action=detail&id=${productId}`);
+      if (reqSeq !== this._detailReqSeq) return;
+      if (!modal.classList.contains('active')) return;
       const p = res.product;
       App.currentProduct = p;
 
@@ -1595,12 +1654,6 @@ const Catalog = {
       } else {
         this.selectedVariant = null;
       }
-
-      const modal = document.getElementById('modal-product-detail');
-      if (!modal) return;
-
-      const titleEl = document.getElementById('detail-title');
-      const bodyEl = document.getElementById('detail-body');
 
       titleEl.textContent = p.name;
 
@@ -1807,8 +1860,12 @@ const Catalog = {
         </div>
       `;
 
-      App.showModal('modal-product-detail');
+      if (!modal.classList.contains('active')) {
+        App.showModal('modal-product-detail');
+      }
     } catch (err) {
+      if (reqSeq !== this._detailReqSeq) return;
+      App.closeModal('modal-product-detail');
       App.toast('Gagal memuat detail produk: ' + err.message, 'error');
     }
   },

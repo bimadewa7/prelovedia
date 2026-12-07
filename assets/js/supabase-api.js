@@ -100,30 +100,12 @@
         payload.images = uploadedImages;
       }
 
-      const res = await bridge.rpc('rpc_catalog_action', {
+      return await bridge.rpc('rpc_catalog_action', {
         p_action: `products:${action}`,
         p_token: token,
         p_params: paramsObj,
         p_payload: payload
       });
-      if (action === 'detail' && res && res.success && res.product && res.product.id) {
-        try {
-          const revRes = await bridge.rpc('rpc_reviews_action', {
-            p_action: 'product_reviews',
-            p_token: null,
-            p_payload: { product_id: res.product.id, limit: 20 }
-          });
-          if (revRes && revRes.success && Array.isArray(revRes.reviews)) {
-            res.product.reviews = revRes.reviews;
-            if (typeof revRes.total === 'number') {
-              res.product.review_count = revRes.total;
-            }
-          }
-        } catch (e) {
-          // Pertahankan ulasan bawaan jika enrichment gagal
-        }
-      }
-      return res;
     }
 
     // 3. Banners API

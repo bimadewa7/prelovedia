@@ -866,3 +866,23 @@ textarea.form-control {
 :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .badge-danger {
   border-color: rgba(251, 113, 133, 0.35);
 }
+
+@media (max-width: 768px) {
+  .modal-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: rgba(15, 23, 42, 0.56);
+    transition: opacity 0.16s ease, visibility 0.16s;
+  }
+
+  .modal-dialog {
+    transform: translateY(12px);
+    transition: transform 0.18s ease-out, opacity 0.16s ease;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+  }
+
+  .modal-body {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}

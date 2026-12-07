@@ -6849,3 +6849,56 @@ body.shop-body::before {
   color: #93C5FD;
   border-color: rgba(148, 163, 184, 0.24);
 }
+
+/* ============================================================
+   Mobile GPU Performance Optimization (60fps scroll & instant modals)
+   ============================================================ */
+@media (max-width: 1024px) {
+  body.shop-body::before {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .shop-top-header,
+  .shop-top-header.is-scrolled,
+  .shop-mobile-bottom-nav,
+  .shop-bottom-nav,
+  .shop-search-dropdown,
+  .shop-search-results,
+  .shop-manage-popover,
+  .shop-drawer-backdrop,
+  .shop-mobile-drawer,
+  .shop-wallet-fab,
+  .shop-rail-btn,
+  .curated-inline-controls,
+  .curated-carousel-nav-btn,
+  .trending-store-badge,
+  .category-art-title,
+  .explore-tag-pill,
+  .product-badge-overlay,
+  .detail-sticky-actions,
+  .btn-favorite-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .shop-top-header,
+  .shop-mobile-bottom-nav,
+  .shop-bottom-nav,
+  .detail-sticky-actions {
+    background: var(--color-surface, #FFFFFF);
+  }
+
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-top-header,
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-mobile-bottom-nav,
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .shop-bottom-nav,
+  :is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .detail-sticky-actions {
+    background: var(--color-surface, #0F172A);
+  }
+
+  .product-card {
+    content-visibility: auto;
+    contain-intrinsic-size: 280px;
+  }
+}

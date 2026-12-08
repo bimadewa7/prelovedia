@@ -1273,7 +1273,7 @@
   .curated-carousel-track {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-height: 0;
     overflow-x: auto;
     overflow-y: hidden;
@@ -1281,7 +1281,7 @@
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
-    padding-inline: 12vw;
+    padding-inline: 13vw;
     transform: none !important;
     transition: none !important;
   }
@@ -1291,16 +1291,16 @@
   }
 
   .curated-banner-slide {
-    flex: 0 0 76vw;
-    width: 76vw;
-    min-height: 292px;
-    border-radius: 22px;
+    flex: 0 0 74vw;
+    width: 74vw;
+    min-height: 380px;
+    border-radius: 26px;
     background: #0F172A;
     box-shadow: 0 12px 26px -10px rgba(15, 23, 42, 0.22);
     scroll-snap-align: center;
     scroll-snap-stop: always;
-    transform: scale3d(0.9, 0.9, 1);
-    opacity: 0.86;
+    transform: scale3d(0.92, 0.92, 1);
+    opacity: 0.92;
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
     cursor: pointer;
   }
@@ -1336,15 +1336,22 @@
   }
 
   .curated-banner-overlay {
-    padding: 20px;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.05) 0%, rgba(15, 23, 42, 0.2) 45%, rgba(15, 23, 42, 0.72) 100%);
+    padding: 20px 18px 18px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.08) 42%, rgba(15, 23, 42, 0.72) 78%, rgba(15, 23, 42, 0.88) 100%);
   }
 
   .deals-banner-overlay {
     padding: 18px;
   }
 
-  .curated-banner-title,
+  .curated-banner-title {
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+  }
+
   .deals-banner-title {
     font-size: 22px;
     line-height: 1.18;
@@ -1352,9 +1359,10 @@
   }
 
   .curated-banner-desc {
-    font-size: 13px;
-    line-height: 1.4;
-    margin-bottom: 14px;
+    font-size: 13.5px;
+    line-height: 1.38;
+    margin-bottom: 18px;
+    color: rgba(255, 255, 255, 0.92);
     max-width: 100%;
   }
 
@@ -1363,21 +1371,23 @@
   }
 
   .curated-banner-btn {
-    width: auto;
-    padding: 9px 18px;
-    font-size: 13px;
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 20px;
+    border-radius: 9999px;
+    font-size: 14px;
     font-weight: 700;
-    background: #FFFFFF;
-    color: #0F172A;
-    border: none;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+    background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.36);
   }
 
   .curated-banner-btn:hover {
-    background: #EFF6FF;
-    color: var(--color-ink-brand, #1E3A8A);
+    background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
+    color: #FFFFFF;
     transform: none;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.36);
   }
 
   .curated-banner-controls {

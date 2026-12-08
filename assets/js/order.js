@@ -877,6 +877,13 @@ const Order = {
         escBadgeHtml = `<span class="badge badge-danger" style="font-size:12px; padding:5px 10px;">Escrow: Dana Direfund</span>`;
       }
 
+      const canSendReceipt = o.payment_status === 'diterima'
+        || ['diproses', 'dikirim', 'selesai'].includes(o.order_status)
+        || ['held', 'released'].includes(escStatus);
+      const receiptBtnHtml = canSendReceipt
+        ? `<button type="button" id="btn-resend-receipt" class="btn btn-secondary btn-sm" style="min-height:36px;" onclick="Order.resendReceiptEmail(${o.id})">Kirim Bukti ke Email</button>`
+        : '';
+
       container.innerHTML = `
         <div style="margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
@@ -885,6 +892,7 @@ const Order = {
             <div style="font-size:12px; color:var(--color-muted);">Dibuat pada: ${App.formatDateTime(o.created_at)}</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            ${receiptBtnHtml}
             ${escBadgeHtml}
             <span class="badge ${badgeClass}" style="font-size:14px; padding:6px 14px;">${App.escapeHtml(this.formatOrderStatus(o.order_status))}</span>
           </div>
@@ -1017,6 +1025,25 @@ const Order = {
       this.loadOrderDetail(orderId);
     } catch (err) {
       App.toast(err.message, 'error');
+    }
+  },
+
+  async resendReceiptEmail(orderId) {
+    const btn = document.getElementById('btn-resend-receipt');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+    }
+    try {
+      const res = await App.api('api/orders.php?action=resend_receipt', 'POST', { order_id: orderId });
+      App.toast((res && res.message) || 'Bukti transaksi resmi telah dikirim ke email Anda.', 'success');
+    } catch (err) {
+      App.toast(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Bukti ke Email';
+      }
     }
   },
 

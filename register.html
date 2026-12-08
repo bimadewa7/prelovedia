@@ -934,6 +934,28 @@
     </div>
   </main>
 
+  <div id="modal-register-otp" role="dialog" aria-modal="true" aria-labelledby="reg-otp-title" style="display:none; position:fixed; inset:0; z-index:95; background:rgba(15,23,42,0.62); align-items:center; justify-content:center; padding:16px;">
+    <div style="width:100%; max-width:410px; background:var(--color-surface, #FFFFFF); border:1px solid var(--color-border, #E5E7EB); border-radius:18px; padding:24px; box-shadow:0 20px 50px rgba(15,23,42,0.26); box-sizing:border-box; color:var(--color-ink, #111827);">
+      <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--color-primary, #2563EB); margin-bottom:4px;">Verifikasi Email Pendaftaran</div>
+      <h2 id="reg-otp-title" style="font-family:var(--font-display); font-size:20px; font-weight:700; color:var(--color-ink, #1E3A8A); margin:0 0 8px;">Masukkan Kode OTP 6 Digit</h2>
+      <p style="font-size:13.5px; line-height:1.5; color:var(--color-muted, #4B5563); margin:0 0 14px;">
+        Kami telah mengirimkan kode verifikasi 6 digit ke <strong id="reg-otp-email-display" style="color:var(--color-ink, #0F172A);">-</strong> (cek folder Inbox/Spam Gmail).
+      </p>
+      <div id="reg-otp-error" style="display:none; padding:9px 12px; margin-bottom:12px; border-radius:10px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; font-size:12.5px; font-weight:600;"></div>
+      <form onsubmit="submitRegisterWithOtp(event)">
+        <div style="margin-bottom:14px;">
+          <label for="reg-otp-code-input" style="display:block; font-size:12px; font-weight:600; color:var(--color-ink, #334155); margin-bottom:6px;">Kode OTP 6 Digit</label>
+          <input type="text" id="reg-otp-code-input" class="signup-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required style="font-size:18px; font-weight:800; letter-spacing:6px; text-align:center; min-height:46px;">
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button type="submit" id="btn-reg-otp-confirm" class="auth-btn-primary" style="width:100%; min-height:44px;">Verifikasi &amp; Buat Akun &rarr;</button>
+          <button type="button" id="btn-reg-otp-resend" class="auth-btn-secondary" style="width:100%; min-height:44px;" onclick="resendRegisterOtp()">Kirim Ulang Kode</button>
+          <button type="button" class="auth-btn-secondary" style="width:100%; min-height:44px; border-style:dashed;" onclick="closeRegisterOtpModal()">&larr; Ubah Email / Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="modal-signup-recovery" role="dialog" aria-modal="true" aria-labelledby="signup-recovery-title" style="display:none; position:fixed; inset:0; z-index:90; background:rgba(15,23,42,0.58); align-items:center; justify-content:center; padding:16px;">
     <div style="width:100%; max-width:420px; background:var(--color-surface, #FFFFFF); border:1px solid var(--color-border, #E5E7EB); border-radius:18px; padding:24px; box-shadow:0 20px 50px rgba(15,23,42,0.22); box-sizing:border-box; color:var(--color-ink, #111827);">
       <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--color-primary, #2563EB); margin-bottom:4px;">Keamanan Akun</div>
@@ -1175,24 +1197,16 @@
         return;
       }
 
-      try {
-        const res = await App.register({
-          role: 'buyer',
-          name,
-          email,
-          phone,
-          password,
-          city,
-          shipping_address: shippingAddress
-        }, { silentRedirect: true, rethrow: true });
-
-        if (res && res.user) {
-          handleSignupSuccessFlow(res, email);
-        }
-      } catch (err) {
-        showRegisterError(err.message);
-        App.toast(err.message, 'error');
-      }
+      const payload = {
+        role: 'buyer',
+        name,
+        email,
+        phone,
+        password,
+        city,
+        shipping_address: shippingAddress
+      };
+      await proceedSignupWithOptionalOtp(payload, email);
     }
 
     async function handleVendorSignupSubmit(e) {
@@ -1237,31 +1251,170 @@
         return;
       }
 
-      try {
-        const res = await App.register({
-          role: 'vendor',
-          name,
-          email,
-          whatsapp_number: whatsapp,
-          password,
-          store_name: storeName,
-          specialty,
-          province,
-          city,
-          description,
-          payment_type: paymentType,
-          payment_provider: paymentProvider,
-          payment_account_number: paymentNumber,
-          payment_account_name: paymentHolder,
-          initial_capital: initialCapital
-        }, { silentRedirect: true, rethrow: true });
+      const payload = {
+        role: 'vendor',
+        name,
+        email,
+        whatsapp_number: whatsapp,
+        password,
+        store_name: storeName,
+        specialty,
+        province,
+        city,
+        description,
+        payment_type: paymentType,
+        payment_provider: paymentProvider,
+        payment_account_number: paymentNumber,
+        payment_account_name: paymentHolder,
+        initial_capital: initialCapital
+      };
+      await proceedSignupWithOptionalOtp(payload, email);
+    }
 
-        if (res && res.user) {
-          handleSignupSuccessFlow(res, email);
+    let registerOtpRequired = false;
+    let pendingRegisterPayload = null;
+    let regOtpCooldownTimer = null;
+    let regOtpCooldownLeft = 0;
+
+    async function loadRegisterOtpConfig() {
+      try {
+        const res = await App.api('api/auth.php?action=get_register_config');
+        registerOtpRequired = Boolean(res && res.success && res.require_register_otp && res.otp_ready);
+      } catch (e) {
+        registerOtpRequired = false;
+      }
+    }
+
+    function startRegisterOtpCountdown(seconds = 60) {
+      if (regOtpCooldownTimer) {
+        clearInterval(regOtpCooldownTimer);
+        regOtpCooldownTimer = null;
+      }
+      regOtpCooldownLeft = Math.max(0, Number(seconds) || 60);
+      const btn = document.getElementById('btn-reg-otp-resend');
+      const syncBtn = () => {
+        if (!btn) return;
+        if (regOtpCooldownLeft > 0) {
+          btn.disabled = true;
+          btn.textContent = `Kirim Ulang Kode (${regOtpCooldownLeft}d)`;
+        } else {
+          btn.disabled = false;
+          btn.textContent = 'Kirim Ulang Kode';
         }
+      };
+      syncBtn();
+      regOtpCooldownTimer = setInterval(() => {
+        regOtpCooldownLeft -= 1;
+        syncBtn();
+        if (regOtpCooldownLeft <= 0) {
+          clearInterval(regOtpCooldownTimer);
+          regOtpCooldownTimer = null;
+        }
+      }, 1000);
+    }
+
+    function showRegisterOtpError(msg) {
+      const box = document.getElementById('reg-otp-error');
+      if (!box) return;
+      if (msg) {
+        box.textContent = msg;
+        box.style.display = 'block';
+      } else {
+        box.textContent = '';
+        box.style.display = 'none';
+      }
+    }
+
+    function closeRegisterOtpModal() {
+      const modal = document.getElementById('modal-register-otp');
+      if (modal) modal.style.display = 'none';
+      showRegisterOtpError('');
+    }
+
+    async function proceedSignupWithOptionalOtp(payload, email) {
+      if (!registerOtpRequired) {
+        try {
+          const res = await App.register(payload, { silentRedirect: true, rethrow: true });
+          if (res && res.user) handleSignupSuccessFlow(res, email);
+        } catch (err) {
+          showRegisterError(err.message);
+          App.toast(err.message, 'error');
+        }
+        return;
+      }
+
+      pendingRegisterPayload = { ...payload };
+      showRegisterOtpError('');
+      try {
+        const otpRes = await App.api('api/auth.php?action=request_register_otp', 'POST', {
+          email: payload.email,
+          name: payload.name
+        });
+        if (otpRes && otpRes.delivery === 'unconfigured') {
+          registerOtpRequired = false;
+          const res = await App.register(payload, { silentRedirect: true, rethrow: true });
+          if (res && res.user) handleSignupSuccessFlow(res, email);
+          return;
+        }
+        const emailEl = document.getElementById('reg-otp-email-display');
+        const codeIn = document.getElementById('reg-otp-code-input');
+        const modal = document.getElementById('modal-register-otp');
+        if (emailEl) emailEl.textContent = payload.email;
+        if (codeIn) codeIn.value = '';
+        if (modal) modal.style.display = 'flex';
+        startRegisterOtpCountdown((otpRes && otpRes.cooldown_seconds) || 60);
+        App.toast((otpRes && otpRes.message) || 'Kode OTP 6 digit dikirim ke Gmail Anda.', 'success');
+        if (codeIn) setTimeout(() => codeIn.focus(), 60);
       } catch (err) {
         showRegisterError(err.message);
         App.toast(err.message, 'error');
+      }
+    }
+
+    async function resendRegisterOtp() {
+      if (!pendingRegisterPayload || regOtpCooldownLeft > 0) return;
+      showRegisterOtpError('');
+      const btn = document.getElementById('btn-reg-otp-resend');
+      if (btn) { btn.disabled = true; btn.textContent = 'Mengirim...'; }
+      try {
+        const res = await App.api('api/auth.php?action=request_register_otp', 'POST', {
+          email: pendingRegisterPayload.email,
+          name: pendingRegisterPayload.name
+        });
+        startRegisterOtpCountdown((res && res.cooldown_seconds) || 60);
+        App.toast((res && res.message) || 'Kode OTP baru dikirim.', 'success');
+      } catch (err) {
+        showRegisterOtpError(err.message);
+        App.toast(err.message, 'error');
+        if (btn && regOtpCooldownLeft <= 0) { btn.disabled = false; btn.textContent = 'Kirim Ulang Kode'; }
+      }
+    }
+
+    async function submitRegisterWithOtp(e) {
+      e.preventDefault();
+      if (!pendingRegisterPayload) return;
+      showRegisterOtpError('');
+      const otpCode = (document.getElementById('reg-otp-code-input')?.value || '').replace(/\D+/g, '').trim();
+      if (otpCode.length !== 6) {
+        showRegisterOtpError('Masukkan 6 digit kode OTP dari inbox Gmail Anda.');
+        return;
+      }
+      const btn = document.getElementById('btn-reg-otp-confirm');
+      if (btn) { btn.disabled = true; btn.textContent = 'Memverifikasi...'; }
+      try {
+        const res = await App.register({
+          ...pendingRegisterPayload,
+          otp_code: otpCode
+        }, { silentRedirect: true, rethrow: true });
+        closeRegisterOtpModal();
+        if (res && res.user) {
+          handleSignupSuccessFlow(res, pendingRegisterPayload.email);
+        }
+      } catch (err) {
+        showRegisterOtpError(err.message);
+        App.toast(err.message, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Verifikasi & Buat Akun \u2192'; }
       }
     }
 
@@ -1279,6 +1432,12 @@
       const modal = document.getElementById('modal-signup-recovery');
       const codeEl = document.getElementById('signup-recovery-code-display');
       if (codeEl) codeEl.textContent = res.recovery_code;
+      const sendOtpBtn = document.getElementById('btn-signup-send-otp');
+      const otpWrap = document.getElementById('signup-otp-verify-wrap');
+      if (res.user && res.user.email_verified_at) {
+        if (sendOtpBtn) sendOtpBtn.style.display = 'none';
+        if (otpWrap) otpWrap.style.display = 'none';
+      }
       if (modal) {
         modal.style.display = 'flex';
         const btn = document.getElementById('btn-signup-continue');
@@ -1393,6 +1552,7 @@
     document.addEventListener('DOMContentLoaded', async () => {
       await App.init();
       loadRegisterShowcase();
+    loadRegisterOtpConfig();
       switchSignupRole(initialRoleParam);
       if (App.currentUser) {
         window.location.href = resolvePostSignupTarget(App.currentUser);

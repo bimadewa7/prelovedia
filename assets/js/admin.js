@@ -276,7 +276,7 @@ const Admin = {
       activePane.innerHTML = '<div style="text-align:center; padding:32px;">Memuat data CMS Admin...</div>';
     }
     try {
-      const [ovRes, venRes, usrRes, banRes, expBanRes, pagesRes, catRes, revRes, ordRes, escSetRes, escOrdRes, escWdRes] = await Promise.all([
+      const [ovRes, venRes, usrRes, banRes, expBanRes, pagesRes, catRes, revRes, ordRes, escSetRes, escOrdRes, escWdRes, emailSetRes] = await Promise.all([
         App.api('api/admin.php?action=overview'),
         App.api('api/admin.php?action=vendors'),
         App.api('api/admin.php?action=users'),
@@ -288,7 +288,8 @@ const Admin = {
         App.api('api/orders.php?action=list&limit=200'),
         App.api('api/escrow.php?action=get_platform_settings').catch(() => null),
         App.api('api/escrow.php?action=admin_list_orders').catch(() => null),
-        App.api('api/escrow.php?action=admin_list_withdrawals').catch(() => null)
+        App.api('api/escrow.php?action=admin_list_withdrawals').catch(() => null),
+        App.api('api/admin.php?action=get_email_settings').catch(() => null)
       ]);
       const kpi = ovRes.kpi || {};
       const defaultExploreBanners = [
@@ -335,7 +336,8 @@ const Admin = {
         orders: mergedOrders,
         escrowOrders,
         escrowSettings: (escSetRes && escSetRes.settings) ? escSetRes.settings : {},
-        withdrawals: (escWdRes && escWdRes.success && Array.isArray(escWdRes.withdrawals)) ? escWdRes.withdrawals : []
+        withdrawals: (escWdRes && escWdRes.success && Array.isArray(escWdRes.withdrawals)) ? escWdRes.withdrawals : [],
+        emailSettings: (emailSetRes && emailSetRes.success) ? emailSetRes : null
       };
 
       const pendingApprovals = mergedOrders.filter(o => o.payment_status === 'menunggu_verifikasi').length;
@@ -943,7 +945,7 @@ const Admin = {
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" style="margin-bottom:20px;">
           <div class="card-header"><h3 class="card-title">Layanan OTP Gmail (Lupa Kata Sandi)</h3></div>
           <div class="card-body">
             <form onsubmit="Admin.saveOtpWebhook(event)" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
@@ -957,6 +959,55 @@ const Admin = {
               </div>
               <button type="submit" class="btn btn-primary btn-sm">Simpan Webhook</button>
             </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <h3 class="card-title" style="margin:0;">Otomatisasi Email (OTP Register &amp; Bukti Transaksi)</h3>
+              <div style="font-size:12px; color:var(--color-muted); margin-top:2px;">Menggunakan webhook Gmail yang terpasang di atas.</div>
+            </div>
+            <span class="badge ${(this._data.emailSettings && this._data.emailSettings.otp_ready) ? 'badge-success' : 'badge-warning'}">${(this._data.emailSettings && this._data.emailSettings.otp_ready) ? 'Webhook Aktif' : 'Webhook Belum Diisi'}</span>
+          </div>
+          <div class="card-body">
+            <form onsubmit="Admin.saveEmailSettings(event)" style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
+              <label class="cms-toggle-row" style="margin:0; font-size:13px;">
+                <input type="checkbox" id="adm-req-register-otp" ${(!this._data.emailSettings || this._data.emailSettings.require_register_otp !== false) ? 'checked' : ''}>
+                <span>Wajibkan Verifikasi OTP Email 6 Digit saat Pendaftaran Akun Baru (aktif otomatis saat webhook terisi)</span>
+              </label>
+              <label class="cms-toggle-row" style="margin:0; font-size:13px;">
+                <input type="checkbox" id="adm-auto-email-receipt" ${(!this._data.emailSettings || this._data.emailSettings.auto_email_receipt !== false) ? 'checked' : ''}>
+                <span>Kirim Bukti Transaksi (Invoice Escrow &amp; Lunas) Otomatis ke Email Pembeli</span>
+              </label>
+              <div>
+                <button type="submit" id="btn-save-email-settings" class="btn btn-primary btn-sm">Simpan Pengaturan Email</button>
+              </div>
+            </form>
+            ${(() => {
+              const logs = (this._data.emailSettings && Array.isArray(this._data.emailSettings.recent_logs)) ? this._data.emailSettings.recent_logs : [];
+              if (!logs.length) {
+                return '<div style="font-size:12px; color:var(--color-muted);">Belum ada riwayat pengiriman email otomatis.</div>';
+              }
+              return `
+                <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--color-ink);">Riwayat Outbox Email Terbaru</div>
+                <div style="overflow-x:auto;">
+                  <table class="table" style="margin:0; font-size:12px;">
+                    <thead><tr><th>Penerima</th><th>Jenis</th><th>Status</th><th>Waktu</th></tr></thead>
+                    <tbody>
+                      ${logs.slice(0, 8).map(l => `
+                        <tr>
+                          <td>${App.escapeHtml(l.recipient_email || '-')}</td>
+                          <td>${App.escapeHtml(l.email_type || '-')}</td>
+                          <td><span class="badge ${l.status === 'sent' ? 'badge-success' : (l.status === 'failed' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(l.status || 'queued')}</span>${l.last_error ? `<div style="font-size:11px; color:var(--color-danger); margin-top:2px;">${App.escapeHtml(l.last_error)}</div>` : ''}</td>
+                          <td>${App.formatDateTime(l.created_at)}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `;
+            })()}
           </div>
         </div>
       `;
@@ -2975,6 +3026,29 @@ const Admin = {
       this.loadDashboard();
     } catch (err) {
       App.toast(err.message, 'error');
+    }
+  },
+
+  async saveEmailSettings(e) {
+    e.preventDefault();
+    const reqOtp = Boolean(document.getElementById('adm-req-register-otp')?.checked);
+    const autoRec = Boolean(document.getElementById('adm-auto-email-receipt')?.checked);
+    const btn = document.getElementById('btn-save-email-settings');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    try {
+      const res = await App.api('api/admin.php?action=save_email_settings', 'POST', {
+        require_register_otp: reqOtp,
+        auto_email_receipt: autoRec
+      });
+      if (this._data && this._data.emailSettings) {
+        this._data.emailSettings.require_register_otp = Boolean(res.require_register_otp);
+        this._data.emailSettings.auto_email_receipt = Boolean(res.auto_email_receipt);
+      }
+      App.toast((res && res.message) || 'Pengaturan otomatisasi email berhasil disimpan.', 'success');
+    } catch (err) {
+      App.toast(err.message, 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Pengaturan Email'; }
     }
   },
 

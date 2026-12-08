@@ -33,6 +33,27 @@
       if (action === 'me' && !token) {
         return { success: true, user: null };
       }
+      if (action === 'get_register_config') {
+        return await bridge.rpc('rpc_register_otp_action', {
+          p_action: 'get_config',
+          p_token: null,
+          p_payload: {}
+        });
+      }
+      if (action === 'request_register_otp') {
+        return await bridge.rpc('rpc_register_otp_action', {
+          p_action: 'request',
+          p_token: null,
+          p_payload: payload
+        });
+      }
+      if (action === 'verify_register_otp') {
+        return await bridge.rpc('rpc_register_otp_action', {
+          p_action: 'verify_and_consume',
+          p_token: null,
+          p_payload: payload
+        });
+      }
       if (action === 'request_profile_otp' || action === 'update_profile' || action === 'upgrade_to_vendor') {
         if (action === 'update_profile' && typeof payload.avatar_url === 'string' && payload.avatar_url.startsWith('data:')) {
           const uploadedAvatar = await bridge.uploadMedia('product-images', payload.avatar_url, 'avatar');
@@ -45,6 +66,16 @@
           p_action: action,
           p_token: token,
           p_payload: payload
+        });
+      }
+      if (action === 'register' && payload.otp_code) {
+        await bridge.rpc('rpc_register_otp_action', {
+          p_action: 'verify_and_consume',
+          p_token: null,
+          p_payload: {
+            email: payload.email,
+            otp_code: payload.otp_code
+          }
         });
       }
       const res = await bridge.rpc('rpc_auth_action', {
@@ -217,6 +248,13 @@
 
     // 5. Orders, Payments & Reviews
     if (urlPath.includes('orders.php')) {
+      if (action === 'resend_receipt') {
+        return await bridge.rpc('rpc_email_invoice_action', {
+          p_action: 'resend_receipt',
+          p_token: token,
+          p_payload: payload
+        });
+      }
       const res = await bridge.rpc('rpc_orders_action', {
         p_action: `orders:${action}`,
         p_token: token,
@@ -346,6 +384,13 @@
 
     // 9. Admin Operations
     if (urlPath.includes('admin.php')) {
+      if (action === 'get_email_settings' || action === 'save_email_settings') {
+        return await bridge.rpc('rpc_email_invoice_action', {
+          p_action: action,
+          p_token: token,
+          p_payload: payload
+        });
+      }
       if (action === 'users') {
         return await bridge.rpc('rpc_admin_list_users', {
           p_token: token

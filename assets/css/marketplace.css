@@ -6,6 +6,13 @@
 /* -------------------------------------------------------------
    Shop.app Layout Frame & Left Floating Nav Rail
    ------------------------------------------------------------- */
+body.shop-body {
+  --font-sans: 'Inter Tight', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Inter Tight', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-banner: 'Inter Tight', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
+}
+
 .shop-page-wrapper {
   display: flex;
   width: 100%;

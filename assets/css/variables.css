@@ -94,9 +94,10 @@
   --color-row-alt: #F9FAFB;
   --color-row-hover: #EFF6FF;
 
-  /* Typography : Plus Jakarta Sans (Display/Headings) + DM Sans (Body/UI) */
-  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* Typography : Plus Jakarta Sans (Global) + Inter Tight (Banners) */
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-banner: 'Inter Tight', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --tracking-tight: -0.025em;
   --tracking-tighter: -0.04em;
 

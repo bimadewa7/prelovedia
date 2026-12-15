@@ -593,11 +593,12 @@
             <textarea id="return-notes" class="form-control" rows="3" placeholder="Jelaskan kendala barang..." required></textarea>
           </div>
           <div class="form-group">
-            <label class="form-label" for="return-proof-file">Foto Bukti Kendala / Paket (Opsional)</label>
-            <input type="file" id="return-proof-file" class="form-control" accept="image/jpeg,image/png,image/webp,image/gif" onchange="Order.previewReturnProof(this)">
-            <div style="font-size:11.5px; color:var(--color-muted); margin-top:4px;">Opsional tapi disarankan (JPG/PNG/WEBP/GIF maks. 5 MB) untuk mempercepat verifikasi penjual &amp; mediasi Admin.</div>
+            <label class="form-label" for="return-proof-file">Bukti Kendala / Paket (Foto atau PDF, Opsional)</label>
+            <input type="file" id="return-proof-file" class="form-control" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.avif,.pdf,application/pdf" onchange="Order.previewReturnProof(this)">
+            <div style="font-size:11.5px; color:var(--color-muted); margin-top:4px;">Opsional tapi disarankan (JPG, PNG, WEBP, GIF, BMP, AVIF, atau PDF maks. 5 MB) untuk mempercepat verifikasi penjual &amp; mediasi Admin.</div>
             <div id="return-proof-preview-wrap" style="display:none; margin-top:8px;">
               <img id="return-proof-preview" alt="Preview bukti retur" style="max-height:150px; border-radius:8px; border:1px solid var(--color-border); object-fit:contain;">
+              <div id="return-proof-pdf" style="display:none; padding:10px 12px; border-radius:8px; border:1px solid var(--color-border); background:var(--color-paper); font-size:12.5px; font-weight:600;"></div>
             </div>
           </div>
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:20px;">

@@ -644,11 +644,12 @@ const Order = {
               </p>
               <form id="form-upload-proof" onsubmit="Order.submitPaymentProof(event, ${o.id})">
                 <div class="form-group">
-                  <label class="form-label" for="proof-file">Unggah Foto / Screenshot Bukti Transfer (Opsional jika kirim via WA)</label>
-                  <input type="file" id="proof-file" class="form-control" accept="image/*" onchange="Order.previewProofFile(this)">
+                  <label class="form-label" for="proof-file">Unggah Bukti Transfer (JPG, PNG, WEBP, GIF, BMP, AVIF, atau PDF; opsional jika kirim via WA)</label>
+                  <input type="file" id="proof-file" class="form-control" accept="${App.PROOF_FILE_ACCEPT}" onchange="Order.previewProofFile(this)">
                 </div>
                 <div id="proof-preview-wrap" style="display:none; margin-bottom:16px;">
-                  <img id="proof-preview-img" style="max-height:200px; border-radius:6px; border:1px solid var(--color-border);">
+                  <img id="proof-preview-img" alt="Preview Bukti Transfer" style="max-height:200px; border-radius:6px; border:1px solid var(--color-border);">
+                  <div id="proof-preview-pdf" style="display:none; padding:10px 12px; border-radius:8px; border:1px solid var(--color-border); background:var(--color-paper); font-size:12.5px; font-weight:600;"></div>
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="proof-notes">Catatan Tambahan (Opsional)</label>
@@ -679,14 +680,14 @@ const Order = {
             <div class="card-body">
               <div style="display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;">
                 ${(() => {
-                  const safeProofHref = hasProofImg ? App.sanitizeUrl(latestSub.proof_path) : '';
-                  const safeProofImg = hasProofImg ? App.sanitizeUrl(latestSub.proof_path, { allowDataImage: true }) : '';
-                  if (safeProofImg) {
-                    const imgEl = `<img src="${App.escapeHtml(safeProofImg)}" alt="Bukti Transfer" style="width:120px; border-radius:8px; border:1px solid var(--color-border);">`;
-                    return safeProofHref
-                      ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer">${imgEl}</a>`
-                      : imgEl;
-                  }
+                  const previewHtml = hasProofImg
+                    ? App.renderProofPreviewLink(latestSub.proof_path, {
+                        alt: 'Bukti Transfer',
+                        pdfLabel: 'Bukti Transfer (PDF)',
+                        width: '120px'
+                      })
+                    : '';
+                  if (previewHtml) return previewHtml;
                   return `
                   <div style="width:120px; min-height:84px; padding:10px; border-radius:8px; border:1px dashed var(--color-border); background:var(--color-paper); display:flex; align-items:center; justify-content:center; text-align:center; font-size:11.5px; color:var(--color-forest); font-weight:600;">
                     Verifikasi Admin Escrow
@@ -709,7 +710,7 @@ const Order = {
                       Unggah Ulang Bukti Pembayaran
                     </button>
                     <div id="retry-upload-box" style="display:none; margin-top:12px;">
-                      <input type="file" id="retry-file" class="form-control" accept="image/*" style="margin-bottom:8px;">
+                      <input type="file" id="retry-file" class="form-control" accept="${App.PROOF_FILE_ACCEPT}" style="margin-bottom:8px;">
                       <button class="btn btn-primary btn-sm" onclick="Order.retryProof(${o.id})">Kirim Ulang</button>
                     </div>
                   ` : ''}
@@ -856,7 +857,7 @@ const Order = {
                 <div><strong>Alasan Retur:</strong> ${App.escapeHtml(ret.reason || 'Barang tidak sesuai')}</div>
                 <div><strong>Keterangan Keluhan:</strong> <em>${App.escapeHtml(ret.notes || '-')}</em></div>
                 ${ret.escalation_notes ? `<div style="margin-top:4px;"><strong>Catatan Mediasi:</strong> <em>${App.escapeHtml(ret.escalation_notes)}</em></div>` : ''}
-                ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Foto Bukti Retur &nearr;</a></div>` : ''}
+                ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Bukti Retur &nearr;</a></div>` : ''}
                 <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">Diajukan pada: ${App.formatDateTime(ret.requested_at)}</div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--color-muted);">
@@ -877,7 +878,7 @@ const Order = {
                 ${o.refund_reference ? `<span style="display:block; margin-top:4px; font-size:12px; color:var(--color-muted);">Ref. Refund: <strong>${App.escapeHtml(o.refund_reference)}</strong></span>` : ''}
               </p>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                ${safeRetProof ? `<a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Foto Bukti Retur &nearr;</a>` : ''}
+                ${safeRetProof ? `<a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Bukti Retur &nearr;</a>` : ''}
                 ${cleanVendorWa ? `
                   <a href="https://wa.me/${cleanVendorWa}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:var(--color-success); border-color:var(--color-success); color:#FFFFFF;">
                     Hubungi Penjual via WhatsApp &nearr;
@@ -1001,20 +1002,52 @@ const Order = {
   },
 
   previewProofFile(input) {
-    if (input.files && input.files[0]) {
+    const previewWrap = document.getElementById('proof-preview-wrap');
+    const previewImg = document.getElementById('proof-preview-img');
+    const previewPdf = document.getElementById('proof-preview-pdf');
+    if (!previewWrap || !previewImg) return;
+    if (input && input.files && input.files[0]) {
       const file = input.files[0];
-      const previewWrap = document.getElementById('proof-preview-wrap');
-      const previewImg = document.getElementById('proof-preview-img');
-      if (file.type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          previewImg.src = e.target.result;
-          previewWrap.style.display = 'block';
-        };
-        reader.readAsDataURL(file);
-      } else {
-        previewWrap.style.display = 'none';
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+      const isImg = Boolean((file.type && file.type.startsWith('image/')) || /\.(jpe?g|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || ''));
+      if (isPdf) {
+        previewImg.style.display = 'none';
+        previewImg.removeAttribute('src');
+        if (previewPdf) {
+          const sizeKb = Math.max(1, Math.round(file.size / 1024));
+          previewPdf.textContent = `Dokumen PDF siap diunggah: ${file.name} (${sizeKb} KB)`;
+          previewPdf.style.display = 'block';
+        }
+        previewWrap.style.display = 'block';
+        return;
       }
+      if (!isImg) {
+        App.toast('Format file bukti tidak didukung. Gunakan JPG, PNG, WEBP, GIF, BMP, AVIF, atau PDF.', 'warning');
+        input.value = '';
+        previewWrap.style.display = 'none';
+        previewImg.removeAttribute('src');
+        if (previewPdf) previewPdf.style.display = 'none';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (previewPdf) previewPdf.style.display = 'none';
+        previewImg.style.display = 'block';
+        previewImg.onerror = () => {
+          previewImg.style.display = 'none';
+          if (previewPdf) {
+            previewPdf.textContent = `Berkas siap diunggah: ${file.name}`;
+            previewPdf.style.display = 'block';
+          }
+        };
+        previewImg.src = e.target.result;
+        previewWrap.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    } else {
+      previewWrap.style.display = 'none';
+      previewImg.removeAttribute('src');
+      if (previewPdf) previewPdf.style.display = 'none';
     }
   },
 
@@ -1188,14 +1221,7 @@ const Order = {
     const file = fileInput.files[0];
 
     try {
-      const dataUrl = (file.type && file.type.startsWith('image/'))
-        ? await App.compressImageFile(file, {
-            keepOriginalBelowBytes: 1.2 * 1024 * 1024,
-            maxWidth: 1200,
-            maxHeight: 1600,
-            quality: 0.88
-          })
-        : 'assets/images/proof-sample.svg';
+      const dataUrl = await App.prepareProofFile(file);
       const res = await App.api('api/payments.php?action=submit_proof', 'POST', {
         order_id: orderId,
         proof_path: dataUrl,
@@ -1211,18 +1237,42 @@ const Order = {
   previewReturnProof(input) {
     const wrap = document.getElementById('return-proof-preview-wrap');
     const img = document.getElementById('return-proof-preview');
+    const pdfEl = document.getElementById('return-proof-pdf');
     if (!wrap || !img) return;
     if (input && input.files && input.files[0]) {
       const file = input.files[0];
-      if (!file.type || !file.type.startsWith('image/')) {
-        App.toast('Pilih file gambar JPG, PNG, WEBP, atau GIF.', 'warning');
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+      const isImg = Boolean((file.type && file.type.startsWith('image/')) || /\.(jpe?g|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || ''));
+      if (isPdf) {
+        img.style.display = 'none';
+        img.removeAttribute('src');
+        if (pdfEl) {
+          const sizeKb = Math.max(1, Math.round(file.size / 1024));
+          pdfEl.textContent = `Dokumen PDF siap diunggah: ${file.name} (${sizeKb} KB)`;
+          pdfEl.style.display = 'block';
+        }
+        wrap.style.display = 'block';
+        return;
+      }
+      if (!isImg) {
+        App.toast('Pilih file bukti JPG, PNG, WEBP, GIF, BMP, AVIF, atau PDF.', 'warning');
         input.value = '';
         wrap.style.display = 'none';
         img.removeAttribute('src');
+        if (pdfEl) pdfEl.style.display = 'none';
         return;
       }
       const reader = new FileReader();
       reader.onload = (ev) => {
+        if (pdfEl) pdfEl.style.display = 'none';
+        img.style.display = 'block';
+        img.onerror = () => {
+          img.style.display = 'none';
+          if (pdfEl) {
+            pdfEl.textContent = `Berkas siap diunggah: ${file.name}`;
+            pdfEl.style.display = 'block';
+          }
+        };
         img.src = ev.target.result;
         wrap.style.display = 'block';
       };
@@ -1230,6 +1280,7 @@ const Order = {
     } else {
       wrap.style.display = 'none';
       img.removeAttribute('src');
+      if (pdfEl) pdfEl.style.display = 'none';
     }
   },
 
@@ -1240,12 +1291,20 @@ const Order = {
     const proofInput = document.getElementById('return-proof-file');
     const proofWrap = document.getElementById('return-proof-preview-wrap');
     const proofImg = document.getElementById('return-proof-preview');
+    const proofPdf = document.getElementById('return-proof-pdf');
     if (hiddenInput) hiddenInput.value = orderId;
     if (reasonSelect) reasonSelect.value = '';
     if (notesArea) notesArea.value = '';
     if (proofInput) proofInput.value = '';
     if (proofWrap) proofWrap.style.display = 'none';
-    if (proofImg) proofImg.removeAttribute('src');
+    if (proofImg) {
+      proofImg.removeAttribute('src');
+      proofImg.style.display = 'none';
+    }
+    if (proofPdf) {
+      proofPdf.textContent = '';
+      proofPdf.style.display = 'none';
+    }
     App.showModal('modal-return-request');
   },
 
@@ -1265,12 +1324,7 @@ const Order = {
     try {
       let proofPath = '';
       if (proofInput && proofInput.files && proofInput.files[0]) {
-        proofPath = await App.compressImageFile(proofInput.files[0], {
-          keepOriginalBelowBytes: 1.2 * 1024 * 1024,
-          maxWidth: 1200,
-          maxHeight: 1600,
-          quality: 0.85
-        });
+        proofPath = await App.prepareProofFile(proofInput.files[0], { quality: 0.85 });
       }
       const res = await App.api('api/orders.php?action=request_return', 'POST', {
         id: orderId,

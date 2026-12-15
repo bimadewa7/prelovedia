@@ -1847,15 +1847,12 @@ const Admin = {
           <div style="padding:12px; margin-bottom:14px; border-radius:10px; background:var(--color-primary-soft, #EFF6FF); border:1px solid var(--color-primary-line, #BFDBFE);">
             <div style="font-size:12px; font-weight:700; color:var(--color-ink-brand, #1E3A8A); margin-bottom:8px;">Bukti Transfer Pembeli</div>
             <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start;">
-              ${(() => {
-                const safeProofHref = App.sanitizeUrl(latestSub.proof_path);
-                const safeProofImg = App.sanitizeUrl(latestSub.proof_path, { allowDataImage: true });
-                if (!safeProofImg) return '';
-                const imgHtml = `<img src="${App.escapeHtml(safeProofImg)}" alt="Bukti Transfer" style="width:120px; height:120px; object-fit:cover; border-radius:8px; border:1px solid var(--color-border);">`;
-                return safeProofHref
-                  ? `<a href="${App.escapeHtml(safeProofHref)}" target="_blank" rel="noopener noreferrer">${imgHtml}</a>`
-                  : imgHtml;
-              })()}
+              ${App.renderProofPreviewLink(latestSub.proof_path, {
+                alt: 'Bukti Transfer',
+                pdfLabel: 'Bukti Transfer (PDF)',
+                width: '120px',
+                height: '120px'
+              })}
               <div style="flex:1; font-size:12.5px;">
                 <div><strong>Metode:</strong> ${App.escapeHtml(latestSub.method_snapshot || '-')}</div>
                 <div><strong>Catatan:</strong> ${App.escapeHtml(latestSub.notes || '-')}</div>
@@ -1897,13 +1894,19 @@ const Admin = {
             ${(o.return_request && o.return_request.escalation_notes) ? `<div style="font-size:12px; color:var(--color-danger); margin-top:4px;"><strong>Alasan Eskalasi Pembeli:</strong> ${App.escapeHtml(o.return_request.escalation_notes)}</div>` : ''}
             ${(() => {
               const rp = o.return_request && o.return_request.proof_path;
+              const previewHtml = App.renderProofPreviewLink(rp || '', {
+                alt: 'Bukti Retur',
+                pdfLabel: 'Bukti Retur (PDF)',
+                width: '96px',
+                height: '96px',
+                extraStyle: 'margin-top:8px;'
+              });
+              if (!previewHtml) return '';
               const safeHref = App.sanitizeUrl(rp || '');
-              const safeImg = App.sanitizeUrl(rp || '', { allowDataImage: true });
-              if (!safeImg) return '';
-              const imgHtml = `<img src="${App.escapeHtml(safeImg)}" alt="Foto Bukti Retur" style="width:96px; height:96px; object-fit:cover; border-radius:8px; border:1px solid var(--color-border); margin-top:8px;">`;
               return `
                 <div style="margin-top:6px;">
-                  ${safeHref ? `<a href="${App.escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${imgHtml}<div style="font-size:11.5px; margin-top:4px;">Buka Foto Bukti Retur &nearr;</div></a>` : imgHtml}
+                  ${previewHtml}
+                  ${(!App.isPdfUrl(rp) && safeHref) ? `<div><a href="${App.escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px; display:inline-block; margin-top:4px;">Buka Bukti Retur &nearr;</a></div>` : ''}
                 </div>
               `;
             })()}
@@ -2246,10 +2249,11 @@ const Admin = {
           <input type="text" id="adm-wd-ref" class="form-control" placeholder="Contoh: TRF-BCA-998877">
         </div>
         <div class="form-group" style="margin-bottom:10px;">
-          <label class="form-label" for="adm-wd-proof-file" style="font-size:12px;">Upload Foto Bukti Transfer Admin (Opsional)</label>
+          <label class="form-label" for="adm-wd-proof-file" style="font-size:12px;">Upload Bukti Transfer Admin (Foto atau PDF, Opsional)</label>
           <input type="hidden" id="adm-wd-proof-data" value="">
-          <input type="file" id="adm-wd-proof-file" class="form-control" accept="image/*" onchange="Admin.handleWithdrawProofUpload(this)" style="font-size:12px;">
+          <input type="file" id="adm-wd-proof-file" class="form-control" accept="${App.PROOF_FILE_ACCEPT}" onchange="Admin.handleWithdrawProofUpload(this)" style="font-size:12px;">
           <img id="adm-wd-proof-preview" src="" alt="Preview Bukti Transfer" style="display:none; width:140px; height:140px; object-fit:contain; border-radius:8px; border:1px solid var(--color-border); margin-top:8px;">
+          <div id="adm-wd-proof-pdf" style="display:none; padding:10px 12px; border-radius:8px; border:1px solid var(--color-border); background:var(--color-paper); font-size:12px; font-weight:600; margin-top:8px;"></div>
         </div>
         <div class="form-group" style="margin-bottom:14px;">
           <label class="form-label" for="adm-wd-note" style="font-size:12px;">Catatan Admin (Opsional)</label>
@@ -2267,26 +2271,41 @@ const Admin = {
   async handleWithdrawProofUpload(input) {
     if (!input || !input.files || !input.files[0]) return;
     const file = input.files[0];
-    if (!file.type || !file.type.startsWith('image/')) {
-      App.toast('Pilih file gambar bukti transfer yang valid.', 'warning');
-      return;
-    }
     try {
-      const dataUrl = await App.compressImageFile(file, {
-        keepOriginalBelowBytes: 1.0 * 1024 * 1024,
-        maxWidth: 1200,
-        maxHeight: 1600,
-        quality: 0.88
-      });
+      const dataUrl = await App.prepareProofFile(file);
       const hidden = document.getElementById('adm-wd-proof-data');
       const preview = document.getElementById('adm-wd-proof-preview');
+      const pdfPreview = document.getElementById('adm-wd-proof-pdf');
       if (hidden) hidden.value = dataUrl;
-      if (preview) {
-        preview.src = dataUrl;
-        preview.style.display = 'block';
+      if (App.isPdfUrl(dataUrl)) {
+        if (preview) {
+          preview.style.display = 'none';
+          preview.removeAttribute('src');
+        }
+        if (pdfPreview) {
+          const sizeKb = Math.max(1, Math.round(file.size / 1024));
+          pdfPreview.textContent = `Dokumen PDF siap diunggah: ${file.name} (${sizeKb} KB)`;
+          pdfPreview.style.display = 'block';
+        }
+      } else {
+        if (pdfPreview) {
+          pdfPreview.style.display = 'none';
+          pdfPreview.textContent = '';
+        }
+        if (preview) {
+          preview.onerror = () => {
+            preview.style.display = 'none';
+            if (pdfPreview) {
+              pdfPreview.textContent = `Berkas siap diunggah: ${file.name}`;
+              pdfPreview.style.display = 'block';
+            }
+          };
+          preview.src = dataUrl;
+          preview.style.display = 'block';
+        }
       }
     } catch (err) {
-      App.toast('Gagal memproses gambar bukti: ' + err.message, 'error');
+      App.toast('Gagal memproses berkas bukti: ' + err.message, 'error');
     }
   },
 

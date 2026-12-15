@@ -101,19 +101,9 @@ const App = {
       reqData = {};
       for (const [key, value] of data.entries()) {
         if (value instanceof File) {
-          if (value.type && value.type.startsWith('image/')) {
-            const dataUrl = await this.compressImageFile(value, {
-              keepOriginalBelowBytes: 1.2 * 1024 * 1024,
-              maxWidth: 1200,
-              maxHeight: 1600,
-              quality: 0.88
-            });
-            reqData[key] = dataUrl;
-            reqData['proof_path'] = dataUrl;
-          } else {
-            reqData[key] = value.name || 'assets/images/proof-sample.svg';
-            reqData['proof_path'] = 'assets/images/proof-sample.svg';
-          }
+          const dataUrl = await this.prepareProofFile(value);
+          reqData[key] = dataUrl;
+          reqData['proof_path'] = dataUrl;
         } else {
           reqData[key] = value;
         }
@@ -1306,7 +1296,7 @@ const App = {
   sanitizeUrl(rawUrl, opts = {}) {
     const val = String(rawUrl || '').trim();
     if (!val) return '';
-    if (opts.allowDataImage && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(val)) {
+    if (opts.allowDataImage && /^data:image\/(png|jpeg|jpg|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(val)) {
       return val;
     }
     if (/^https?:\/\//i.test(val)) {
@@ -1316,6 +1306,41 @@ const App = {
       return val;
     }
     return '';
+  },
+
+  isPdfUrl(rawUrl) {
+    const val = String(rawUrl || '').trim();
+    if (!val) return false;
+    return /^data:application\/pdf;base64,/i.test(val) || /\.pdf(?:$|[?#])/i.test(val);
+  },
+
+  renderProofPreviewLink(rawUrl, opts = {}) {
+    const val = String(rawUrl || '').trim();
+    if (!val || val === 'assets/images/proof-sample.svg') return '';
+    const safeHref = this.sanitizeUrl(val);
+    if (this.isPdfUrl(val)) {
+      const label = App.escapeHtml(opts.pdfLabel || 'Dokumen Bukti (PDF)');
+      const badgeHtml = `
+        <div style="display:inline-flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; border:1px solid var(--color-border); background:var(--color-paper); color:var(--color-ink); font-size:12.5px; font-weight:600; ${opts.extraStyle || ''}">
+          <span style="display:inline-flex; align-items:center; justify-content:center; padding:3px 7px; border-radius:6px; background:var(--color-danger-bg, #FEF2F2); color:var(--color-danger, #DC2626); font-size:11px; font-weight:800; letter-spacing:.03em;">PDF</span>
+          <span>${label}</span>
+          ${safeHref ? '<span style="color:var(--color-primary); font-weight:700;">Buka &nearr;</span>' : ''}
+        </div>
+      `;
+      return safeHref
+        ? `<a href="${this.escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${badgeHtml}</a>`
+        : badgeHtml;
+    }
+    const safeImg = this.sanitizeUrl(val, { allowDataImage: true });
+    if (!safeImg) return '';
+    const width = opts.width || '120px';
+    const height = opts.height || 'auto';
+    const fit = opts.fit || 'cover';
+    const alt = this.escapeHtml(opts.alt || 'Bukti Dokumen');
+    const imgHtml = `<img src="${this.escapeHtml(safeImg)}" alt="${alt}" style="width:${width}; height:${height}; object-fit:${fit}; border-radius:8px; border:1px solid var(--color-border); ${opts.extraStyle || ''}">`;
+    return safeHref
+      ? `<a href="${this.escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${imgHtml}</a>`
+      : imgHtml;
   },
 
   sanitizeReturnTo(raw, fallback = 'index.html') {
@@ -2431,6 +2456,61 @@ const App = {
     }
   },
 
+  PROOF_FILE_ACCEPT: 'image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.avif,.pdf,application/pdf',
+
+  detectDataUrlMagicMime(dataUrl) {
+    const m = String(dataUrl || '').match(/^data:[^;]*;base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!m) return null;
+    try {
+      const clean = m[1].replace(/\s+/g, '');
+      const sampleLen = Math.min(clean.length, 64) & ~3;
+      if (sampleLen < 4) return null;
+      const bin = atob(clean.slice(0, sampleLen));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+      if (
+        bytes.length >= 8 &&
+        bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+        bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+      ) return 'image/png';
+      if (bytes.length >= 6) {
+        const gifHdr = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]);
+        if (gifHdr === 'GIF87a' || gifHdr === 'GIF89a') return 'image/gif';
+      }
+      if (bytes.length >= 12) {
+        const riff = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+        const webp = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+        if (riff === 'RIFF' && webp === 'WEBP') return 'image/webp';
+      }
+      if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) return 'image/bmp';
+      if (bytes.length >= 12) {
+        const box = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+        if (box === 'ftyp') {
+          const brands = String.fromCharCode(...bytes.slice(8, Math.min(bytes.length, 32)));
+          if (brands.includes('avif') || brands.includes('avis')) return 'image/avif';
+        }
+      }
+      if (bytes.length >= 5) {
+        let off = (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) ? 3 : 0;
+        while (off < Math.min(bytes.length, 16) && (bytes[off] === 0x20 || bytes[off] === 0x09 || bytes[off] === 0x0a || bytes[off] === 0x0d)) off++;
+        if (bytes.length - off >= 5) {
+          const pdfHdr = String.fromCharCode(bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3], bytes[off + 4]);
+          if (pdfHdr === '%PDF-') return 'application/pdf';
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  },
+
+  rewriteDataUrlMime(dataUrl, realMime) {
+    const val = String(dataUrl || '');
+    if (!realMime) return val;
+    return val.replace(/^data:[^;]*;base64,/i, `data:${realMime};base64,`);
+  },
+
   /**
    * Read an uploaded image file and resize/compress on Canvas into a DataURL
    * so uploaded CMS assets fit safely inside localStorage quotas.
@@ -2441,14 +2521,23 @@ const App = {
     const quality = options.quality || 0.84;
     const mimeType = options.mimeType || 'image/jpeg';
     const maxSizeBytes = options.maxSizeBytes || (10 * 1024 * 1024);
+    const nativeKeepMimes = new Set([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      ...(Array.isArray(options.allowPassThroughFormats) ? options.allowPassThroughFormats : [])
+    ]);
 
     return new Promise((resolve, reject) => {
       if (!file) {
         reject(new Error('File foto tidak ditemukan.'));
         return;
       }
-      if (!file.type || !/^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type)) {
-        reject(new Error('Format file harus berupa gambar raster (JPG, PNG, WEBP, atau GIF).'));
+      const isImageType = Boolean(file.type && /^image\/(jpeg|jpg|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.type));
+      const isImageExt = /\.(jpe?g|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || '');
+      if (!isImageType && !isImageExt) {
+        reject(new Error('Format file harus berupa gambar (JPG, PNG, WEBP, GIF, BMP, atau AVIF).'));
         return;
       }
       if (file.size > maxSizeBytes) {
@@ -2464,9 +2553,9 @@ const App = {
           reject(new Error('File gambar kosong atau rusak.'));
           return;
         }
-        // Keep original HD raster photos below threshold untouched to preserve native crispness
-        if (options.keepOriginalBelowBytes && file.size <= options.keepOriginalBelowBytes) {
-          resolve(rawDataUrl);
+        const detectedMime = this.detectDataUrlMagicMime(rawDataUrl);
+        if (options.keepOriginalBelowBytes && file.size <= options.keepOriginalBelowBytes && detectedMime && nativeKeepMimes.has(detectedMime)) {
+          resolve(this.rewriteDataUrlMime(rawDataUrl, detectedMime));
           return;
         }
 
@@ -2487,7 +2576,11 @@ const App = {
             canvas.height = height;
             const ctx = canvas.getContext('2d');
             if (!ctx) {
-              resolve(rawDataUrl);
+              if (detectedMime && nativeKeepMimes.has(detectedMime)) {
+                resolve(this.rewriteDataUrlMime(rawDataUrl, detectedMime));
+                return;
+              }
+              reject(new Error('Browser gagal memproses kanvas gambar.'));
               return;
             }
             if (mimeType === 'image/jpeg') {
@@ -2497,13 +2590,70 @@ const App = {
             ctx.drawImage(img, 0, 0, width, height);
             resolve(canvas.toDataURL(mimeType, quality));
           } catch (canvasErr) {
-            resolve(rawDataUrl);
+            if (detectedMime && nativeKeepMimes.has(detectedMime)) {
+              resolve(this.rewriteDataUrlMime(rawDataUrl, detectedMime));
+            } else {
+              reject(new Error('Format gambar tidak dapat dikonversi oleh browser.'));
+            }
           }
         };
-        img.onerror = () => reject(new Error('Gambar tidak dapat diproses oleh browser.'));
+        img.onerror = () => {
+          if (detectedMime && nativeKeepMimes.has(detectedMime) && file.size <= 5 * 1024 * 1024) {
+            resolve(this.rewriteDataUrlMime(rawDataUrl, detectedMime));
+            return;
+          }
+          reject(new Error('Format gambar tidak dapat dibaca browser. Gunakan JPG, PNG, WEBP, GIF, BMP, AVIF, atau PDF.'));
+        };
         img.src = rawDataUrl;
       };
       reader.readAsDataURL(file);
+    });
+  },
+
+  prepareProofFile(file, options = {}) {
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error('File bukti tidak ditemukan.'));
+        return;
+      }
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+      if (isPdf) {
+        const maxPdfBytes = options.maxPdfBytes || (5 * 1024 * 1024);
+        if (file.size > maxPdfBytes) {
+          reject(new Error('Ukuran dokumen PDF maksimal 5 MB.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca dokumen PDF.'));
+        reader.onload = (ev) => {
+          const rawDataUrl = ev.target && ev.target.result ? String(ev.target.result) : '';
+          if (this.detectDataUrlMagicMime(rawDataUrl) !== 'application/pdf') {
+            reject(new Error('File PDF tidak valid atau rusak.'));
+            return;
+          }
+          resolve(this.rewriteDataUrlMime(rawDataUrl, 'application/pdf'));
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      const isImage = Boolean(
+        (file.type && file.type.startsWith('image/')) ||
+        /\.(jpe?g|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || '')
+      );
+      if (!isImage) {
+        reject(new Error('Format file bukti tidak didukung. Gunakan foto (JPG, PNG, WEBP, GIF, BMP, AVIF) atau dokumen PDF (maks. 5 MB).'));
+        return;
+      }
+
+      this.compressImageFile(file, {
+        keepOriginalBelowBytes: 1.2 * 1024 * 1024,
+        maxWidth: 1200,
+        maxHeight: 1600,
+        quality: 0.88,
+        allowPassThroughFormats: ['image/bmp', 'image/avif'],
+        ...options
+      }).then(resolve).catch(reject);
     });
   },
 

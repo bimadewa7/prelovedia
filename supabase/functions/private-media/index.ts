@@ -45,7 +45,20 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
   'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/avif': 'avif',
+  'application/pdf': 'pdf',
 };
+const IMAGE_ONLY_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const PROOF_ALLOWED_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/avif',
+  'application/pdf',
+]);
 
 function jsonRes(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -64,27 +77,49 @@ function decodeBase64(b64: string): Uint8Array {
   return bytes;
 }
 
-function verifyMagicBytes(bytes: Uint8Array, mime: string): boolean {
-  if (bytes.length < 12) return false;
-  if (mime === 'image/jpeg') {
-    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+function detectMimeFromMagicBytes(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
   }
-  if (mime === 'image/png') {
-    return (
-      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
-      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
-    );
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    return 'image/png';
   }
-  if (mime === 'image/gif') {
+  if (bytes.length >= 6) {
     const hdr = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]);
-    return hdr === 'GIF87a' || hdr === 'GIF89a';
+    if (hdr === 'GIF87a' || hdr === 'GIF89a') return 'image/gif';
   }
-  if (mime === 'image/webp') {
+  if (bytes.length >= 12) {
     const riff = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
     const webp = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
-    return riff === 'RIFF' && webp === 'WEBP';
+    if (riff === 'RIFF' && webp === 'WEBP') return 'image/webp';
   }
-  return false;
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+    return 'image/bmp';
+  }
+  if (bytes.length >= 12) {
+    const boxType = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+    if (boxType === 'ftyp') {
+      const scanEnd = Math.min(bytes.length, 32);
+      const brands = String.fromCharCode(...bytes.slice(8, scanEnd));
+      if (brands.includes('avif') || brands.includes('avis')) return 'image/avif';
+    }
+  }
+  if (bytes.length >= 5) {
+    let offset = 0;
+    if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) offset = 3;
+    while (offset < Math.min(bytes.length, 16) && (bytes[offset] === 0x20 || bytes[offset] === 0x09 || bytes[offset] === 0x0a || bytes[offset] === 0x0d)) {
+      offset++;
+    }
+    if (bytes.length - offset >= 5) {
+      const pdfHdr = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3], bytes[offset + 4]);
+      if (pdfHdr === '%PDF-') return 'application/pdf';
+    }
+  }
+  return null;
 }
 
 function parseBucketPath(raw: unknown): { bucket: string; path: string } | null {
@@ -200,26 +235,46 @@ Deno.serve(async (req) => {
     if (dataUrl.length > MAX_DATAURL_CHARS) {
       return jsonRes(req, { success: false, message: 'Ukuran gambar maksimal 5 MB.' }, 413);
     }
-    const m = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
+    const m = dataUrl.match(/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?;base64,([A-Za-z0-9+/=\s]+)$/i);
     if (!m) {
-      return jsonRes(req, { success: false, message: 'Format gambar harus PNG, JPG, WEBP, atau GIF (base64).' }, 400);
+      return jsonRes(
+        req,
+        {
+          success: false,
+          message: bucket === 'payment-proofs'
+            ? 'Format berkas bukti harus PNG, JPG, WEBP, GIF, BMP, AVIF, atau PDF (base64).'
+            : 'Format gambar harus PNG, JPG, WEBP, atau GIF (base64).',
+        },
+        400,
+      );
     }
 
-    const mime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
-    const ext = MIME_TO_EXT[mime] || 'png';
     let bytes: Uint8Array;
     try {
       bytes = decodeBase64(m[2]);
     } catch {
-      return jsonRes(req, { success: false, message: 'Data base64 gambar tidak valid.' }, 400);
+      return jsonRes(req, { success: false, message: 'Data base64 berkas tidak valid.' }, 400);
     }
     const maxBytes = isAvatarUpload ? 1 * 1024 * 1024 : 5 * 1024 * 1024;
     if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
-      return jsonRes(req, { success: false, message: isAvatarUpload ? 'Ukuran foto profil maksimal 1 MB.' : 'Ukuran gambar maksimal 5 MB.' }, 400);
+      return jsonRes(req, { success: false, message: isAvatarUpload ? 'Ukuran foto profil maksimal 1 MB.' : 'Ukuran berkas maksimal 5 MB.' }, 400);
     }
-    if (!verifyMagicBytes(bytes, mime)) {
-      return jsonRes(req, { success: false, message: 'Header biner file tidak sesuai dengan format gambar yang dinyatakan.' }, 400);
+    const detectedMime = detectMimeFromMagicBytes(bytes);
+    const allowedMimes = bucket === 'payment-proofs' ? PROOF_ALLOWED_MIMES : IMAGE_ONLY_MIMES;
+    if (!detectedMime || !allowedMimes.has(detectedMime)) {
+      return jsonRes(
+        req,
+        {
+          success: false,
+          message: bucket === 'payment-proofs'
+            ? 'Format file bukti tidak didukung atau file rusak. Gunakan gambar (JPG, PNG, WEBP, GIF, BMP, AVIF) atau PDF.'
+            : 'Format gambar tidak didukung atau file rusak. Gunakan JPG, PNG, WEBP, atau GIF.',
+        },
+        400,
+      );
     }
+    const mime = detectedMime;
+    const ext = MIME_TO_EXT[mime] || 'png';
 
     const ownerSeg = (bucket === 'payment-proofs' || isAvatarUpload)
       ? `u_${uid}`

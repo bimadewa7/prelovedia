@@ -1507,7 +1507,7 @@ const Vendor = {
               <div style="margin-bottom:4px;"><strong>Alasan Retur:</strong> ${App.escapeHtml(retReq.reason || 'Barang tidak sesuai')}</div>
               <div><strong>Keterangan Keluhan:</strong> <em>${App.escapeHtml(retReq.notes || '-')}</em></div>
               ${retReq.escalation_notes ? `<div style="margin-top:4px; color:var(--color-danger);"><strong>Catatan Mediasi Pembeli:</strong> <em>${App.escapeHtml(retReq.escalation_notes)}</em></div>` : ''}
-              ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Buka Foto Bukti Retur &nearr;</a></div>` : ''}
+              ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Buka Bukti Retur &nearr;</a></div>` : ''}
               <div style="font-size:11px; color:var(--color-muted); margin-top:6px;">Diajukan pada: ${App.formatDateTime(retReq.requested_at)}</div>
             </div>
             ${isMediation ? `
@@ -1537,7 +1537,7 @@ const Vendor = {
             <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px;">Pesanan Telah Diretur</div>
             <div>Alasan: <strong>${App.escapeHtml(retReq.reason || 'Komplain pembeli')}</strong></div>
             <div style="color:var(--color-muted); font-size:12px; margin-top:2px;">Catatan persetujuan: <em>${App.escapeHtml(retReq.review_notes || 'Retur disetujui penjual')}</em></div>
-            ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Buka Foto Bukti Retur &nearr;</a></div>` : ''}
+            ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Buka Bukti Retur &nearr;</a></div>` : ''}
             <div style="color:var(--color-success); font-weight:600; margin-top:6px;">Stok fisik barang telah otomatis dikembalikan ke inventaris toko.</div>
           </div>
         `;

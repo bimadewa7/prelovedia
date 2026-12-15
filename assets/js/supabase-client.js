@@ -157,9 +157,12 @@
 
   function extFromMime(mime) {
     if (!mime) return 'png';
+    if (mime.includes('pdf')) return 'pdf';
     if (mime.includes('jpeg') || mime.includes('jpg')) return 'jpg';
     if (mime.includes('webp')) return 'webp';
     if (mime.includes('gif')) return 'gif';
+    if (mime.includes('bmp')) return 'bmp';
+    if (mime.includes('avif')) return 'avif';
     return 'png';
   }
 
@@ -244,7 +247,7 @@
       return res.publicUrl || res.signedUrl || res.authenticatedUrl;
     } catch (e) {
       console.warn('[SupabaseBridge] Upload Storage gagal:', e);
-      throw new Error((e && e.message) ? `Gagal mengunggah gambar: ${e.message}` : 'Gagal mengunggah gambar ke server penyimpanan. Silakan coba lagi.');
+      throw new Error((e && e.message) ? `Gagal mengunggah berkas: ${e.message}` : 'Gagal mengunggah berkas ke server penyimpanan. Silakan coba lagi.');
     }
   }
 

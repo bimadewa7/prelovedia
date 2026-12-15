@@ -957,15 +957,21 @@ const App = {
       document.body.classList.toggle('modal-open', this._activeModals.length > 0);
     }
 
-    // Set aria-hidden on main content to prevent screen readers from leaking focus
+    // Move focus out of background main content BEFORE setting aria-hidden="true"
     const mainContent = document.getElementById('main-content') || document.querySelector('main');
-    if (mainContent) mainContent.setAttribute('aria-hidden', 'true');
-
-    // Focus the first focusable element inside modal (Item C2)
     const focusables = modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
-    if (focusables.length > 0) {
-      setTimeout(() => focusables[0].focus(), 50);
+    if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
+      try { focusables[0].focus({ preventScroll: true }); } catch { focusables[0].focus(); }
+    } else {
+      if (!modal.hasAttribute('tabindex')) modal.setAttribute('tabindex', '-1');
+      try { modal.focus({ preventScroll: true }); } catch { modal.focus(); }
     }
+    if (mainContent && document.activeElement && mainContent.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+
+    // Set aria-hidden on main content to prevent screen readers from leaking focus
+    if (mainContent) mainContent.setAttribute('aria-hidden', 'true');
 
     // Focus trap keyboard event listener
     if (!this._focusTrapBound) {
@@ -1010,6 +1016,10 @@ const App = {
     const modal = document.getElementById(modalId);
     if (!modal) return;
 
+    if (document.activeElement && modal.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+
     modal.classList.remove('active');
     modal.setAttribute('aria-hidden', 'true');
 
@@ -1022,10 +1032,10 @@ const App = {
       const mainContent = document.getElementById('main-content') || document.querySelector('main');
       if (mainContent) mainContent.removeAttribute('aria-hidden');
 
-      if (this._previousActiveElement && typeof this._previousActiveElement.focus === 'function') {
+      if (this._previousActiveElement && this._previousActiveElement.isConnected && typeof this._previousActiveElement.focus === 'function') {
         this._previousActiveElement.focus();
-        this._previousActiveElement = null;
       }
+      this._previousActiveElement = null;
     }
 
     if (this._modalOnCloseMap && typeof this._modalOnCloseMap[modalId] === 'function') {
@@ -2027,7 +2037,7 @@ const App = {
             </div>
           </div>
           <form onsubmit="App.regenerateRecoveryCode(event)" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input type="password" id="regen-recovery-pwd" class="form-control" placeholder="Konfirmasi kata sandi saat ini" required style="flex:1; min-width:170px; padding:8px 12px;">
+            <input type="password" id="regen-recovery-pwd" class="form-control" placeholder="Konfirmasi kata sandi saat ini" autocomplete="current-password" required style="flex:1; min-width:170px; padding:8px 12px;">
             <button type="submit" class="btn btn-secondary btn-sm" style="min-height:40px;">Buat / Perbarui Kode</button>
           </form>
         </div>
@@ -2086,7 +2096,7 @@ const App = {
             </p>
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="delete-account-pwd" style="font-size:12px; color:var(--color-danger, #7F1D1D);">Konfirmasi Kata Sandi *</label>
-              <input type="password" id="delete-account-pwd" class="form-control" placeholder="Masukkan kata sandi Anda" required style="padding:8px 12px;">
+              <input type="password" id="delete-account-pwd" class="form-control" placeholder="Masukkan kata sandi Anda" autocomplete="current-password" required style="padding:8px 12px;">
             </div>
             <button type="submit" class="btn btn-danger btn-block btn-sm">Nonaktifkan &amp; Hapus Akun Saya</button>
           </form>

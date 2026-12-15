@@ -304,10 +304,16 @@ Deno.serve(async (req) => {
 
       const { data: buyerOrders } = await admin
         .from('orders')
-        .select('id, vendor_id, order_status')
+        .select('id, vendor_id, order_status, return_request')
         .eq('buyer_user_id', uid);
 
       const buyerOrderIds = Array.isArray(buyerOrders) ? buyerOrders.map((o: { id: number }) => o.id) : [];
+      if (Array.isArray(buyerOrders)) {
+        for (const bo of buyerOrders) {
+          const rp = (bo as { return_request?: { proof_path?: string } | null }).return_request?.proof_path;
+          if (rp) addAllowedUrl(rp, 'payment-proofs', `u_${uid}/`);
+        }
+      }
       const activeBuyerVendorIds = Array.isArray(buyerOrders)
         ? Array.from(
             new Set(
@@ -342,6 +348,21 @@ Deno.serve(async (req) => {
       }
 
       if (vid) {
+        const { data: vReturnOrders } = await admin
+          .from('orders')
+          .select('buyer_user_id, return_request')
+          .eq('vendor_id', vid)
+          .not('return_request', 'is', null);
+        if (Array.isArray(vReturnOrders)) {
+          for (const ro of vReturnOrders) {
+            const rp = (ro as { buyer_user_id?: number; return_request?: { proof_path?: string } | null }).return_request?.proof_path;
+            const buyerUid = (ro as { buyer_user_id?: number }).buyer_user_id;
+            if (rp && buyerUid) {
+              addAllowedUrl(rp, 'payment-proofs', `u_${buyerUid}/`);
+            }
+          }
+        }
+
         const { data: vRow } = await admin
           .from('vendors')
           .select('payout_qris_url')

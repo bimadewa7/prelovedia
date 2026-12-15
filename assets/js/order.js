@@ -142,26 +142,30 @@ const Order = {
       const isStorePartiallySelected = st.items.some(entry => entry.item.selected);
 
       const itemsInStoreHtml = st.items.map(({ item, idx }) => `
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 0; border-bottom:1px solid var(--color-line, #F3F4F6);">
-          <input type="checkbox" id="cart-item-check-${idx}" style="width:18px; height:18px; accent-color:var(--color-primary, #2563EB); cursor:pointer;" ${item.selected ? 'checked' : ''} onchange="Order.toggleItemSelect(${idx}, this.checked)">
-          <label for="cart-item-check-${idx}" style="cursor:pointer; display:flex; align-items:center; gap:12px; flex:1; min-width:0; margin:0;">
-            <img src="${App.escapeHtml(item.image_path)}" alt="${App.escapeHtml(item.name)}" style="width:60px; height:60px; border-radius:12px; object-fit:cover; border:1px solid var(--color-border, #E5E7EB); flex-shrink:0;">
-            <div style="flex:1; min-width:0;">
-              <div style="font-weight:600; font-size:13.5px; color:var(--color-ink, #111827); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${App.escapeHtml(item.name)}</div>
-              ${item.selected_variant ? `<div style="font-size:11px; color:var(--color-primary, #2563EB); font-weight:600;">Varian: ${App.escapeHtml(item.selected_variant)}</div>` : ''}
-              <div style="font-size:12px; color:var(--color-muted, #4B5563);">${App.formatRupiah(item.price)}</div>
-            </div>
-          </label>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <div style="display:inline-flex; align-items:center; border:1px solid var(--color-border, #EBEBEB); border-radius:9999px; overflow:hidden; background:var(--color-surface, #FFFFFF);">
-              <button type="button" class="btn btn-sm" style="padding:2px 8px; border:none; background:transparent;" onclick="Order.updateQuantity(${idx}, -1)" aria-label="Kurangi kuantitas">-</button>
-              <span style="padding:2px 8px; font-size:12px; font-weight:600; min-width:24px; text-align:center;">${item.quantity}</span>
-              <button type="button" class="btn btn-sm" style="padding:2px 8px; border:none; background:transparent;" onclick="Order.updateQuantity(${idx}, 1)" aria-label="Tambah kuantitas">+</button>
-            </div>
-            <button type="button" style="color:var(--color-danger); border:none; background:none; cursor:pointer; font-size:18px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center;" onclick="Order.removeItem(${idx})" aria-label="Hapus barang" title="Hapus dari keranjang">&times;</button>
+        <div class="checkout-cart-item-row">
+          <div class="checkout-cart-item-left">
+            <input type="checkbox" id="cart-item-check-${idx}" style="width:18px; height:18px; accent-color:var(--color-primary, #2563EB); cursor:pointer; flex-shrink:0;" ${item.selected ? 'checked' : ''} onchange="Order.toggleItemSelect(${idx}, this.checked)">
+            <label for="cart-item-check-${idx}" class="checkout-cart-item-label">
+              <img src="${App.escapeHtml(item.image_path)}" alt="${App.escapeHtml(item.name)}" style="width:60px; height:60px; border-radius:12px; object-fit:cover; border:1px solid var(--color-border, #E5E7EB); flex-shrink:0;">
+              <div class="checkout-cart-item-info">
+                <div class="checkout-cart-item-title">${App.escapeHtml(item.name)}</div>
+                ${item.selected_variant ? `<div class="cart-item-variant" style="margin-top:3px;">Varian: ${App.escapeHtml(item.selected_variant)}</div>` : ''}
+                <div style="font-size:12px; color:var(--color-muted, #4B5563); margin-top:3px;">${App.formatRupiah(item.price)}</div>
+              </div>
+            </label>
           </div>
-          <div style="font-weight:700; font-size:13.5px; color:var(--color-ink, #000000); min-width:85px; text-align:right;">
-            ${App.formatRupiah(item.price * item.quantity)}
+          <div class="checkout-cart-item-right">
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              <div style="display:inline-flex; align-items:center; border:1px solid var(--color-border, #EBEBEB); border-radius:9999px; overflow:hidden; background:var(--color-surface, #FFFFFF);">
+                <button type="button" class="btn btn-sm" style="padding:2px 8px; border:none; background:transparent;" onclick="Order.updateQuantity(${idx}, -1)" aria-label="Kurangi kuantitas">-</button>
+                <span style="padding:2px 8px; font-size:12px; font-weight:600; min-width:24px; text-align:center;">${item.quantity}</span>
+                <button type="button" class="btn btn-sm" style="padding:2px 8px; border:none; background:transparent;" onclick="Order.updateQuantity(${idx}, 1)" aria-label="Tambah kuantitas">+</button>
+              </div>
+              <button type="button" style="color:var(--color-danger); border:none; background:none; cursor:pointer; font-size:18px; min-width:36px; min-height:36px; display:inline-flex; align-items:center; justify-content:center;" onclick="Order.removeItem(${idx})" aria-label="Hapus barang" title="Hapus dari keranjang">&times;</button>
+            </div>
+            <div class="checkout-cart-item-subtotal">
+              ${App.formatRupiah(item.price * item.quantity)}
+            </div>
           </div>
         </div>
       `).join('');
@@ -186,9 +190,15 @@ const Order = {
     }).join('');
 
     const savedPhone = App.escapeHtml(App.currentUser.phone || '');
-    const savedAddressParts = [App.currentUser.shipping_address, App.currentUser.city]
-      .map(s => (s || '').trim())
-      .filter(Boolean);
+    const rawAddr = (App.currentUser.shipping_address || '').trim();
+    const rawCity = (App.currentUser.city || '').trim();
+    const addrLower = rawAddr.toLowerCase();
+    const cityLower = rawCity.toLowerCase();
+    const savedAddressParts = [];
+    if (rawAddr) savedAddressParts.push(rawAddr);
+    if (rawCity && (!addrLower || !addrLower.includes(cityLower))) {
+      savedAddressParts.push(rawCity);
+    }
     const savedAddress = App.escapeHtml(savedAddressParts.join(', '));
 
     container.innerHTML = `
@@ -538,9 +548,11 @@ const Order = {
         </div>
       `).join('');
 
-      // Payment Instructions Card (Platform Escrow Bank)
+      // Payment Instructions Card (Platform Escrow Bank) — tampilkan hanya saat menunggu pembayaran / bukti ditolak
       let paymentInstrHtml = '';
-      if (escrowCfg && escrowCfg.escrow_account_number) {
+      const needsBuyerTransfer = (o.payment_status === 'belum_dibayar' || o.payment_status === 'ditolak')
+        && !['dibatalkan', 'retur', 'selesai'].includes(o.order_status);
+      if (needsBuyerTransfer && escrowCfg && escrowCfg.escrow_account_number) {
         paymentInstrHtml = `
           <div class="card" style="margin-bottom:24px; border-color:var(--color-primary-line, #BFDBFE);">
             <div class="card-header" style="background:var(--color-primary-soft, #EFF6FF);">
@@ -567,7 +579,7 @@ const Order = {
             </div>
           </div>
         `;
-      } else if (o.vendor_payment_methods && o.vendor_payment_methods.length > 0) {
+      } else if (needsBuyerTransfer && o.vendor_payment_methods && o.vendor_payment_methods.length > 0) {
         paymentInstrHtml = `
           <div class="card" style="margin-bottom:24px;">
             <div class="card-header">
@@ -790,6 +802,19 @@ const Order = {
       if (isBuyer) {
         if (o.order_status === 'dikirim') {
           const shipRef = o.shipped_at || o.created_at;
+          const ret = o.return_request || null;
+          const isRejectedByVendor = ret && ret.status === 'ditolak';
+          const isRejectedFinal = ret && ret.status === 'ditolak_final';
+          const retRejReason = ret ? (ret.review_notes || ret.review_note || '-') : '-';
+          const retRejBox = (isRejectedByVendor || isRejectedFinal) ? `
+            <div style="margin-bottom:12px; padding:10px 12px; background:var(--color-danger-bg, #FEF2F2); border:1px solid var(--color-danger-border, #FECACA); border-radius:6px; font-size:12.5px; color:var(--color-ink);">
+              <div style="font-weight:700; color:var(--color-danger, #B91C1C); margin-bottom:3px;">
+                ${isRejectedFinal ? 'Pengajuan Retur Ditolak Final oleh Mediasi Admin' : 'Pengajuan Retur Ditolak Penjual'}
+              </div>
+              <div>Alasan Penolakan: <strong>${App.escapeHtml(retRejReason)}</strong></div>
+              ${isRejectedByVendor ? '<div style="margin-top:4px; color:var(--color-muted);">Masih tidak sesuai? Anda dapat mengajukan eskalasi ke Mediasi Admin.</div>' : ''}
+            </div>
+          ` : '';
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:16px; background:var(--color-success-bg, #E8F3ED); border:1px solid var(--color-border); border-radius:8px;">
               <div style="font-weight:700; color:var(--color-success); margin-bottom:4px;">Barang Sudah Sampai?</div>
@@ -799,17 +824,25 @@ const Order = {
               <div style="font-size:12px; color:var(--color-muted); margin-bottom:12px;">
                 Dikirim: <strong>${App.formatDateTime(shipRef)}</strong> &bull; Menunggu konfirmasi penerimaan dari Anda.
               </div>
+              ${retRejBox}
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="btn btn-primary" onclick="Order.markCompleted(${o.id})">Konfirmasi Barang Diterima (Selesai)</button>
-                <button class="btn btn-secondary" onclick="Order.openReturnModal(${o.id})" style="border-color:var(--color-clay); color:var(--color-clay); display:inline-flex; align-items:center; gap:5px;">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                  <span>Ajukan Komplain / Retur</span>
-                </button>
+                ${isRejectedByVendor ? `
+                  <button type="button" class="btn btn-secondary" onclick="Order.escalateReturn(${o.id})" style="border-color:var(--color-danger); color:var(--color-danger);">
+                    Ajukan Mediasi Admin &rarr;
+                  </button>
+                ` : (!isRejectedFinal ? `
+                  <button class="btn btn-secondary" onclick="Order.openReturnModal(${o.id})" style="border-color:var(--color-clay); color:var(--color-clay); display:inline-flex; align-items:center; gap:5px;">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <span>Ajukan Komplain / Retur</span>
+                  </button>
+                ` : '')}
               </div>
             </div>
           `;
         } else if (o.order_status === 'mengajukan_retur') {
           const ret = o.return_request || {};
+          const safeRetProof = App.sanitizeUrl(ret.proof_path || '');
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:16px; background:var(--color-warning-bg, #FAF2EF); border:1px solid var(--color-border); border-radius:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
@@ -822,6 +855,8 @@ const Order = {
               <div style="font-size:13px; color:var(--color-ink); background:var(--color-surface, #FFFFFF); padding:10px 12px; border-radius:6px; border:1px solid var(--color-border); margin-bottom:8px;">
                 <div><strong>Alasan Retur:</strong> ${App.escapeHtml(ret.reason || 'Barang tidak sesuai')}</div>
                 <div><strong>Keterangan Keluhan:</strong> <em>${App.escapeHtml(ret.notes || '-')}</em></div>
+                ${ret.escalation_notes ? `<div style="margin-top:4px;"><strong>Catatan Mediasi:</strong> <em>${App.escapeHtml(ret.escalation_notes)}</em></div>` : ''}
+                ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Foto Bukti Retur &nearr;</a></div>` : ''}
                 <div style="font-size:11px; color:var(--color-muted); margin-top:4px;">Diajukan pada: ${App.formatDateTime(ret.requested_at)}</div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--color-muted);">
@@ -832,6 +867,8 @@ const Order = {
           `;
         } else if (o.order_status === 'retur') {
           const cleanVendorWa = App.normalizePhone(o.whatsapp_number);
+          const ret = o.return_request || {};
+          const safeRetProof = App.sanitizeUrl(ret.proof_path || '');
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:16px; background:var(--color-danger-bg, #FDF0EF); border:1px solid var(--color-border); border-radius:8px;">
               <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px; font-size:15px;">&#10003; Pengajuan Retur Disetujui${o.total ? ` &bull; Refund ${App.formatRupiah(o.total)}` : ''}</div>
@@ -839,21 +876,24 @@ const Order = {
                 ${o.refund_note ? App.escapeHtml(o.refund_note) : 'Pengembalian barang pesanan ini telah disetujui. Silakan hubungi penjual atau Admin Escrow untuk proses pengembalian dana.'}
                 ${o.refund_reference ? `<span style="display:block; margin-top:4px; font-size:12px; color:var(--color-muted);">Ref. Refund: <strong>${App.escapeHtml(o.refund_reference)}</strong></span>` : ''}
               </p>
-              ${cleanVendorWa ? `
-                <a href="https://wa.me/${cleanVendorWa}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:var(--color-success); border-color:var(--color-success); color:#FFFFFF;">
-                  Hubungi Penjual via WhatsApp &nearr;
-                </a>
-              ` : ''}
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${safeRetProof ? `<a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Foto Bukti Retur &nearr;</a>` : ''}
+                ${cleanVendorWa ? `
+                  <a href="https://wa.me/${cleanVendorWa}?text=${encodeURIComponent(`Halo ${o.store_name}, saya ingin koordinasi pengiriman retur barang pesanan #${o.order_number}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:var(--color-success); border-color:var(--color-success); color:#FFFFFF;">
+                    Hubungi Penjual via WhatsApp &nearr;
+                  </a>
+                ` : ''}
+              </div>
             </div>
           `;
         } else if (o.order_status === 'selesai') {
-          const rejRet = (o.return_request && o.return_request.status === 'ditolak') ? o.return_request : null;
+          const rejRet = (o.return_request && (o.return_request.status === 'ditolak' || o.return_request.status === 'ditolak_final')) ? o.return_request : null;
           completeActionBtn = `
             <div style="margin-bottom:24px; padding:14px 16px; background:var(--color-success-bg, #E8F3ED); border:1px solid var(--color-border); border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <div>
                 <div style="font-weight:700; color:var(--color-success); font-size:14px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis)' : ''}</div>
                 <div style="font-size:12px; color:var(--color-muted);">Dana Escrow telah diteruskan ke penjual setelah konfirmasi selesai.</div>
-                ${rejRet ? `<div style="font-size:12px; color:var(--color-danger); margin-top:4px;">Pengajuan retur ditolak: ${App.escapeHtml(rejRet.review_notes || rejRet.review_note || '-')}</div>` : ''}
+                ${rejRet ? `<div style="font-size:12px; color:var(--color-danger); margin-top:4px;">Riwayat retur ditolak: ${App.escapeHtml(rejRet.review_notes || rejRet.review_note || '-')}</div>` : ''}
               </div>
             </div>
           `;
@@ -1168,13 +1208,44 @@ const Order = {
     }
   },
 
+  previewReturnProof(input) {
+    const wrap = document.getElementById('return-proof-preview-wrap');
+    const img = document.getElementById('return-proof-preview');
+    if (!wrap || !img) return;
+    if (input && input.files && input.files[0]) {
+      const file = input.files[0];
+      if (!file.type || !file.type.startsWith('image/')) {
+        App.toast('Pilih file gambar JPG, PNG, WEBP, atau GIF.', 'warning');
+        input.value = '';
+        wrap.style.display = 'none';
+        img.removeAttribute('src');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        img.src = ev.target.result;
+        wrap.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    } else {
+      wrap.style.display = 'none';
+      img.removeAttribute('src');
+    }
+  },
+
   openReturnModal(orderId) {
     const hiddenInput = document.getElementById('return-order-id');
     const reasonSelect = document.getElementById('return-reason');
     const notesArea = document.getElementById('return-notes');
+    const proofInput = document.getElementById('return-proof-file');
+    const proofWrap = document.getElementById('return-proof-preview-wrap');
+    const proofImg = document.getElementById('return-proof-preview');
     if (hiddenInput) hiddenInput.value = orderId;
     if (reasonSelect) reasonSelect.value = '';
     if (notesArea) notesArea.value = '';
+    if (proofInput) proofInput.value = '';
+    if (proofWrap) proofWrap.style.display = 'none';
+    if (proofImg) proofImg.removeAttribute('src');
     App.showModal('modal-return-request');
   },
 
@@ -1183,18 +1254,40 @@ const Order = {
     const orderId = document.getElementById('return-order-id').value;
     const reason = document.getElementById('return-reason').value;
     const notes = document.getElementById('return-notes').value.trim();
+    const proofInput = document.getElementById('return-proof-file');
+    const submitBtn = document.getElementById('btn-submit-return');
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Mengirim...';
+    }
 
     try {
+      let proofPath = '';
+      if (proofInput && proofInput.files && proofInput.files[0]) {
+        proofPath = await App.compressImageFile(proofInput.files[0], {
+          keepOriginalBelowBytes: 1.2 * 1024 * 1024,
+          maxWidth: 1200,
+          maxHeight: 1600,
+          quality: 0.85
+        });
+      }
       const res = await App.api('api/orders.php?action=request_return', 'POST', {
         id: orderId,
         reason: reason,
-        notes: notes
+        notes: notes,
+        proof_path: proofPath || undefined
       });
       App.toast(res.message, 'success');
       App.closeModal('modal-return-request');
       this.loadOrderDetail(orderId);
     } catch (err) {
       App.toast(err.message, 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Kirim Pengajuan Retur';
+      }
     }
   },
 

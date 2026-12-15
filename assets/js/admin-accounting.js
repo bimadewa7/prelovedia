@@ -4,12 +4,12 @@
  */
 
 const AdminAccounting = {
-  activeTab: 'journal',
+  activeTab: 'dashboard',
   accounts: [],
   journalsCache: [],
   journalLinesDraft: [],
   journalSearchKeyword: '',
-  filterPreset: 'month',
+  filterPreset: 'all',
   filterStartDate: '',
   filterEndDate: '',
   ledgerDetailAccountId: null,
@@ -61,6 +61,9 @@ const AdminAccounting = {
   },
 
   renderPeriodFilterBar() {
+    const scopeKey = App.escapeHtml(String(this.activeTab || 'default').replace(/[^a-z0-9_-]/gi, ''));
+    const startId = `adm-erp-start-${scopeKey}`;
+    const endId = `adm-erp-end-${scopeKey}`;
     const presets = [
       { id: 'all', label: 'Semua Waktu' },
       { id: 'today', label: 'Hari Ini' },
@@ -75,10 +78,10 @@ const AdminAccounting = {
           `).join('')}
         </div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px;">
-          <input type="date" id="adm-erp-start" class="form-control" value="${this.filterStartDate}" style="width:auto; padding:5px 8px; font-size:12px;">
+          <input type="date" id="${startId}" name="start_date_${scopeKey}" aria-label="Tanggal mulai periode" class="form-control" value="${this.filterStartDate}" style="width:auto; padding:5px 8px; font-size:12px;">
           <span>s/d</span>
-          <input type="date" id="adm-erp-end" class="form-control" value="${this.filterEndDate}" style="width:auto; padding:5px 8px; font-size:12px;">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.applyCustomPeriod(document.getElementById('adm-erp-start').value, document.getElementById('adm-erp-end').value)">Terapkan</button>
+          <input type="date" id="${endId}" name="end_date_${scopeKey}" aria-label="Tanggal akhir periode" class="form-control" value="${this.filterEndDate}" style="width:auto; padding:5px 8px; font-size:12px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.applyCustomPeriod(document.getElementById('${startId}').value, document.getElementById('${endId}').value)">Terapkan</button>
         </div>
       </div>
     `;
@@ -162,6 +165,7 @@ const AdminAccounting = {
     if (activePane) activePane.style.display = 'block';
 
     const titles = {
+      dashboard: 'Ringkasan Keuangan Platform',
       journal: 'Jurnal Transaksi Platform',
       coa: 'Daftar Akun Platform (COA)',
       ledger: 'Buku Besar Platform',
@@ -171,11 +175,259 @@ const AdminAccounting = {
     const titleEl = document.getElementById('me-current-title');
     if (titleEl) titleEl.textContent = titles[tabName] || 'Mini ERP Admin';
 
-    if (tabName === 'journal') this.loadJournals();
+    if (tabName === 'dashboard') this.loadDashboard();
+    else if (tabName === 'journal') this.loadJournals();
     else if (tabName === 'coa') this.loadCOA();
     else if (tabName === 'ledger') this.loadLedger();
     else if (tabName === 'trial_balance') this.loadTrialBalance();
     else if (tabName === 'reports') this.loadReports();
+  },
+
+  // 0. Ringkasan Keuangan Platform
+  async loadDashboard() {
+    const pane = document.getElementById('me-pane-dashboard');
+    if (!pane) return;
+    pane.innerHTML = '<div style="text-align:center; padding:32px; color:var(--color-muted);">Memuat ringkasan keuangan platform...</div>';
+
+    try {
+      const [inc, bs, tb, jrn] = await Promise.all([
+        App.api(this.buildApiUrl('income_statement')),
+        App.api(this.buildApiUrl('balance_sheet')),
+        App.api(this.buildApiUrl('trial_balance')),
+        App.api(this.buildApiUrl('journal_entries'))
+      ]);
+
+      const assets = bs.assets || [];
+      const liabilities = bs.liabilities || [];
+      const revenues = inc.revenues || [];
+
+      const findSum = (list, code, kw) => list
+        .filter(item => String(item.code || '') === code || (kw && (item.name || '').toLowerCase().includes(kw)))
+        .reduce((s, item) => s + (parseFloat(item.amount) || 0), 0);
+
+      const escrowCash = findSum(assets, '1101', 'escrow');
+      const opsCash = findSum(assets, '1102', 'operasional');
+      const vendorPayable = findSum(liabilities, '2103', 'titipan') || findSum(liabilities, '2103', 'vendor');
+      const commissionRev = findSum(revenues, '4102', 'komisi');
+
+      const totalRevenue = parseFloat(inc.total_revenue) || 0;
+      const totalExpense = parseFloat(inc.total_expense) || 0;
+      const netIncome = parseFloat(inc.net_income) || 0;
+
+      const totalAssets = parseFloat(bs.total_assets) || 0;
+      const totalLiabilities = parseFloat(bs.total_liabilities) || 0;
+      const totalEquity = parseFloat(bs.total_equity) || 0;
+      const isBalanced = Boolean(tb.is_balanced) && Boolean(bs.is_balanced);
+
+      const escrowSurplus = escrowCash - vendorPayable;
+      const escrowCovered = escrowCash + 0.01 >= vendorPayable;
+      const entries = (jrn.entries || []).slice();
+      this.journalsCache = entries;
+      const recentEntries = entries.slice(0, 5);
+
+      const maxBar = Math.max(1, totalRevenue, totalExpense, Math.abs(netIncome));
+      const pct = (val) => Math.max(0, Math.min(100, Math.round((Math.abs(val) / maxBar) * 100)));
+
+      const trendData = window.ErpCharts
+        ? ErpCharts.aggregateByTime(entries, (entry) => {
+          let escrowIn = 0;
+          let rev = 0;
+          (entry.lines || []).forEach((l) => {
+            const c = String(l.code || '');
+            const deb = parseFloat(l.debit) || 0;
+            const crd = parseFloat(l.credit) || 0;
+            if (c === '1101') escrowIn += deb;
+            else if (c.startsWith('4')) rev += (crd - deb);
+          });
+          return { a: Math.max(0, escrowIn), b: Math.max(0, rev) };
+        })
+        : { modeLabel: 'Per Tanggal', buckets: [] };
+
+      const escrowSegments = [
+        { label: 'Utang Titipan Vendor (2103)', amount: Math.max(0, vendorPayable), color: '#EAB308' },
+        { label: 'Hak Komisi di Escrow', amount: Math.max(0, escrowCash - vendorPayable), color: '#2563EB' },
+        { label: 'Kas Operasional (1102)', amount: Math.max(0, opsCash), color: '#16A34A' }
+      ];
+
+      const chartsHtml = window.ErpCharts ? `
+        <div class="erp-charts-grid">
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">Arus Escrow &amp; Pendapatan Platform</h3>
+              <span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(trendData.modeLabel)}</span>
+            </div>
+            <div class="card-body">
+              ${ErpCharts.renderGroupedBarChart({
+                buckets: trendData.buckets,
+                seriesA: { label: 'Escrow Masuk (1101)', color: '#2563EB' },
+                seriesB: { label: 'Pendapatan Platform', color: '#16A34A' },
+                emptyText: 'Belum ada transaksi Escrow atau pendapatan pada periode ini.'
+              })}
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">Alokasi Kas &amp; Dana Escrow</h3>
+              <span class="badge badge-muted" style="font-size:11px;">Rekonsiliasi</span>
+            </div>
+            <div class="card-body">
+              ${ErpCharts.renderDonutChart({
+                centerLabel: 'TOTAL KAS',
+                centerValue: `Rp ${ErpCharts.formatCompactRupiah(escrowCash + opsCash)}`,
+                segments: escrowSegments,
+                emptyText: 'Belum ada saldo kas tercatat.'
+              })}
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      pane.innerHTML = `
+        <div class="erp-dash-header">
+          <div>
+            <h2 class="erp-dash-title">Ringkasan Keuangan Platform</h2>
+            <div class="erp-dash-subtitle">Rekonsiliasi dana Escrow (Rekber), kewajiban vendor, komisi marketplace, dan status neraca entitas platform.</div>
+          </div>
+          <div class="erp-dash-actions no-print">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.switchTab('reports')">Laporan Keuangan</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="AdminAccounting.openNewJournalModal()">+ Catat Transaksi</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px;">${this.renderPeriodFilterBar()}</div>
+
+        <div class="erp-health-banner ${isBalanced && escrowCovered ? 'is-ok' : 'is-danger'}">
+          <div class="erp-health-meta">
+            <div class="erp-health-title">
+              <span class="badge ${isBalanced ? 'badge-success' : 'badge-danger'}">${isBalanced ? 'Neraca Seimbang' : 'Neraca Selisih'}</span>
+              <span class="badge ${escrowCovered ? 'badge-success' : 'badge-danger'}">${escrowCovered ? 'Dana Escrow Tercover' : 'Peringatan: Kas Escrow < Utang Vendor'}</span>
+            </div>
+            <div class="erp-health-desc">
+              Kas Escrow (1101): <strong>${App.formatRupiah(escrowCash)}</strong> dibanding Utang Titipan Vendor (2103): <strong>${App.formatRupiah(vendorPayable)}</strong>
+              (${escrowSurplus >= 0 ? `selisih aman +${App.formatRupiah(escrowSurplus)}` : `kekurangan ${App.formatRupiah(Math.abs(escrowSurplus))}`}).
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm no-print" onclick="AdminAccounting.switchTab('trial_balance')">Cek Neraca Saldo</button>
+        </div>
+
+        <div class="metric-strip" style="margin-bottom:var(--space-5);">
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Kas Escrow Platform (1101)</div>
+            <div class="metric-strip-val" style="color:var(--color-primary);">${App.formatRupiah(escrowCash)}</div>
+            <div class="metric-strip-sub">Kas Operasional (1102): ${App.formatRupiah(opsCash)}</div>
+          </div>
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Utang Titipan Vendor (2103)</div>
+            <div class="metric-strip-val" style="color:var(--color-warning);">${App.formatRupiah(vendorPayable)}</div>
+            <div class="metric-strip-sub">Kewajiban dana penjual di Escrow</div>
+          </div>
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Pendapatan Platform</div>
+            <div class="metric-strip-val">${App.formatRupiah(totalRevenue)}</div>
+            <div class="metric-strip-sub">Komisi (4102): ${App.formatRupiah(commissionRev)}</div>
+          </div>
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Laba Bersih Platform</div>
+            <div class="metric-strip-val" style="color:${netIncome >= 0 ? 'var(--color-forest)' : 'var(--color-danger)'};">${App.formatRupiah(netIncome)}</div>
+            <div class="metric-strip-sub">Total Beban: ${App.formatRupiah(totalExpense)}</div>
+          </div>
+        </div>
+
+        ${chartsHtml}
+
+        <div class="erp-dash-grid">
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">Kinerja &amp; Posisi Keuangan Platform</h3>
+              <span class="badge badge-muted" style="font-size:11px;">Entitas Platform</span>
+            </div>
+            <div class="card-body">
+              <div class="erp-bar-list">
+                <div class="erp-bar-item">
+                  <div class="erp-bar-head">
+                    <span>Total Pendapatan Platform</span>
+                    <strong style="color:var(--color-primary);">${App.formatRupiah(totalRevenue)}</strong>
+                  </div>
+                  <div class="erp-bar-track"><div class="erp-bar-fill is-primary" style="width:${pct(totalRevenue)}%;"></div></div>
+                </div>
+                <div class="erp-bar-item">
+                  <div class="erp-bar-head">
+                    <span>Total Beban Operasional</span>
+                    <strong style="color:var(--color-danger);">${App.formatRupiah(totalExpense)}</strong>
+                  </div>
+                  <div class="erp-bar-track"><div class="erp-bar-fill is-danger" style="width:${pct(totalExpense)}%;"></div></div>
+                </div>
+                <div class="erp-bar-item">
+                  <div class="erp-bar-head">
+                    <span>Laba Bersih Platform</span>
+                    <strong style="color:${netIncome >= 0 ? 'var(--color-forest)' : 'var(--color-danger)'};">${App.formatRupiah(netIncome)}</strong>
+                  </div>
+                  <div class="erp-bar-track"><div class="erp-bar-fill ${netIncome >= 0 ? 'is-forest' : 'is-danger'}" style="width:${pct(netIncome)}%;"></div></div>
+                </div>
+              </div>
+
+              <div class="erp-mini-summary">
+                <div class="erp-mini-summary-item">
+                  <div class="erp-mini-summary-label">Total Aset</div>
+                  <div class="erp-mini-summary-val">${App.formatRupiah(totalAssets)}</div>
+                </div>
+                <div class="erp-mini-summary-item">
+                  <div class="erp-mini-summary-label">Total Liabilitas</div>
+                  <div class="erp-mini-summary-val">${App.formatRupiah(totalLiabilities)}</div>
+                </div>
+                <div class="erp-mini-summary-item">
+                  <div class="erp-mini-summary-label">Total Ekuitas</div>
+                  <div class="erp-mini-summary-val">${App.formatRupiah(totalEquity)}</div>
+                </div>
+              </div>
+
+              <div class="erp-quick-links no-print">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.switchTab('coa')">Daftar Akun (COA)</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.switchTab('ledger')">Buku Besar</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.switchTab('trial_balance')">Neraca Saldo</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">5 Jurnal Platform Terbaru</h3>
+              <button type="button" class="btn btn-secondary btn-sm no-print" onclick="AdminAccounting.switchTab('journal')">Lihat Semua &rarr;</button>
+            </div>
+            <div class="card-body" style="padding:0;">
+              ${recentEntries.length === 0 ? `
+                <div style="padding:28px 20px; text-align:center;">
+                  <div style="font-size:13.5px; font-weight:600; color:var(--color-ink); margin-bottom:4px;">Belum ada entri jurnal pada periode ini</div>
+                  <div style="font-size:12.5px; color:var(--color-muted); margin-bottom:14px;">Transaksi komisi, iklan, atau biaya operasional platform akan tampil di sini.</div>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="AdminAccounting.openNewJournalModal()">+ Catat Transaksi</button>
+                </div>
+              ` : `
+                <div class="erp-recent-list">
+                  ${recentEntries.map(j => {
+                    const entryAmt = parseFloat(j.total_amount) || (j.lines || []).reduce((s, l) => s + (parseFloat(l.debit) || 0), 0);
+                    return `
+                      <div class="erp-recent-item">
+                        <div class="erp-recent-meta">
+                          <div class="erp-recent-num">
+                            <span>${App.escapeHtml(j.entry_number || '-')}</span>
+                            <span class="erp-recent-date">${App.formatDate(j.entry_date)}</span>
+                            ${j.order_reference_number ? `<span class="badge badge-muted" style="font-size:10.5px;">#${App.escapeHtml(j.order_reference_number)}</span>` : ''}
+                          </div>
+                          <div class="erp-recent-desc">${App.escapeHtml(j.description || '-')}</div>
+                        </div>
+                        <div class="erp-recent-amount">${App.formatRupiah(entryAmt)}</div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat ringkasan keuangan platform: ${App.escapeHtml(err.message)}</div>`;
+    }
   },
 
   // 1. Jurnal Transaksi
@@ -369,7 +621,11 @@ const AdminAccounting = {
                       <td class="number-cell">${a.transaction_count || 0}</td>
                       <td><span class="badge ${a.is_active ? 'badge-success' : 'badge-danger'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
                       <td style="text-align:right;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.toggleAccountStatus(${a.id})">${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        ${['1101', '2101', '2103', '4101', '4102'].includes(String(a.code)) ? `
+                          <span class="badge badge-muted" title="Akun inti platform terkunci untuk menjaga jurnal otomatis">Akun Inti</span>
+                        ` : `
+                          <button type="button" class="btn btn-secondary btn-sm" onclick="AdminAccounting.toggleAccountStatus(${a.id})">${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        `}
                       </td>
                     </tr>
                   `).join('')}
@@ -386,7 +642,11 @@ const AdminAccounting = {
                     </div>
                     <span class="badge ${a.is_active ? 'badge-success' : 'badge-danger'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm btn-block" onclick="AdminAccounting.toggleAccountStatus(${a.id})">${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                  ${['1101', '2101', '2103', '4101', '4102'].includes(String(a.code)) ? `
+                    <div style="margin-top:8px;"><span class="badge badge-muted">Akun Inti (Terkunci)</span></div>
+                  ` : `
+                    <button type="button" class="btn btn-secondary btn-sm btn-block" onclick="AdminAccounting.toggleAccountStatus(${a.id})">${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                  `}
                 </div>
               `).join('')}
             </div>
@@ -497,12 +757,12 @@ const AdminAccounting = {
     tbody.innerHTML = this.journalLinesDraft.map((l, idx) => `
       <tr>
         <td data-label="Akun">
-          <select class="form-control" aria-label="Akun baris ${idx + 1}" style="font-size:12px;" onchange="AdminAccounting.journalLinesDraft[${idx}].account_id=this.value">
+          <select id="adm-jrn-acc-${idx}" name="account_id_${idx}" class="form-control" aria-label="Akun baris ${idx + 1}" style="font-size:12px;" onchange="AdminAccounting.journalLinesDraft[${idx}].account_id=this.value">
             ${opts}
           </select>
         </td>
-        <td data-label="Debit"><input type="number" class="form-control" aria-label="Debit baris ${idx + 1}" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.debit}" oninput="AdminAccounting.journalLinesDraft[${idx}].debit=this.value; AdminAccounting.updateLiveBalance();"></td>
-        <td data-label="Kredit"><input type="number" class="form-control" aria-label="Kredit baris ${idx + 1}" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.credit}" oninput="AdminAccounting.journalLinesDraft[${idx}].credit=this.value; AdminAccounting.updateLiveBalance();"></td>
+        <td data-label="Debit"><input type="number" id="adm-jrn-deb-${idx}" name="debit_${idx}" class="form-control" aria-label="Debit baris ${idx + 1}" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.debit}" oninput="AdminAccounting.journalLinesDraft[${idx}].debit=this.value; AdminAccounting.updateLiveBalance();"></td>
+        <td data-label="Kredit"><input type="number" id="adm-jrn-crd-${idx}" name="credit_${idx}" class="form-control" aria-label="Kredit baris ${idx + 1}" style="text-align:right; font-size:12px;" min="0" step="1" value="${l.credit}" oninput="AdminAccounting.journalLinesDraft[${idx}].credit=this.value; AdminAccounting.updateLiveBalance();"></td>
         <td data-label="Aksi">${this.journalLinesDraft.length > 2 ? `<button type="button" class="btn btn-secondary btn-sm" aria-label="Hapus baris ${idx + 1}" onclick="AdminAccounting.removeJournalLine(${idx})">&times;</button>` : ''}</td>
       </tr>
     `).join('');
@@ -552,7 +812,11 @@ const AdminAccounting = {
       });
       App.toast(res.message, 'success');
       App.closeModal('modal-create-journal');
-      this.loadJournals();
+      if (this.activeTab === 'dashboard') {
+        this.loadDashboard();
+      } else {
+        this.loadJournals();
+      }
     } catch (err) {
       App.toast(err.message, 'error');
     }
@@ -700,7 +964,7 @@ const AdminAccounting = {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
           <div>
             <h2 style="font-size:20px; font-weight:700; margin:0;">Neraca Saldo Platform</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Verifikasi keseimbangan total Debit &amp; Kredit seluruh akun platform.</div>
+            <div style="font-size:13px; color:var(--color-muted);">Verifikasi keseimbangan posisi saldo kumulatif Debit &amp; Kredit seluruh akun platform hingga tanggal akhir periode terpilih.</div>
           </div>
           <span class="badge ${res.is_balanced ? 'badge-success' : 'badge-danger'}">${res.is_balanced ? 'SEIMBANG (BALANCED)' : 'TIDAK SEIMBANG'}</span>
         </div>

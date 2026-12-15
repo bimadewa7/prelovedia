@@ -1054,10 +1054,10 @@
         return 'vendor.html';
       }
       if (isVendorWorkspace && user && user.role !== 'vendor') {
-        return user.role === 'admin' ? 'index.html#admin' : 'index.html#catalog';
+        return user.role === 'admin' ? 'admin.html' : 'index.html#catalog';
       }
       if (user && user.role === 'admin' && target === 'index.html') {
-        return 'index.html#admin';
+        return 'admin.html';
       }
       return sanitizeReturnTo(target, 'index.html');
     }

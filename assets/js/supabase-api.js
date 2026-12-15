@@ -68,16 +68,6 @@
           p_payload: payload
         });
       }
-      if (action === 'register' && payload.otp_code) {
-        await bridge.rpc('rpc_register_otp_action', {
-          p_action: 'verify_and_consume',
-          p_token: null,
-          p_payload: {
-            email: payload.email,
-            otp_code: payload.otp_code
-          }
-        });
-      }
       const res = await bridge.rpc('rpc_auth_action', {
         p_action: action,
         p_token: token || payload.token || null,
@@ -255,13 +245,22 @@
           p_payload: payload
         });
       }
+      if ((action === 'request_return' || action === 'escalate_return') && typeof payload.proof_path === 'string' && payload.proof_path) {
+        if (payload.proof_path.startsWith('data:')) {
+          const uploadedRetProof = await bridge.uploadMedia('payment-proofs', payload.proof_path, 'return-proof');
+          if (!uploadedRetProof) throw new Error('Gagal mengunggah foto bukti retur.');
+          payload.proof_path = uploadedRetProof;
+        } else {
+          payload.proof_path = bridge.normalizePrivateMediaUrl(payload.proof_path);
+        }
+      }
       const res = await bridge.rpc('rpc_orders_action', {
         p_action: `orders:${action}`,
         p_token: token,
         p_params: paramsObj,
         p_payload: payload
       });
-      if (action === 'detail') {
+      if (action === 'detail' || action === 'list') {
         await bridge.hydratePrivateMedia(res);
       }
       return res;

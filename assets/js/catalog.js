@@ -376,7 +376,7 @@ const Catalog = {
       const slidesHtml = loopList.map((item, domIdx) => {
         const b = item.banner;
         const isActive = item.realIdx === activeIdx;
-        const isMainDom = domIdx === activeDomIdx;
+        const isMainDom = domIdx === activeDomIdx && !item.isClone;
         const subtitleHtml = (b.subtitle && String(b.subtitle).trim())
           ? `<p class="curated-banner-desc">${App.escapeHtml(b.subtitle)}</p>`
           : '';
@@ -478,11 +478,12 @@ const Catalog = {
                 allSlides.forEach(s => {
                   const sReal = parseInt(s.getAttribute('data-real-idx'), 10);
                   const sDom = parseInt(s.getAttribute('data-dom-idx'), 10);
+                  const sClone = s.classList.contains('is-clone');
                   const active = sReal === realIdx;
                   s.classList.toggle('is-active', active);
-                  s.setAttribute('aria-hidden', String(!active));
+                  s.setAttribute('aria-hidden', String(sClone || sDom !== domIdx));
                   const cta = s.querySelector('.curated-banner-btn');
-                  if (cta) cta.setAttribute('tabindex', sDom === domIdx ? '0' : '-1');
+                  if (cta) cta.setAttribute('tabindex', (!sClone && sDom === domIdx) ? '0' : '-1');
                 });
                 this.syncHeroDots(realIdx);
               }
@@ -721,11 +722,12 @@ const Catalog = {
       if (dragOffset === 0) {
         track.querySelectorAll('.curated-banner-slide').forEach((slide, idx) => {
           const slideReal = parseInt(slide.getAttribute('data-real-idx'), 10);
+          const sClone = slide.classList.contains('is-clone');
           const isActive = idx === domIdx || slideReal === realTarget;
           slide.classList.toggle('is-active', isActive);
-          slide.setAttribute('aria-hidden', String(!isActive));
+          slide.setAttribute('aria-hidden', String(sClone || idx !== domIdx));
           const cta = slide.querySelector('.curated-banner-btn');
-          if (cta) cta.setAttribute('tabindex', idx === domIdx ? '0' : '-1');
+          if (cta) cta.setAttribute('tabindex', (!sClone && idx === domIdx) ? '0' : '-1');
         });
       }
       return;
@@ -739,11 +741,12 @@ const Catalog = {
     if (dragOffset === 0) {
       track.querySelectorAll('.curated-banner-slide').forEach((slide, idx) => {
         const slideReal = parseInt(slide.getAttribute('data-real-idx'), 10);
+        const sClone = slide.classList.contains('is-clone');
         const isActive = idx === domIdx || slideReal === realTarget;
         slide.classList.toggle('is-active', isActive);
-        slide.setAttribute('aria-hidden', String(!isActive));
+        slide.setAttribute('aria-hidden', String(sClone || idx !== domIdx));
         const cta = slide.querySelector('.curated-banner-btn');
-        if (cta) cta.setAttribute('tabindex', idx === domIdx ? '0' : '-1');
+        if (cta) cta.setAttribute('tabindex', (!sClone && idx === domIdx) ? '0' : '-1');
       });
     }
 
@@ -1862,7 +1865,7 @@ const Catalog = {
           ${hasDiscount ? `<span class="product-discount-pill">-${discountPercent}%</span>` : this.getConditionBadge(p.condition_desc)}
           ${isOutOfStock ? '<span class="product-discount-pill" style="top:auto; bottom:8px; left:8px; background:#0F172A; color:#FFFFFF; border-color:#334155;">Terjual</span>' : ''}
           ${!isAdminOnly ? `
-            <button type="button" class="btn-favorite-card ${isFav ? 'active' : ''}" data-product-id="${p.id}" onclick="event.stopPropagation(); Catalog.toggleFavorite(${p.id}, this);" title="${isFav ? 'Hapus dari favorit' : 'Simpan ke favorit'}" aria-label="${isFav ? 'Hapus' : 'Simpan'} ${App.escapeHtml(p.name)} ${isFav ? 'dari' : 'ke'} favorit">
+            <button type="button" class="btn-favorite-card ${isFav ? 'active' : ''}" data-product-id="${p.id}" data-product-name="${App.escapeHtml(p.name)}" onclick="event.stopPropagation(); Catalog.toggleFavorite(${p.id}, this);" title="${isFav ? 'Hapus dari favorit' : 'Simpan ke favorit'}" aria-label="${isFav ? 'Hapus' : 'Simpan'} ${App.escapeHtml(p.name)} ${isFav ? 'dari' : 'ke'} favorit">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="${isFav ? '#B91C1C' : 'none'}" stroke="${isFav ? '#B91C1C' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             </button>
           ` : ''}
@@ -2132,10 +2135,16 @@ const Catalog = {
               ${App.formatRupiah(activePrice)}
             </div>
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:13px; flex-wrap:wrap;">
-              ${(p.discount_percent && p.discount_percent > 0 && p.original_price > activePrice) ? `
-                <span style="color:var(--color-muted); text-decoration:line-through;">${App.formatRupiah(p.original_price)}</span>
-                <span style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px;">-${p.discount_percent}%</span>
-              ` : ''}
+              ${(() => {
+                const origP = parseFloat(p.original_price) || 0;
+                const dynPct = (origP > activePrice && origP > 0) ? Math.round((1 - activePrice / origP) * 100) : 0;
+                return `
+                  <span id="detail-discount-wrap" style="display:${dynPct > 0 ? 'inline-flex' : 'none'}; align-items:center; gap:8px;">
+                    <span id="detail-original-price" style="color:var(--color-muted); text-decoration:line-through;">${origP > 0 ? App.formatRupiah(origP) : ''}</span>
+                    <span id="detail-discount-badge" style="background:var(--color-danger-bg, #FFE4E6); color:var(--color-danger, #BE123C); font-weight:700; font-size:11px; padding:2px 7px; border-radius:6px;">-${dynPct}%</span>
+                  </span>
+                `;
+              })()}
               <span style="color:var(--color-muted, #4B5563);">Terjual ${parseInt(p.sold_count, 10) || 0}</span>
               ${(totalProdReviews > 0 && prodAvgRating > 0) ? `
                 <span style="background:var(--color-warning-bg, #FEF3C7); color:var(--color-warning-ink, #92400E); font-weight:700; font-size:11px; padding:2px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
@@ -2188,7 +2197,7 @@ const Catalog = {
                 <button id="detail-btn-buy" class="btn btn-primary btn-lg" style="flex:1.6; min-width:155px; ${isProductOutOfStock ? 'opacity:0.6; cursor:not-allowed;' : ''}" ${isProductOutOfStock ? 'disabled' : ''} onclick="Catalog.buyNow()">
                   ${isProductOutOfStock ? 'Stok Habis' : 'Beli Sekarang &rarr;'}
                 </button>
-                <button type="button" id="detail-btn-favorite" class="btn btn-secondary btn-lg ${this.favoriteIds.has(Number(p.id)) ? 'active' : ''}" onclick="Catalog.toggleFavorite(${p.id}, this)" title="Simpan ke favorit" aria-label="Simpan ke favorit" style="display:inline-flex; align-items:center; justify-content:center; padding:10px 14px; flex-shrink:0;">
+                <button type="button" id="detail-btn-favorite" class="btn btn-secondary btn-lg ${this.favoriteIds.has(Number(p.id)) ? 'active' : ''}" data-product-id="${p.id}" data-product-name="${App.escapeHtml(p.name)}" onclick="Catalog.toggleFavorite(${p.id}, this)" title="${this.favoriteIds.has(Number(p.id)) ? 'Hapus dari favorit' : 'Simpan ke favorit'}" aria-label="${this.favoriteIds.has(Number(p.id)) ? 'Hapus dari favorit' : 'Simpan ke favorit'}" style="display:inline-flex; align-items:center; justify-content:center; padding:10px 14px; flex-shrink:0;">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="${this.favoriteIds.has(Number(p.id)) ? '#B91C1C' : 'none'}" stroke="${this.favoriteIds.has(Number(p.id)) ? '#B91C1C' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
                 </button>
               </div>
@@ -2272,10 +2281,20 @@ const Catalog = {
       labelEl.style.color = 'var(--color-primary, #2563EB)';
     }
 
-    // Update dynamic price
+    // Update dynamic price & dynamic discount percentage
     const finalPrice = this.getVariantPrice(App.currentProduct, v);
     const priceEl = document.getElementById('detail-price-display');
     if (priceEl) priceEl.textContent = App.formatRupiah(finalPrice);
+    const discWrap = document.getElementById('detail-discount-wrap');
+    const origEl = document.getElementById('detail-original-price');
+    const badgeEl = document.getElementById('detail-discount-badge');
+    if (discWrap) {
+      const origP = parseFloat(App.currentProduct.original_price) || 0;
+      const dynPct = (origP > finalPrice && origP > 0) ? Math.round((1 - finalPrice / origP) * 100) : 0;
+      discWrap.style.display = dynPct > 0 ? 'inline-flex' : 'none';
+      if (origEl && dynPct > 0) origEl.textContent = App.formatRupiah(origP);
+      if (badgeEl && dynPct > 0) badgeEl.textContent = `-${dynPct}%`;
+    }
 
     // Update stock counter & max limits
     const stockEl = document.getElementById('detail-stock-count');
@@ -2362,7 +2381,8 @@ const Catalog = {
   quickAddToCart(productId) {
     if (!App.currentUser) {
       App.toast('Silakan masuk (login) terlebih dahulu untuk menambahkan barang ke keranjang.', 'warning');
-      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
+      const curTarget = 'index.html' + (window.location.hash || '#catalog');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent(curTarget);
       return;
     }
     if (App.currentUser.role === 'admin') {
@@ -2391,7 +2411,8 @@ const Catalog = {
   addToCartFromDetail() {
     if (!App.currentUser) {
       App.toast('Silakan masuk (login) terlebih dahulu untuk menambahkan barang ke keranjang.', 'warning');
-      window.location.href = 'login.html?returnTo=' + encodeURIComponent('index.html');
+      const curTarget = 'index.html' + (window.location.hash || '#catalog');
+      window.location.href = 'login.html?returnTo=' + encodeURIComponent(curTarget);
       return;
     }
     if (App.currentUser.role === 'admin') {
@@ -2521,11 +2542,19 @@ const Catalog = {
 
       const applyHeartStyle = (el) => {
         if (!el) return;
-        el.classList.toggle('active', Boolean(res.is_favorite));
+        const isNowFav = Boolean(res.is_favorite);
+        el.classList.toggle('active', isNowFav);
+        const pName = el.getAttribute('data-product-name') || '';
+        const titleText = isNowFav ? 'Hapus dari favorit' : 'Simpan ke favorit';
+        const ariaText = pName
+          ? `${isNowFav ? 'Hapus' : 'Simpan'} ${pName} ${isNowFav ? 'dari' : 'ke'} favorit`
+          : titleText;
+        el.title = titleText;
+        el.setAttribute('aria-label', ariaText);
         const svg = el.querySelector('svg');
         if (svg) {
-          svg.setAttribute('fill', res.is_favorite ? '#B91C1C' : 'none');
-          svg.setAttribute('stroke', res.is_favorite ? '#B91C1C' : 'currentColor');
+          svg.setAttribute('fill', isNowFav ? '#B91C1C' : 'none');
+          svg.setAttribute('stroke', isNowFav ? '#B91C1C' : 'currentColor');
         }
       };
 
@@ -3047,13 +3076,20 @@ const Catalog = {
         .sort((a, b) => ((b.original_price || b.price) - b.price) - ((a.original_price || a.price) - a.price));
 
       const maxSaving = discounted.reduce((acc, p) => Math.max(acc, (p.original_price || p.price) - p.price), 0);
+      const maxDiscountPct = discounted.reduce((acc, p) => {
+        const pct = Number(p.discount_percent) || ((p.original_price && p.original_price > p.price) ? Math.round((1 - p.price / p.original_price) * 100) : 0);
+        return Math.max(acc, pct);
+      }, 0);
+      const dealsBannerTitle = (currentBan.title && maxDiscountPct > 0)
+        ? String(currentBan.title).replace(/s\/d\s*\d+%/i, `s/d ${maxDiscountPct}%`)
+        : currentBan.title;
 
       container.innerHTML = `
         <!-- Deals Curved Hero Feature Banner (Configured via CMS Admin) -->
         <div class="curated-feature-banner deals-hero-banner">
-          <img class="curated-banner-bg" src="${App.escapeHtml(currentBan.image_url)}" alt="${App.escapeHtml(currentBan.title)}" loading="lazy">
+          <img class="curated-banner-bg" src="${App.escapeHtml(currentBan.image_url)}" alt="${App.escapeHtml(dealsBannerTitle)}" loading="lazy">
           <div class="curated-banner-overlay deals-banner-overlay">
-            <h1 class="curated-banner-title deals-banner-title">${App.escapeHtml(currentBan.title)}</h1>
+            <h1 class="curated-banner-title deals-banner-title">${App.escapeHtml(dealsBannerTitle)}</h1>
             ${currentBan.subtitle ? `<p class="curated-banner-desc" style="margin-bottom:0;">${App.escapeHtml(currentBan.subtitle)}</p>` : ''}
           </div>
         </div>
@@ -3364,8 +3400,8 @@ const Catalog = {
           `).join('')}
         </div>
         <div class="store-page-filter-inputs">
-          <input type="search" class="store-search-input" value="${App.escapeHtml(this.storeSearchQuery || '')}" placeholder="Cari barang di toko ini..." oninput="Catalog.setStoreSearch(this.value)" aria-label="Cari barang di toko ini">
-          <select class="store-sort-select" onchange="Catalog.setStoreSort(this.value)" aria-label="Urutkan barang toko">
+          <input type="search" id="store-search-input" name="store_search" class="store-search-input" value="${App.escapeHtml(this.storeSearchQuery || '')}" placeholder="Cari barang di toko ini..." oninput="Catalog.setStoreSearch(this.value)" aria-label="Cari barang di toko ini">
+          <select id="store-sort-select" name="store_sort" class="store-sort-select" onchange="Catalog.setStoreSort(this.value)" aria-label="Urutkan barang toko">
             <option value="newest" ${this.storeSortBy === 'newest' ? 'selected' : ''}>Terbaru</option>
             <option value="price_asc" ${this.storeSortBy === 'price_asc' ? 'selected' : ''}>Harga Terendah</option>
             <option value="price_desc" ${this.storeSortBy === 'price_desc' ? 'selected' : ''}>Harga Tertinggi</option>

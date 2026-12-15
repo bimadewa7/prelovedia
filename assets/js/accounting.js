@@ -6,7 +6,7 @@
  */
 
 const Accounting = {
-  activeTab: 'journal',
+  activeTab: 'dashboard',
   accounts: [],
   journalLinesDraft: [],
   coaFilterType: 'all',
@@ -103,6 +103,9 @@ const Accounting = {
 
   reloadActivePeriodView() {
     switch (this.activeTab) {
+      case 'dashboard':
+        this.loadDashboard();
+        break;
       case 'journal':
         this.loadJournals();
         break;
@@ -213,7 +216,7 @@ const Accounting = {
         window.history.replaceState(null, '', window.location.pathname);
       }
       this.journalSearchKeyword = refOrder;
-      this.loadJournals();
+      this.switchTab('journal');
       App.toast(`Menampilkan jurnal terkait pesanan #${refOrder}.`, 'info');
       return;
     }
@@ -241,7 +244,7 @@ const Accounting = {
       );
       if (existing) {
         this.journalSearchKeyword = normRef;
-        this.loadJournals();
+        this.switchTab('journal');
         App.toast(`Pesanan #${normRef} sudah tercatat pada jurnal #${existing.entry_number}. Pencatatan ganda dicegah.`, 'warning');
         return;
       }
@@ -354,6 +357,7 @@ const Accounting = {
 
     const titleEl = document.getElementById('me-current-title');
     const titles = {
+      'dashboard': 'Ringkasan Keuangan (Mini ERP)',
       'journal': 'Jurnal Transaksi (Manual ME)',
       'coa': 'Daftar Akun (Chart of Accounts)',
       'ledger': 'Buku Besar (General Ledger)',
@@ -366,6 +370,9 @@ const Accounting = {
     }
 
     switch (tabName) {
+      case 'dashboard':
+        this.loadDashboard();
+        break;
       case 'coa':
         this.renderCOA();
         break;
@@ -393,6 +400,295 @@ const Accounting = {
       this.accounts = res.accounts || [];
     } catch (err) {
       console.error('Fetch accounts error:', err);
+    }
+  },
+
+  // -------------------------------------------------------------
+  // 0. Dashboard Ringkasan Keuangan Toko (Mini ERP Overview)
+  // -------------------------------------------------------------
+  async loadDashboard() {
+    const pane = document.getElementById('me-pane-dashboard');
+    if (!pane) return;
+
+    pane.innerHTML = '<div style="text-align:center; padding:32px; color:var(--color-muted);">Memuat ringkasan keuangan toko...</div>';
+
+    try {
+      const [plRes, bsRes, tbRes, jrnRes, stockRes] = await Promise.all([
+        App.api(this.buildAccountingUrl('income_statement')),
+        App.api(this.buildAccountingUrl('balance_sheet')),
+        App.api(this.buildAccountingUrl('trial_balance')),
+        App.api(this.buildAccountingUrl('journal_entries')),
+        App.api('api/inventory.php?action=stocks').catch(() => ({ stocks: [] }))
+      ]);
+
+      const assets = bsRes.assets || [];
+      const sumAssets = (prefix, kw) => assets
+        .filter(a => String(a.code || '').startsWith(prefix) || (kw && (a.name || '').toLowerCase().includes(kw)))
+        .reduce((s, a) => s + (parseFloat(a.amount) || 0), 0);
+
+      const cashBalance = sumAssets('1101', 'kas');
+      const receivableBalance = sumAssets('1102', 'piutang');
+      const inventoryBalance = sumAssets('1103', 'persediaan');
+      const stocks = stockRes.stocks || [];
+      const totalUnits = stocks.reduce((s, item) => s + (parseInt(item.stock_quantity, 10) || 0), 0);
+
+      const totalRevenue = parseFloat(plRes.total_revenue) || 0;
+      const totalCogs = parseFloat(plRes.total_cogs) || (plRes.cogs || []).reduce((s, c) => s + (parseFloat(c.amount) || 0), 0);
+      const totalExpense = parseFloat(plRes.total_expense) || 0;
+      const grossProfit = (plRes.gross_profit !== undefined) ? (parseFloat(plRes.gross_profit) || 0) : (totalRevenue - totalCogs);
+      const netIncome = parseFloat(plRes.net_income) || 0;
+
+      const totalAssets = parseFloat(bsRes.total_assets) || 0;
+      const totalLiabilities = parseFloat(bsRes.total_liabilities) || 0;
+      const totalEquity = parseFloat(bsRes.total_equity) || 0;
+      const totalLiabEquity = parseFloat(bsRes.total_liab_equity) || 0;
+
+      const tbDiff = Math.abs((parseFloat(tbRes.grand_debit) || 0) - (parseFloat(tbRes.grand_credit) || 0));
+      const bsDiff = Math.abs(totalAssets - totalLiabEquity);
+      const isBalanced = Boolean(tbRes.is_balanced) && bsDiff < 1;
+
+      const entries = (jrnRes.entries || []).slice();
+      this.journalsCache = entries;
+      const recentEntries = entries.slice(0, 5);
+      const needsCapitalPrompt = totalAssets === 0 && entries.length === 0;
+
+      const maxPerf = Math.max(1, totalRevenue, totalCogs, totalExpense, Math.abs(netIncome));
+      const pct = (val) => Math.max(0, Math.min(100, Math.round((Math.abs(val) / maxPerf) * 100)));
+      const netMargin = totalRevenue > 0 ? Math.round((netIncome / totalRevenue) * 100) : 0;
+      const { label: periodLabel } = this.getPeriodRange();
+
+      const trendData = window.ErpCharts
+        ? ErpCharts.aggregateByTime(entries, (entry) => {
+          let rev = 0;
+          let exp = 0;
+          (entry.lines || []).forEach((l) => {
+            const c = String(l.code || '');
+            const deb = parseFloat(l.debit) || 0;
+            const crd = parseFloat(l.credit) || 0;
+            if (c.startsWith('4')) rev += (crd - deb);
+            else if (c.startsWith('5') || c.startsWith('6')) exp += (deb - crd);
+          });
+          return { a: Math.max(0, rev), b: Math.max(0, exp) };
+        })
+        : { modeLabel: 'Per Tanggal', buckets: [] };
+
+      const otherAssets = assets
+        .filter((a) => {
+          const c = String(a.code || '');
+          const n = (a.name || '').toLowerCase();
+          return !c.startsWith('1101') && !c.startsWith('1102') && !c.startsWith('1103') && !n.includes('kas') && !n.includes('piutang') && !n.includes('persediaan');
+        })
+        .reduce((s, a) => s + Math.max(0, parseFloat(a.amount) || 0), 0);
+
+      const assetSegments = [
+        { label: 'Kas (1101)', amount: Math.max(0, cashBalance), color: '#2563EB' },
+        { label: 'Persediaan Barang (1103)', amount: Math.max(0, inventoryBalance), color: '#EAB308' },
+        { label: 'Piutang Usaha (1102)', amount: Math.max(0, receivableBalance), color: '#60A5FA' },
+        { label: 'Aset Lainnya', amount: otherAssets, color: '#1E3A8A' }
+      ];
+
+      const chartsHtml = window.ErpCharts ? `
+        <div class="erp-charts-grid">
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">Tren Pendapatan vs Pengeluaran</h3>
+              <span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(trendData.modeLabel)}</span>
+            </div>
+            <div class="card-body">
+              ${ErpCharts.renderGroupedBarChart({
+                buckets: trendData.buckets,
+                seriesA: { label: 'Pendapatan', color: '#2563EB' },
+                seriesB: { label: 'HPP & Beban', color: '#EAB308' },
+                emptyText: 'Belum ada transaksi pendapatan atau beban pada periode ini.'
+              })}
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">Komposisi Aset Toko</h3>
+              <span class="badge badge-muted" style="font-size:11px;">Neraca</span>
+            </div>
+            <div class="card-body">
+              ${ErpCharts.renderDonutChart({
+                centerLabel: 'TOTAL ASET',
+                centerValue: `Rp ${ErpCharts.formatCompactRupiah(totalAssets)}`,
+                segments: assetSegments,
+                emptyText: 'Belum ada saldo aset tercatat.'
+              })}
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      pane.innerHTML = `
+        <div class="erp-dash-header">
+          <div>
+            <h2 class="erp-dash-title">Ringkasan Keuangan Toko</h2>
+            <div class="erp-dash-subtitle">Pantau kas usaha, persediaan, laba bersih, dan validitas neraca pada periode: <strong>${App.escapeHtml(periodLabel)}</strong>.</div>
+          </div>
+          <div class="erp-dash-actions no-print">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.switchTab('reports')">Laporan Keuangan</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Accounting.openNewJournalModal()">+ Catat Transaksi</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:var(--space-4);">
+          ${this.renderPeriodBar()}
+        </div>
+
+        ${needsCapitalPrompt ? `
+          <div class="erp-health-banner is-warn no-print">
+            <div class="erp-health-meta">
+              <div class="erp-health-title">
+                <span class="badge badge-warning">Modal Awal Rp 0</span>
+                <span>Pembukuan Awal Belum Terisi</span>
+              </div>
+              <div class="erp-health-desc">Catat saldo Kas atau Modal Pemilik (3101) agar posisi Kas &amp; Neraca toko langsung terbaca akurat sejak transaksi pertama.</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Accounting.openNewJournalModal(); Accounting.applyJournalPreset('capital');">Isi Modal Awal &rarr;</button>
+          </div>
+        ` : ''}
+
+        <div class="erp-health-banner ${isBalanced ? 'is-ok' : 'is-danger'}">
+          <div class="erp-health-meta">
+            <div class="erp-health-title">
+              <span class="badge ${isBalanced ? 'badge-success' : 'badge-danger'}">${isBalanced ? 'Neraca Seimbang' : 'Perlu Cek Selisih'}</span>
+              <span>${isBalanced ? 'Pembukuan Double-Entry Valid &amp; Seimbang' : 'Ditemukan Selisih Antara Debit &amp; Kredit'}</span>
+            </div>
+            <div class="erp-health-desc">
+              ${isBalanced
+                ? `Total Debit &amp; Kredit sama (${App.formatRupiah(tbRes.grand_debit || 0)}) per ${App.formatDate(tbRes.as_of_date || this.getLocalDateStr())}.`
+                : `Selisih Neraca Saldo: ${App.formatRupiah(tbDiff)} &bull; Selisih Neraca: ${App.formatRupiah(bsDiff)}.`}
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm no-print" onclick="Accounting.switchTab('trial_balance')">Cek Neraca Saldo</button>
+        </div>
+
+        <div class="metric-strip" style="margin-bottom:var(--space-5);">
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Saldo Kas (1101)</div>
+            <div class="metric-strip-val" style="color:var(--color-primary);">${App.formatRupiah(cashBalance)}</div>
+            <div class="metric-strip-sub">${receivableBalance > 0 ? `Piutang (1102): ${App.formatRupiah(receivableBalance)}` : 'Kas tersedia di pembukuan'}</div>
+          </div>
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Nilai Persediaan (1103)</div>
+            <div class="metric-strip-val">${App.formatRupiah(inventoryBalance)}</div>
+            <div class="metric-strip-sub">${totalUnits} unit stok fisik aktif</div>
+          </div>
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Pendapatan Usaha</div>
+            <div class="metric-strip-val">${App.formatRupiah(totalRevenue)}</div>
+            <div class="metric-strip-sub">Laba Kotor: ${App.formatRupiah(grossProfit)}</div>
+          </div>
+          <div class="metric-strip-card">
+            <div class="metric-strip-label">Laba Bersih</div>
+            <div class="metric-strip-val" style="color:${netIncome >= 0 ? 'var(--color-forest)' : 'var(--color-danger)'};">${App.formatRupiah(netIncome)}</div>
+            <div class="metric-strip-sub">${totalRevenue > 0 ? `Margin bersih ${netMargin}%` : 'Belum ada penjualan periode ini'}</div>
+          </div>
+        </div>
+
+        ${chartsHtml}
+
+        <div class="erp-dash-grid">
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">Komposisi Kinerja &amp; Posisi Neraca</h3>
+              <span class="badge badge-muted" style="font-size:11px;">SAK EMKM</span>
+            </div>
+            <div class="card-body">
+              <div class="erp-bar-list">
+                <div class="erp-bar-item">
+                  <div class="erp-bar-head">
+                    <span>Pendapatan Usaha</span>
+                    <strong style="color:var(--color-primary);">${App.formatRupiah(totalRevenue)}</strong>
+                  </div>
+                  <div class="erp-bar-track"><div class="erp-bar-fill is-primary" style="width:${pct(totalRevenue)}%;"></div></div>
+                </div>
+                <div class="erp-bar-item">
+                  <div class="erp-bar-head">
+                    <span>Harga Pokok Penjualan (HPP)</span>
+                    <strong>${App.formatRupiah(totalCogs)}</strong>
+                  </div>
+                  <div class="erp-bar-track"><div class="erp-bar-fill is-warning" style="width:${pct(totalCogs)}%;"></div></div>
+                </div>
+                <div class="erp-bar-item">
+                  <div class="erp-bar-head">
+                    <span>Beban Operasional &amp; Komisi</span>
+                    <strong style="color:var(--color-danger);">${App.formatRupiah(totalExpense)}</strong>
+                  </div>
+                  <div class="erp-bar-track"><div class="erp-bar-fill is-danger" style="width:${pct(totalExpense)}%;"></div></div>
+                </div>
+                <div class="erp-bar-item">
+                  <div class="erp-bar-head">
+                    <span>Laba Bersih Periode Berjalan</span>
+                    <strong style="color:${netIncome >= 0 ? 'var(--color-forest)' : 'var(--color-danger)'};">${App.formatRupiah(netIncome)}</strong>
+                  </div>
+                  <div class="erp-bar-track"><div class="erp-bar-fill ${netIncome >= 0 ? 'is-forest' : 'is-danger'}" style="width:${pct(netIncome)}%;"></div></div>
+                </div>
+              </div>
+
+              <div class="erp-mini-summary">
+                <div class="erp-mini-summary-item">
+                  <div class="erp-mini-summary-label">Total Aset</div>
+                  <div class="erp-mini-summary-val">${App.formatRupiah(totalAssets)}</div>
+                </div>
+                <div class="erp-mini-summary-item">
+                  <div class="erp-mini-summary-label">Total Liabilitas</div>
+                  <div class="erp-mini-summary-val">${App.formatRupiah(totalLiabilities)}</div>
+                </div>
+                <div class="erp-mini-summary-item">
+                  <div class="erp-mini-summary-label">Total Ekuitas</div>
+                  <div class="erp-mini-summary-val">${App.formatRupiah(totalEquity)}</div>
+                </div>
+              </div>
+
+              <div class="erp-quick-links no-print">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.switchTab('coa')">Daftar Akun (COA)</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.switchTab('ledger')">Buku Besar</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.switchTab('inventory')">Persediaan</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.switchTab('trial_balance')">Neraca Saldo</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 class="card-title">5 Jurnal Terbaru</h3>
+              <button type="button" class="btn btn-secondary btn-sm no-print" onclick="Accounting.switchTab('journal')">Lihat Semua &rarr;</button>
+            </div>
+            <div class="card-body" style="padding:0;">
+              ${recentEntries.length === 0 ? `
+                <div style="padding:28px 20px; text-align:center;">
+                  <div style="font-size:13.5px; font-weight:600; color:var(--color-ink); margin-bottom:4px;">Belum ada entri jurnal pada periode ini</div>
+                  <div style="font-size:12.5px; color:var(--color-muted); margin-bottom:14px;">Mulai catat modal awal, pembelian stok, atau beban toko secara double-entry.</div>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="Accounting.openNewJournalModal()">+ Catat Transaksi Pertama</button>
+                </div>
+              ` : `
+                <div class="erp-recent-list">
+                  ${recentEntries.map(j => {
+                    const entryAmt = parseFloat(j.total_amount) || (j.lines || []).reduce((s, l) => s + (parseFloat(l.debit) || 0), 0);
+                    return `
+                      <div class="erp-recent-item">
+                        <div class="erp-recent-meta">
+                          <div class="erp-recent-num">
+                            <span>${App.escapeHtml(j.entry_number || '-')}</span>
+                            <span class="erp-recent-date">${App.formatDate(j.entry_date)}</span>
+                            ${j.order_reference_number ? `<span class="badge badge-muted" style="font-size:10.5px;">#${App.escapeHtml(j.order_reference_number)}</span>` : ''}
+                          </div>
+                          <div class="erp-recent-desc">${App.escapeHtml(j.description || '-')}</div>
+                        </div>
+                        <div class="erp-recent-amount">${App.formatRupiah(entryAmt)}</div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      pane.innerHTML = `<div style="color:var(--color-danger); padding:24px;">Gagal memuat ringkasan keuangan: ${App.escapeHtml(err.message)}</div>`;
     }
   },
 
@@ -496,9 +792,13 @@ const Accounting = {
                   </span>
                 </td>
                 <td style="text-align:right;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.toggleAccountStatus(${a.id})">
-                    ${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                  </button>
+                  ${['1101', '1102', '1103', '3101', '4101', '5101', '6101'].includes(String(a.code)) ? `
+                    <span class="badge badge-muted" title="Akun inti pembukuan otomatis tidak dapat dinonaktifkan">Akun Inti</span>
+                  ` : `
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.toggleAccountStatus(${a.id})">
+                      ${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                    </button>
+                  `}
                 </td>
               </tr>
             `).join('')}
@@ -524,9 +824,13 @@ const Accounting = {
               </div>
             </div>
             <div class="mobile-data-card-actions">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.toggleAccountStatus(${a.id})">
-                ${a.is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
-              </button>
+              ${['1101', '1102', '1103', '3101', '4101', '5101', '6101'].includes(String(a.code)) ? `
+                <span class="badge badge-muted">Akun Inti (Terkunci)</span>
+              ` : `
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.toggleAccountStatus(${a.id})">
+                  ${a.is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
+                </button>
+              `}
             </div>
           </div>
         `).join('')}
@@ -1059,7 +1363,11 @@ const Accounting = {
       });
       App.toast(res.message, 'success');
       App.closeModal('modal-create-journal');
-      this.loadJournals();
+      if (this.activeTab === 'dashboard') {
+        this.loadDashboard();
+      } else {
+        this.loadJournals();
+      }
     } catch (err) {
       App.toast(err.message, 'error');
     }
@@ -1418,7 +1726,7 @@ const Accounting = {
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4); flex-wrap:wrap; gap:var(--space-3);">
           <div>
             <h2 style="font-size:20px; font-weight:700; color:var(--color-ink); margin:0;">Neraca Saldo (Trial Balance)</h2>
-            <div style="font-size:13px; color:var(--color-muted);">Pengujian matematis memastikan seluruh transaksi debit sama persis dengan kredit sampai tanggal akhir periode.</div>
+            <div style="font-size:13px; color:var(--color-muted);">Pengujian matematis posisi saldo kumulatif seluruh akun hingga tanggal akhir periode (berbeda dengan Laba Rugi yang hanya menghitung mutasi rentang tanggal terpilih).</div>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">Cetak / Simpan PDF</button>
         </div>
@@ -1460,7 +1768,7 @@ const Accounting = {
                   <tr>
                     <td><strong style="font-family:monospace;">${App.escapeHtml(r.code)}</strong></td>
                     <td>${App.escapeHtml(r.name)}</td>
-                    <td><span class="badge badge-muted" style="font-size:11px;">${r.account_type}</span></td>
+                    <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(r.account_type === 'hpp' ? 'HPP' : String(r.account_type || '-').replace(/^./, c => c.toUpperCase()))}</span></td>
                     <td class="number-cell">${r.balance_debit > 0 ? App.formatRupiah(r.balance_debit) : '-'}</td>
                     <td class="number-cell">${r.balance_credit > 0 ? App.formatRupiah(r.balance_credit) : '-'}</td>
                   </tr>
@@ -1481,7 +1789,7 @@ const Accounting = {
                 <div class="mobile-data-card-header">
                   <div>
                     <div class="mobile-data-card-title">${App.escapeHtml(r.name)}</div>
-                    <div class="mobile-data-card-meta"><code>${App.escapeHtml(r.code)}</code> • ${r.account_type}</div>
+                    <div class="mobile-data-card-meta"><code>${App.escapeHtml(r.code)}</code> • ${App.escapeHtml(r.account_type === 'hpp' ? 'HPP' : String(r.account_type || '-').replace(/^./, c => c.toUpperCase()))}</div>
                   </div>
                 </div>
                 <div class="mobile-data-card-body">
@@ -1896,6 +2204,16 @@ const Accounting = {
         </div>
       </div>
 
+      ${Math.abs((parseFloat(this._erpInvAccountBalance) || 0) - totalCostValue) >= 1 ? `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 16px; border-radius:10px; background:var(--color-warning-bg, #FFFBEB); border:1px solid var(--color-warning-line, #FDE68A); margin-bottom:var(--space-4); font-size:12.5px;">
+          <div style="flex:1; min-width:220px; color:var(--color-ink);">
+            <strong style="color:var(--color-warning, #B45309);">Peringatan Rekonsiliasi Persediaan (Selisih ${App.formatRupiah(Math.abs((parseFloat(this._erpInvAccountBalance) || 0) - totalCostValue))}):</strong>
+            Saldo akun GL <code>1103</code> (${App.formatRupiah(this._erpInvAccountBalance)}) berbeda dengan nilai HPP stok fisik etalase (${App.formatRupiah(totalCostValue)}). Biasanya terjadi akibat penyesuaian HPP/saldo awal; catat jurnal penyesuaian bila perlu.
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="Accounting.openNewJournalModal()">Buat Jurnal Penyesuaian</button>
+        </div>
+      ` : ''}
+
       <div class="toolbar-bar" style="margin-bottom:16px;">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <button type="button" class="toolbar-filter-btn ${isStocks ? 'active' : ''}" onclick="Accounting.switchInventorySubTab('stocks')">
@@ -2065,11 +2383,41 @@ const Accounting = {
         <option value="${s.id}" ${preselectPid && String(s.id) === String(preselectPid) ? 'selected' : ''}>${App.escapeHtml(s.name)} (Stok saat ini: ${s.stock_quantity})</option>
       `).join('');
     }
+    this.updateErpStockVariants();
+  },
+
+  updateErpStockVariants() {
+    const pid = document.getElementById('erp-adj-product-id')?.value;
+    const varGroup = document.getElementById('erp-adj-variant-group');
+    const varSelect = document.getElementById('erp-adj-variant-name');
+    if (!varGroup || !varSelect) return;
+
+    const prod = (this._erpInvStocks || []).find(s => String(s.id) === String(pid));
+    const hasVars = Boolean(prod && prod.has_variants && Array.isArray(prod.variants) && prod.variants.length > 0);
+    if (!hasVars) {
+      varGroup.style.display = 'none';
+      varSelect.required = false;
+      varSelect.innerHTML = '';
+      return;
+    }
+
+    varGroup.style.display = 'block';
+    varSelect.required = true;
+    varSelect.innerHTML = `<option value="">-- Pilih Varian --</option>` + prod.variants.map(v => {
+      const vCost = parseFloat(v.cost_price) > 0 ? parseFloat(v.cost_price) : (parseFloat(prod.cost_price) || 0);
+      return `<option value="${App.escapeHtml(v.name || '')}">${App.escapeHtml(v.name || '-')} (Stok: ${parseInt(v.stock, 10) || 0} | HPP: ${App.formatRupiah(vCost)})</option>`;
+    }).join('');
   },
 
   async submitErpStockAdjust(e) {
     e.preventDefault();
     const pid = document.getElementById('erp-adj-product-id')?.value;
+    const varSelect = document.getElementById('erp-adj-variant-name');
+    const variantName = (varSelect && varSelect.required) ? String(varSelect.value || '').trim() : '';
+    if (varSelect && varSelect.required && !variantName) {
+      App.toast('Pilih varian produk yang ingin disesuaikan stoknya.', 'warning');
+      return;
+    }
     const qty = parseInt(document.getElementById('erp-adj-quantity')?.value || '0', 10);
     const reason = (document.getElementById('erp-adj-reason')?.value || '').trim();
     const fundingSource = document.getElementById('erp-adj-funding-source')?.value || 'kas';
@@ -2077,6 +2425,7 @@ const Accounting = {
     try {
       const res = await App.api('api/inventory.php?action=adjust_stock', 'POST', {
         product_id: pid,
+        variant_name: variantName || undefined,
         quantity: qty,
         reason,
         funding_source: fundingSource,

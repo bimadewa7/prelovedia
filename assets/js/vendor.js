@@ -16,6 +16,59 @@ const Vendor = {
   categoriesList: [],
   ordersCache: [],
   orderFilterStatus: 'all',
+  _adjStocksCache: [],
+
+  formatOrderStatusLabel(st) {
+    const map = {
+      menunggu_pembayaran: 'Menunggu Pembayaran',
+      menunggu_konfirmasi: 'Menunggu Verifikasi',
+      diproses: 'Perlu Dikirim',
+      dikirim: 'Sedang Dikirim',
+      mengajukan_retur: 'Pengajuan Retur',
+      retur: 'Retur Disetujui',
+      selesai: 'Selesai',
+      dibatalkan: 'Dibatalkan'
+    };
+    return map[st] || String(st || '-').replace(/_/g, ' ');
+  },
+
+  formatPaymentStatusLabel(o) {
+    const cancelLower = String(o && (o.cancellation_reason || o.cancel_reason) || '').toLowerCase();
+    if (
+      (o && o.payment_status === 'kadaluarsa') ||
+      (o && o.order_status === 'dibatalkan' && (cancelLower.includes('kedaluwarsa') || cancelLower.includes('24 jam')))
+    ) {
+      return 'Kedaluwarsa';
+    }
+    if (o && o.order_status === 'dibatalkan' && (!o.escrow_status || o.escrow_status === 'unpaid')) {
+      return 'Batal';
+    }
+    const map = {
+      diterima: 'Lunas',
+      menunggu_verifikasi: 'Menunggu Verifikasi',
+      ditolak: 'Ditolak',
+      dibatalkan: 'Batal',
+      kadaluarsa: 'Kedaluwarsa',
+      belum_dibayar: 'Belum Bayar'
+    };
+    return map[o ? o.payment_status : ''] || String((o && o.payment_status) || 'Belum Bayar').replace(/_/g, ' ');
+  },
+
+  formatProductStatusLabel(st) {
+    const map = { aktif: 'Aktif', draft: 'Draft', diarsipkan: 'Diarsipkan' };
+    return map[st] || String(st || '-').replace(/_/g, ' ');
+  },
+
+  formatMovementTypeLabel(t) {
+    const map = {
+      stok_awal: 'Stok Awal',
+      penjualan: 'Penjualan',
+      pembatalan: 'Pembatalan',
+      penyesuaian: 'Penyesuaian',
+      retur: 'Retur'
+    };
+    return map[t] || String(t || 'Mutasi').replace(/_/g, ' ');
+  },
 
   getDefaultCategories() {
     return [
@@ -449,8 +502,8 @@ const Vendor = {
                           </div>
                         </td>
                         <td class="number-cell">${App.formatRupiah(o.total)}</td>
-                        <td style="text-align:center;"><span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'diproses' || o.order_status === 'dikirim' ? 'badge-forest' : 'badge-warning')}">${App.escapeHtml(o.order_status === 'diproses' ? 'Diproses' : (o.order_status === 'dikirim' ? 'Sedang Dikirim' : (o.order_status === 'selesai' ? 'Selesai' : (o.order_status === 'menunggu_pembayaran' ? 'Menunggu Bayar' : o.order_status))))}</span></td>
-                        <td style="text-align:center;"><span class="badge ${o.payment_status === 'diterima' ? 'badge-success' : (o.payment_status === 'menunggu_verifikasi' ? 'badge-clay' : 'badge-muted')}">${App.escapeHtml(o.payment_status === 'diterima' ? 'Lunas' : (o.payment_status === 'menunggu_verifikasi' ? 'Menunggu Verifikasi' : 'Belum Bayar'))}</span></td>
+                        <td style="text-align:center;"><span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'diproses' || o.order_status === 'dikirim' ? 'badge-forest' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' || o.order_status === 'mengajukan_retur' ? 'badge-danger' : 'badge-warning'))}">${App.escapeHtml(this.formatOrderStatusLabel(o.order_status))}</span></td>
+                        <td style="text-align:center;"><span class="badge ${o.payment_status === 'diterima' ? 'badge-success' : (o.payment_status === 'menunggu_verifikasi' ? 'badge-clay' : 'badge-muted')}">${App.escapeHtml(this.formatPaymentStatusLabel(o))}</span></td>
                         <td style="text-align:right;">
                           <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.openOrderModal(${o.id})">Kelola &rarr;</button>
                         </td>
@@ -469,7 +522,7 @@ const Vendor = {
                         <div class="mobile-data-card-title">#${App.escapeHtml(o.order_number)}</div>
                         <div class="mobile-data-card-meta">${App.formatDate(o.created_at)} • ${App.escapeHtml(o.buyer_name)}</div>
                       </div>
-                      <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : 'badge-warning'}">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
+                      <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'dibatalkan' || o.order_status === 'retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(this.formatOrderStatusLabel(o.order_status))}</span>
                     </div>
                     <div class="mobile-data-card-body">
                       <div class="mobile-data-card-row">
@@ -482,7 +535,7 @@ const Vendor = {
                       </div>
                       <div class="mobile-data-card-row">
                         <span>Pembayaran:</span>
-                        <span class="badge ${o.payment_status === 'diterima' ? 'badge-success' : 'badge-warning'}">${App.escapeHtml(o.payment_status.replace('_', ' '))}</span>
+                        <span class="badge ${o.payment_status === 'diterima' ? 'badge-success' : 'badge-muted'}">${App.escapeHtml(this.formatPaymentStatusLabel(o))}</span>
                       </div>
                     </div>
                     <div class="mobile-data-card-actions">
@@ -559,7 +612,7 @@ const Vendor = {
               <option value="all" ${this.productFilterCategory === 'all' ? 'selected' : ''}>Semua Kategori</option>
               ${(this.categoriesList && this.categoriesList.length ? this.categoriesList : this.getDefaultCategories())
                 .filter(c => c && c.is_active !== false)
-                .map(c => `<option value="${App.escapeHtml(c.name)}" ${this.productFilterCategory === c.name ? 'selected' : ''}>${App.escapeHtml(c.short_label || c.name)}</option>`)
+                .map(c => `<option value="${App.escapeHtml(c.name)}" ${this.productFilterCategory === c.name ? 'selected' : ''}>${App.escapeHtml(c.name)}</option>`)
                 .join('')}
             </select>
 
@@ -660,7 +713,7 @@ const Vendor = {
                 </td>
                 <td>
                   <span class="badge ${p.status === 'aktif' ? 'badge-success' : (p.status === 'draft' ? 'badge-muted' : 'badge-danger')}">
-                    ${p.status}
+                    ${App.escapeHtml(this.formatProductStatusLabel(p.status))}
                   </span>
                 </td>
                 <td style="text-align:right;">
@@ -697,7 +750,7 @@ const Vendor = {
               </div>
               <div class="mobile-data-card-row">
                 <span>Status Tayang:</span>
-                <span class="badge ${p.status === 'aktif' ? 'badge-success' : 'badge-muted'}">${p.status}</span>
+                <span class="badge ${p.status === 'aktif' ? 'badge-success' : 'badge-muted'}">${App.escapeHtml(this.formatProductStatusLabel(p.status))}</span>
               </div>
             </div>
 
@@ -1257,7 +1310,9 @@ const Vendor = {
               </tr>
             </thead>
             <tbody>
-              ${filtered.map(o => `
+              ${filtered.map(o => {
+                const isCancelledOrReturned = o.order_status === 'dibatalkan' || o.order_status === 'retur';
+                return `
                 <tr>
                   <td><strong>#${App.escapeHtml(o.order_number)}</strong></td>
                   <td>${App.formatDate(o.created_at)}</td>
@@ -1272,17 +1327,21 @@ const Vendor = {
                     </div>
                   </td>
                   <td class="number-cell">
-                    <div style="font-weight:700; color:var(--color-ink);">${App.formatRupiah(o.total)}</div>
-                    <div style="font-size:11px; color:var(--color-clay); margin-top:2px;" title="Komisi platform">Komisi: -${App.formatRupiah(o.commission_amount)}</div>
+                    <div style="font-weight:700; color:var(--color-ink); ${isCancelledOrReturned ? 'text-decoration:line-through; opacity:0.65;' : ''}">${App.formatRupiah(o.total)}</div>
+                    <div style="font-size:11px; color:${isCancelledOrReturned ? 'var(--color-muted)' : 'var(--color-clay)'}; margin-top:2px;" title="Komisi platform">
+                      ${isCancelledOrReturned ? 'Komisi: Rp 0 (Batal/Retur)' : `Komisi: -${App.formatRupiah(o.commission_amount)}`}
+                    </div>
                   </td>
-                  <td class="number-cell" style="color:var(--color-forest); font-weight:700;">${App.formatRupiah(o.total - o.commission_amount)}</td>
+                  <td class="number-cell" style="color:${isCancelledOrReturned ? 'var(--color-muted)' : 'var(--color-forest)'}; font-weight:700;">
+                    ${isCancelledOrReturned ? `<span style="text-decoration:line-through; font-weight:500;">${App.formatRupiah(o.total - o.commission_amount)}</span> <span style="font-size:11px;">(Rp 0)</span>` : App.formatRupiah(o.total - o.commission_amount)}
+                  </td>
                   <td style="text-align:center;">${getStatusBadge(o)}</td>
                   <td style="text-align:center;">${getPaymentBadge(o)}</td>
                   <td style="text-align:right;">
                     <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.openOrderModal(${o.id})" style="font-weight:600;">Kelola &rarr;</button>
                   </td>
                 </tr>
-              `).join('')}
+              `; }).join('')}
             </tbody>
           </table>
         </div>
@@ -1429,31 +1488,41 @@ const Vendor = {
         `;
       }
 
-      // 5. Action: Pengajuan Retur oleh Pembeli (Tanggapan Toko)
+      // 5. Action: Pengajuan Retur oleh Pembeli (Tanggapan Toko / Mediasi Admin)
       let returnReviewHtml = '';
       if (o.order_status === 'mengajukan_retur') {
         const retReq = o.return_request || {};
+        const isMediation = retReq.status === 'mediasi_admin';
+        const safeRetProof = App.sanitizeUrl(retReq.proof_path || '');
         returnReviewHtml = `
           <div style="padding:16px; background:var(--color-danger-bg); border:1px solid rgba(244, 63, 94, 0.35); border-radius:10px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
               <h4 style="color:var(--color-danger); margin:0; font-size:14px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                <span>Pengajuan Retur / Komplain Pembeli</span>
+                <span>${isMediation ? 'Sengketa Retur (Dalam Mediasi Admin)' : 'Pengajuan Retur / Komplain Pembeli'}</span>
               </h4>
-              <span class="badge badge-danger">Menunggu Persetujuan Penjual</span>
+              <span class="badge badge-danger">${isMediation ? 'Dalam Mediasi Admin' : 'Menunggu Persetujuan Penjual'}</span>
             </div>
             <div style="font-size:13px; margin-bottom:12px; background:var(--color-surface); padding:10px 12px; border-radius:8px; border:1px solid rgba(244, 63, 94, 0.35);">
               <div style="margin-bottom:4px;"><strong>Alasan Retur:</strong> ${App.escapeHtml(retReq.reason || 'Barang tidak sesuai')}</div>
               <div><strong>Keterangan Keluhan:</strong> <em>${App.escapeHtml(retReq.notes || '-')}</em></div>
+              ${retReq.escalation_notes ? `<div style="margin-top:4px; color:var(--color-danger);"><strong>Catatan Mediasi Pembeli:</strong> <em>${App.escapeHtml(retReq.escalation_notes)}</em></div>` : ''}
+              ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Buka Foto Bukti Retur &nearr;</a></div>` : ''}
               <div style="font-size:11px; color:var(--color-muted); margin-top:6px;">Diajukan pada: ${App.formatDateTime(retReq.requested_at)}</div>
             </div>
-            <div style="font-size:12px; color:var(--color-ink); margin-bottom:12px;">
-              Jika Anda menyetujui retur, status pesanan akan menjadi <strong>Retur</strong> dan stok barang akan otomatis dipulihkan kembali ke toko.
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-danger btn-sm" onclick="Vendor.reviewReturn(${o.id}, 'disetujui')">Setujui Retur &amp; Pulihkan Stok</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.promptRejectReturn(${o.id})">Tolak Pengajuan Retur</button>
-            </div>
+            ${isMediation ? `
+              <div style="font-size:12px; color:var(--color-ink); background:var(--color-surface); padding:10px 12px; border-radius:8px; border:1px solid var(--color-border);">
+                Sengketa retur ini sedang ditinjau oleh <strong>Admin Prelovedia</strong>. Tombol persetujuan toko dinonaktifkan hingga mediasi Admin selesai.
+              </div>
+            ` : `
+              <div style="font-size:12px; color:var(--color-ink); margin-bottom:12px;">
+                Jika Anda menyetujui retur, status pesanan akan menjadi <strong>Retur</strong> dan stok barang akan otomatis dipulihkan kembali ke toko.
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-danger btn-sm" onclick="Vendor.reviewReturn(${o.id}, 'disetujui')">Setujui Retur &amp; Pulihkan Stok</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.promptRejectReturn(${o.id})">Tolak Pengajuan Retur</button>
+              </div>
+            `}
           </div>
         `;
       }
@@ -1462,11 +1531,13 @@ const Vendor = {
       let returnCompletedHtml = '';
       if (o.order_status === 'retur') {
         const retReq = o.return_request || {};
+        const safeRetProof = App.sanitizeUrl(retReq.proof_path || '');
         returnCompletedHtml = `
           <div style="padding:14px; background:var(--color-danger-bg); border:1px solid rgba(244, 63, 94, 0.35); border-radius:10px; margin-bottom:20px; font-size:13px;">
             <div style="font-weight:700; color:var(--color-danger); margin-bottom:4px;">Pesanan Telah Diretur</div>
             <div>Alasan: <strong>${App.escapeHtml(retReq.reason || 'Komplain pembeli')}</strong></div>
             <div style="color:var(--color-muted); font-size:12px; margin-top:2px;">Catatan persetujuan: <em>${App.escapeHtml(retReq.review_notes || 'Retur disetujui penjual')}</em></div>
+            ${safeRetProof ? `<div style="margin-top:8px;"><a href="${App.escapeHtml(safeRetProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Buka Foto Bukti Retur &nearr;</a></div>` : ''}
             <div style="color:var(--color-success); font-weight:600; margin-top:6px;">Stok fisik barang telah otomatis dikembalikan ke inventaris toko.</div>
           </div>
         `;
@@ -1475,10 +1546,16 @@ const Vendor = {
       // 7. Action: Pesanan Selesai
       let completedHtml = '';
       if (o.order_status === 'selesai') {
+        const hasPostedJrn = Boolean(o.has_sale_journal);
         completedHtml = `
           <div style="padding:14px; background:var(--color-success-bg); border:1px solid rgba(16, 185, 129, 0.35); border-radius:10px; margin-bottom:20px; font-size:13px;">
             <div style="font-weight:700; color:var(--color-success); margin-bottom:4px;">Pesanan Telah Selesai ${o.auto_completed ? '(Otomatis oleh Sistem)' : ''}</div>
-            <div style="color:var(--color-ink);">Transaksi ini telah selesai dan dana penjualan siap diposting ke jurnal akuntansi toko Anda.</div>
+            <div style="color:var(--color-ink);">${hasPostedJrn ? 'Transaksi ini telah selesai dan penjualan sudah tercatat otomatis di Jurnal Umum toko Anda.' : 'Transaksi ini telah selesai dan dana penjualan siap diposting ke jurnal akuntansi toko Anda.'}</div>
+            ${(o.courier_name || o.tracking_number) ? `
+              <div style="margin-top:8px; font-size:12px; color:var(--color-muted);">
+                Ekspedisi: <strong>${App.escapeHtml(o.courier_name || '-')}</strong> &bull; No. Resi: <strong>${App.escapeHtml(o.tracking_number || '-')}</strong>
+              </div>
+            ` : ''}
           </div>
         `;
       }
@@ -1515,8 +1592,8 @@ const Vendor = {
             </div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'retur' || o.order_status === 'mengajukan_retur' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(o.order_status.replace('_', ' '))}</span>
-            <span class="badge ${o.payment_status === 'diterima' ? 'badge-success' : 'badge-warning'}">Bayar: ${App.escapeHtml(o.payment_status.replace('_', ' '))}</span>
+            <span class="badge ${o.order_status === 'selesai' ? 'badge-success' : (o.order_status === 'retur' || o.order_status === 'mengajukan_retur' || o.order_status === 'dibatalkan' ? 'badge-danger' : 'badge-warning')}">${App.escapeHtml(this.formatOrderStatusLabel(o.order_status))}</span>
+            <span class="badge ${o.payment_status === 'diterima' ? 'badge-success' : 'badge-warning'}">Bayar: ${App.escapeHtml(this.formatPaymentStatusLabel(o))}</span>
           </div>
         </div>
 
@@ -1585,24 +1662,6 @@ const Vendor = {
     }
   },
 
-  async quickMarkPaid(orderId) {
-    const note = await App.prompt('Catat keterangan verifikasi pembayaran langsung (misalnya transfer masuk via WhatsApp / tunai) sebagai arsip audit toko:', {
-      title: 'Tandai Sudah Lunas (Verifikasi Cepat)',
-      placeholder: 'Contoh: Transfer BCA masuk, bukti diterima via WhatsApp...',
-      confirmText: 'Konfirmasi Lunas & Proses',
-      cancelText: 'Batal'
-    });
-    if (!note || !note.trim()) return;
-    try {
-      const res = await App.api('api/orders.php?action=mark_paid', 'POST', { id: orderId, note: note.trim() });
-      App.toast(res.message, 'success');
-      this.openOrderModal(orderId);
-      this.loadOrders();
-    } catch (err) {
-      App.toast(err.message, 'error');
-    }
-  },
-
   async promptCancelOrder(orderId) {
     const reason = await App.prompt('Masukkan alasan pembatalan pesanan agar tercatat di riwayat pembeli:', {
       title: 'Batalkan Pesanan',
@@ -1653,32 +1712,6 @@ const Vendor = {
     });
     if (!reason) return;
     this.reviewReturn(orderId, 'ditolak', reason.trim());
-  },
-
-  async reviewPayment(orderId, decision, note = '') {
-    try {
-      const res = await App.api('api/payments.php?action=review_payment', 'POST', {
-        order_id: orderId,
-        decision: decision,
-        note: note
-      });
-      App.toast(res.message, 'success');
-      App.closeModal('modal-vendor-order');
-      this.loadOrders();
-    } catch (err) {
-      App.toast(err.message, 'error');
-    }
-  },
-
-  async promptRejectPayment(orderId) {
-    const reason = await App.prompt('Masukkan alasan penolakan bukti pembayaran:', {
-      title: 'Tolak Bukti Pembayaran',
-      placeholder: 'Contoh: Nominal belum masuk atau gambar resi buram...',
-      confirmText: 'Tolak Bukti',
-      cancelText: 'Batal'
-    });
-    if (!reason) return;
-    this.reviewPayment(orderId, 'ditolak', reason.trim());
   },
 
   async submitShipment(e, orderId) {
@@ -1922,7 +1955,7 @@ const Vendor = {
                       <tr>
                         <td style="font-size:12px; color:var(--color-muted);">${App.formatDate(m.created_at)}</td>
                         <td style="font-weight:600;">${App.escapeHtml(m.product_name)}</td>
-                        <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(m.movement_type || 'mutasi')}</span></td>
+                        <td><span class="badge badge-muted" style="font-size:11px;">${App.escapeHtml(this.formatMovementTypeLabel(m.movement_type))}</span></td>
                         <td class="number-cell" style="font-weight:700; color:${m.quantity > 0 ? 'var(--color-success)' : 'var(--color-danger)'};">
                           ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} unit
                         </td>
@@ -1939,7 +1972,7 @@ const Vendor = {
                     <div class="mobile-data-card-header">
                       <div style="min-width:0;">
                         <div class="mobile-data-card-title">${App.escapeHtml(m.product_name)}</div>
-                        <div class="mobile-data-card-meta">${App.formatDate(m.created_at)} &bull; ${App.escapeHtml(m.movement_type || 'mutasi')}</div>
+                        <div class="mobile-data-card-meta">${App.formatDate(m.created_at)} &bull; ${App.escapeHtml(this.formatMovementTypeLabel(m.movement_type))}</div>
                       </div>
                       <span class="badge ${m.quantity > 0 ? 'badge-success' : 'badge-danger'}">
                         ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} unit
@@ -1975,19 +2008,50 @@ const Vendor = {
     const autoJrnEl = document.getElementById('adj-auto-journal');
     if (autoJrnEl) autoJrnEl.checked = true;
     App.api('api/inventory.php?action=stocks').then(res => {
+      this._adjStocksCache = res.stocks || [];
       const select = document.getElementById('adj-product-id');
       if (select) {
-        select.innerHTML = (res.stocks || []).map(s => `
+        select.innerHTML = this._adjStocksCache.map(s => `
           <option value="${s.id}" ${preselectPid && String(s.id) === String(preselectPid) ? 'selected' : ''}>${App.escapeHtml(s.name)} (Stok saat ini: ${s.stock_quantity})</option>
         `).join('');
       }
+      this.updateStockAdjustVariants();
     });
+  },
+
+  updateStockAdjustVariants() {
+    const pid = document.getElementById('adj-product-id')?.value;
+    const varGroup = document.getElementById('adj-variant-group');
+    const varSelect = document.getElementById('adj-variant-name');
+    if (!varGroup || !varSelect) return;
+
+    const prod = (this._adjStocksCache || []).find(s => String(s.id) === String(pid));
+    const hasVars = Boolean(prod && prod.has_variants && Array.isArray(prod.variants) && prod.variants.length > 0);
+    if (!hasVars) {
+      varGroup.style.display = 'none';
+      varSelect.required = false;
+      varSelect.innerHTML = '';
+      return;
+    }
+
+    varGroup.style.display = 'block';
+    varSelect.required = true;
+    varSelect.innerHTML = `<option value="">-- Pilih Varian --</option>` + prod.variants.map(v => {
+      const vCost = parseFloat(v.cost_price) > 0 ? parseFloat(v.cost_price) : (parseFloat(prod.cost_price) || 0);
+      return `<option value="${App.escapeHtml(v.name || '')}">${App.escapeHtml(v.name || '-')} (Stok: ${parseInt(v.stock, 10) || 0} | HPP: ${App.formatRupiah(vCost)})</option>`;
+    }).join('');
   },
 
   async submitStockAdjustment(e) {
     e.preventDefault();
     const pid = document.getElementById('adj-product-id').value;
-    const qty = parseInt(document.getElementById('adj-quantity').value);
+    const varSelect = document.getElementById('adj-variant-name');
+    const variantName = (varSelect && varSelect.required) ? String(varSelect.value || '').trim() : '';
+    if (varSelect && varSelect.required && !variantName) {
+      App.toast('Pilih varian produk yang ingin disesuaikan stoknya.', 'warning');
+      return;
+    }
+    const qty = parseInt(document.getElementById('adj-quantity').value, 10);
     const reason = document.getElementById('adj-reason').value.trim();
     const fundingSource = document.getElementById('adj-funding-source')?.value || 'kas';
     const autoJournal = document.getElementById('adj-auto-journal') ? !!document.getElementById('adj-auto-journal').checked : true;
@@ -1995,6 +2059,7 @@ const Vendor = {
     try {
       const res = await App.api('api/inventory.php?action=adjust_stock', 'POST', {
         product_id: pid,
+        variant_name: variantName || undefined,
         quantity: qty,
         reason: reason,
         funding_source: fundingSource,
@@ -2090,7 +2155,7 @@ const Vendor = {
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <h3 class="card-title">Metode Pembayaran Toko</h3>
-                <div style="font-size:12px; color:var(--color-muted);">Rekening transfer / QRIS manual yang ditampilkan kepada pembeli</div>
+                <div style="font-size:12px; color:var(--color-muted);">Rekening bank / QRIS referensi toko (pembayaran pembeli tetap diproses terpusat melalui Escrow Prelovedia)</div>
               </div>
               <button type="button" class="btn btn-secondary btn-sm" onclick="Vendor.openPaymentMethodModal()">+ Tambah Rekening</button>
             </div>
@@ -2098,7 +2163,7 @@ const Vendor = {
               ${pms.map(pm => `
                 <div style="padding:12px; border:1px solid var(--color-border); border-radius:6px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:12px; background:var(--color-surface);">
                   <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                    ${pm.qr_image_path ? `<img src="${App.escapeHtml(pm.qr_image_path)}" alt="QRIS ${App.escapeHtml(pm.display_name)}" style="width:44px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--color-border); flex-shrink:0; background:#fff;">` : ''}
+                    ${pm.qr_image_path ? `<img src="${App.escapeHtml(pm.qr_image_path)}" alt="${App.escapeHtml(pm.display_name)}" style="width:44px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--color-border); flex-shrink:0; background:#fff;">` : ''}
                     <div style="min-width:0;">
                       <strong style="color:var(--color-ink);">${App.escapeHtml(pm.display_name)}</strong>
                       <div style="font-size:13px; color:var(--color-muted); margin-top:2px;">
@@ -2132,7 +2197,7 @@ const Vendor = {
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                   <span>Batas Masa Garansi Retur Pembeli</span>
                 </div>
-                <div style="color:var(--color-ink);">Pembeli berhak mengajukan komplain/retur maksimal dalam <strong>${res.order_rules?.return_window_days || 2} hari</strong> setelah pesanan selesai, dan tetap membutuhkan persetujuan Anda sebagai penjual.</div>
+                <div style="color:var(--color-ink);">Pembeli berhak mengajukan komplain/retur saat pesanan berstatus <strong>Dikirim</strong> (sebelum konfirmasi selesai &amp; pelepasan Escrow), maksimal dalam <strong>${res.order_rules?.return_window_days || 2} hari</strong> setelah batas estimasi pengiriman, dan diproses melalui persetujuan Anda atau mediasi Admin.</div>
               </div>
             </div>
           </div>

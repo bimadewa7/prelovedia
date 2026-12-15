@@ -1822,3 +1822,455 @@
     border-color: #111827;
   }
 }
+
+/* -------------------------------------------------------------
+   Financial Overview Dashboard (Ringkasan Keuangan Mini ERP)
+   ------------------------------------------------------------- */
+.erp-dash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: var(--space-4);
+}
+
+.erp-dash-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-ink);
+  margin: 0;
+}
+
+.erp-dash-subtitle {
+  font-size: 13px;
+  color: var(--color-muted);
+  margin-top: 2px;
+}
+
+.erp-dash-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.erp-health-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left-width: 4px;
+  margin-bottom: var(--space-4);
+}
+
+.erp-health-banner.is-ok {
+  border-left-color: var(--color-forest, #16A34A);
+}
+
+.erp-health-banner.is-warn {
+  border-left-color: var(--color-warning, #D97706);
+  background: var(--color-warning-bg, #FFFBEB);
+}
+
+.erp-health-banner.is-danger {
+  border-left-color: var(--color-danger, #DC2626);
+}
+
+.erp-health-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  flex: 1;
+}
+
+.erp-health-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.erp-health-desc {
+  font-size: 12.5px;
+  color: var(--color-muted);
+  line-height: 1.45;
+}
+
+.erp-dash-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 960px) {
+  .erp-dash-grid {
+    grid-template-columns: 1.15fr 1fr;
+    align-items: start;
+  }
+}
+
+.erp-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.erp-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.erp-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+
+.erp-bar-head strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-bar-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--color-paper, #F1F5F9);
+  overflow: hidden;
+}
+
+.erp-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.erp-bar-fill.is-primary {
+  background: var(--color-primary, #2563EB);
+}
+
+.erp-bar-fill.is-forest {
+  background: var(--color-forest, #16A34A);
+}
+
+.erp-bar-fill.is-warning {
+  background: var(--color-warning, #D97706);
+}
+
+.erp-bar-fill.is-danger {
+  background: var(--color-danger, #DC2626);
+}
+
+.erp-mini-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 520px) {
+  .erp-mini-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.erp-mini-summary-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-paper, #F8FAFC);
+  border: 1px solid var(--color-border);
+}
+
+.erp-mini-summary-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.erp-mini-summary-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+}
+
+.erp-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--color-border);
+}
+
+.erp-recent-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.erp-recent-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color 0.15s ease;
+}
+
+.erp-recent-item:last-child {
+  border-bottom: none;
+}
+
+.erp-recent-item:hover {
+  background: var(--color-paper, #F8FAFC);
+}
+
+.erp-recent-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.erp-recent-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary, #2563EB);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.erp-recent-date {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.erp-recent-desc {
+  font-size: 13px;
+  color: var(--color-ink);
+  margin-top: 3px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.erp-recent-amount {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-health-banner.is-warn {
+  background: rgba(245, 158, 11, 0.12);
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-bar-track {
+  background: #1E293B;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-mini-summary-item {
+  background: #0F172A;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-recent-item:hover {
+  background: rgba(30, 41, 59, 0.55);
+}
+
+/* -------------------------------------------------------------
+   Pure SVG Dashboard Charts (Trend Bars & Composition Donut)
+   ------------------------------------------------------------- */
+.erp-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+@media (min-width: 960px) {
+  .erp-charts-grid {
+    grid-template-columns: 1.25fr 1fr;
+    align-items: stretch;
+  }
+}
+
+.erp-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.erp-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.erp-chart-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.erp-svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.erp-chart-gridline {
+  stroke: var(--color-border, #E2E8F0);
+  stroke-width: 1;
+}
+
+.erp-chart-axis-text {
+  fill: var(--color-muted, #64748B);
+  font-size: 11px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-chart-bar {
+  transition: opacity 0.15s ease;
+}
+
+.erp-chart-bar:hover {
+  opacity: 0.85;
+}
+
+.erp-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.erp-donut-svg {
+  width: 164px;
+  height: 164px;
+  flex-shrink: 0;
+  margin: 0 auto;
+}
+
+.erp-donut-empty-ring {
+  stroke: var(--color-paper, #E2E8F0);
+}
+
+.erp-donut-center-label {
+  fill: var(--color-muted, #64748B);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-family: var(--font-sans);
+}
+
+.erp-donut-center-val {
+  fill: var(--color-ink, #0F172A);
+  font-size: 15px;
+  font-weight: 800;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-donut-legend {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.erp-donut-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--color-ink);
+}
+
+.erp-donut-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.erp-donut-row-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-donut-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-muted);
+  background: var(--color-paper, #F1F5F9);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.erp-chart-empty {
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-chart-gridline {
+  stroke: #334155;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-chart-axis-text {
+  fill: #94A3B8;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-donut-empty-ring {
+  stroke: #1E293B;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-donut-center-label {
+  fill: #94A3B8;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-donut-center-val {
+  fill: #F8FAFC;
+}
+
+:is(html[data-theme="dark"], html[data-darkreader-scheme="dark"]) .erp-donut-pct {
+  background: #1E293B;
+  color: #CBD5E1;
+}

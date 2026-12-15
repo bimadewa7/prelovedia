@@ -927,7 +927,7 @@
           </form>
 
           <div class="auth-legal-copy">
-            Akun langsung aktif setelah pendaftaran, dilengkapi Kode Pemulihan 8 karakter untuk reset kata sandi mandiri.
+            Verifikasi OTP email (jika diaktifkan admin) dilakukan sebelum akun aktif, dilengkapi Kode Pemulihan 8 karakter untuk reset kata sandi mandiri.
           </div>
         </section>
       </div>
@@ -945,7 +945,7 @@
       <form onsubmit="submitRegisterWithOtp(event)">
         <div style="margin-bottom:14px;">
           <label for="reg-otp-code-input" style="display:block; font-size:12px; font-weight:600; color:var(--color-ink, #334155); margin-bottom:6px;">Kode OTP 6 Digit</label>
-          <input type="text" id="reg-otp-code-input" class="signup-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required style="font-size:18px; font-weight:800; letter-spacing:6px; text-align:center; min-height:46px;">
+          <input type="text" id="reg-otp-code-input" class="signup-input" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="000000" required oninput="this.value = this.value.replace(/\D+/g, '').slice(0, 6);" style="font-size:18px; font-weight:800; letter-spacing:6px; text-align:center; min-height:46px;">
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <button type="submit" id="btn-reg-otp-confirm" class="auth-btn-primary" style="width:100%; min-height:44px;">Verifikasi &amp; Buat Akun &rarr;</button>
@@ -967,16 +967,8 @@
         <div style="font-size:11.5px; font-weight:600; color:var(--color-primary, #1E3A8A); margin-bottom:4px;">Kode Pemulihan 8 Karakter</div>
         <div id="signup-recovery-code-display" style="font-family:monospace; font-size:24px; font-weight:800; letter-spacing:3px; color:var(--color-primary, #1E3A8A);">----</div>
       </div>
-      <div id="signup-otp-verify-wrap" style="display:none; margin-bottom:14px; padding:12px; border-radius:12px; background:var(--color-muted-surface, #F9FAFB); border:1px solid var(--color-border, #E5E7EB);">
-        <div id="signup-otp-status-msg" style="font-size:12.5px; color:var(--color-ink, #1E3A8A); margin-bottom:8px;"></div>
-        <div style="display:flex; gap:8px;">
-          <input type="text" id="signup-otp-input" class="signup-input" inputmode="numeric" maxlength="6" placeholder="OTP 6 digit" style="flex:1; min-height:44px;">
-          <button type="button" id="btn-signup-verify-otp" class="auth-btn-secondary" style="min-height:44px; flex:0 0 auto; padding:0 14px;" onclick="verifySignupEmailOtp()">Verifikasi</button>
-        </div>
-      </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button type="button" class="auth-btn-secondary" style="width:100%; min-height:44px;" onclick="copySignupRecoveryCode()">Salin Kode Pemulihan</button>
-        <button type="button" id="btn-signup-send-otp" class="auth-btn-secondary" style="width:100%; min-height:44px;" onclick="requestSignupEmailOtp()">Kirim Verifikasi OTP ke Gmail (Opsional)</button>
         <button type="button" id="btn-signup-continue" class="auth-btn-primary" style="width:100%; min-height:44px;" onclick="continueAfterSignupRecovery()">Saya Sudah Menyimpan, Lanjutkan</button>
       </div>
     </div>
@@ -1070,7 +1062,7 @@
       }
       if (summaryEl) {
         summaryEl.textContent = isVendor
-          ? 'Buka etalase toko preloved, atur rekening pembayaran langsung, dan dapatkan pembukuan UMKM (ME) dengan akun kas standar 1101.'
+          ? 'Buka etalase toko preloved, kelola stok, atur rekening pencairan Escrow, dan dapatkan pembukuan UMKM (ME) dengan akun kas standar 1101.'
           : 'Belanja koleksi kurasi, simpan favorit, dan pantau pesanan dengan keamanan Kode Pemulihan akun.';
       }
 
@@ -1348,7 +1340,11 @@
       try {
         const otpRes = await App.api('api/auth.php?action=request_register_otp', 'POST', {
           email: payload.email,
-          name: payload.name
+          name: payload.name,
+          role: payload.role || 'buyer',
+          phone: payload.phone || '',
+          whatsapp_number: payload.whatsapp_number || '',
+          store_name: payload.store_name || ''
         });
         if (otpRes && otpRes.delivery === 'unconfigured') {
           registerOtpRequired = false;
@@ -1379,7 +1375,11 @@
       try {
         const res = await App.api('api/auth.php?action=request_register_otp', 'POST', {
           email: pendingRegisterPayload.email,
-          name: pendingRegisterPayload.name
+          name: pendingRegisterPayload.name,
+          role: pendingRegisterPayload.role || 'buyer',
+          phone: pendingRegisterPayload.phone || '',
+          whatsapp_number: pendingRegisterPayload.whatsapp_number || '',
+          store_name: pendingRegisterPayload.store_name || ''
         });
         startRegisterOtpCountdown((res && res.cooldown_seconds) || 60);
         App.toast((res && res.message) || 'Kode OTP baru dikirim.', 'success');
@@ -1432,12 +1432,6 @@
       const modal = document.getElementById('modal-signup-recovery');
       const codeEl = document.getElementById('signup-recovery-code-display');
       if (codeEl) codeEl.textContent = res.recovery_code;
-      const sendOtpBtn = document.getElementById('btn-signup-send-otp');
-      const otpWrap = document.getElementById('signup-otp-verify-wrap');
-      if (res.user && res.user.email_verified_at) {
-        if (sendOtpBtn) sendOtpBtn.style.display = 'none';
-        if (otpWrap) otpWrap.style.display = 'none';
-      }
       if (modal) {
         modal.style.display = 'flex';
         const btn = document.getElementById('btn-signup-continue');
@@ -1450,77 +1444,6 @@
     async function copySignupRecoveryCode() {
       const code = document.getElementById('signup-recovery-code-display')?.textContent || '';
       await App.copyTextValue(code, 'Kode Pemulihan disalin. Simpan di tempat aman.');
-    }
-
-    async function requestSignupEmailOtp() {
-      const btn = document.getElementById('btn-signup-send-otp');
-      const wrap = document.getElementById('signup-otp-verify-wrap');
-      const msgEl = document.getElementById('signup-otp-status-msg');
-      if (!pendingSignupEmail) return;
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Mengirim OTP...';
-      }
-      try {
-        const res = await App.api('api/auth.php?action=request_email_otp', 'POST', {
-          email: pendingSignupEmail,
-          purpose: 'register'
-        });
-        if (res && res.delivery === 'unconfigured') {
-          App.toast(res.message, 'info');
-          if (wrap && msgEl) {
-            msgEl.textContent = res.message;
-            wrap.style.display = 'none';
-          }
-        } else if (res && res.success) {
-          App.toast(res.message, 'success');
-          if (wrap && msgEl) {
-            msgEl.textContent = res.message;
-            wrap.style.display = 'block';
-            document.getElementById('signup-otp-input')?.focus();
-          }
-        } else {
-          App.toast((res && res.message) || 'Gagal mengirim OTP.', 'error');
-        }
-      } catch (err) {
-        App.toast(err.message, 'error');
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Kirim Verifikasi OTP ke Gmail (Opsional)';
-        }
-      }
-    }
-
-    async function verifySignupEmailOtp() {
-      const otpInput = (document.getElementById('signup-otp-input')?.value || '').trim();
-      const btn = document.getElementById('btn-signup-verify-otp');
-      if (otpInput.length < 6) {
-        App.toast('Masukkan 6 digit kode OTP dari inbox Gmail Anda.', 'warning');
-        return;
-      }
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Memeriksa...';
-      }
-      try {
-        const res = await App.api('api/auth.php?action=verify_email_otp', 'POST', {
-          email: pendingSignupEmail,
-          otp_code: otpInput
-        });
-        App.toast(res.message || 'Email berhasil diverifikasi.', 'success');
-        const wrap = document.getElementById('signup-otp-verify-wrap');
-        const sendBtn = document.getElementById('btn-signup-send-otp');
-        if (wrap) wrap.style.display = 'none';
-        if (sendBtn) sendBtn.style.display = 'none';
-      } catch (err) {
-        App.toast(err.message, 'error');
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Verifikasi';
-        }
-      }
     }
 
     function continueAfterSignupRecovery() {
